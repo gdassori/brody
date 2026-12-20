@@ -123,7 +123,7 @@ No code task of this phase starts before decision 1.13. Order of work: 2.1 first
 
 ## Phase 3: mechanics in code (no hardware, no money)
 
-- [ ] 3.1 One leg in CadQuery. Depends: 2.2, 1.5.
+- [ ] 3.1 One leg in CadQuery. Depends: 2.2, 1.5. **In progress** since 2026-12-21 on the branch `task/3.1-leg`. Since decision 1.16 the foot holds the bulb and the femur and the tibia carry the hose ([D8](design.md#d8-the-floor-is-felt-through-the-feet)); the purely mechanical dimensions live in `mech/dims.toml`, the lengths of the links stay in the parameter file.
   - What: the printed parts of a leg (coxa bracket, femur, tibia, foot) as Python code that reads the parameter file and the servo's dimensions; export to STL and STEP.
   - Done-check: `make mech` writes the files in `mech/out/`; `python mech/check.py` exits 0: every part is one closed solid, fits the bed of decision 1.5 and has its mass in `mech/report.json`.
   - Out of scope: the body.
