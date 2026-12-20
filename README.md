@@ -14,6 +14,7 @@ A walking base with eight legs that carries the camera of [bro](https://github.c
 - **See how it is made:** [`docs/campaign/design.md`](docs/campaign/design.md)
 - **See the body drawn:** [`docs/drawing/index.html`](docs/drawing/index.html), with dimensions, joints, components and bills of materials (open it in a browser)
 - **See how the emulator is designed:** [`docs/emulation.md`](docs/emulation.md)
+- **Talk to the body:** [`docs/campaign/body-protocol.md`](docs/campaign/body-protocol.md), the messages between the server and the body (version 1); `client/brodyctl --emu stand` drives an emulated body ([`client/`](client/README.md))
 - **Know where we are:** [`docs/campaign/tasks.md`](docs/campaign/tasks.md)
 
 ## Working on it
@@ -45,6 +46,7 @@ Every value is the plan's choice, not a measurement. Where the user has not answ
 |---|---|
 | [The idea](docs/campaign/proposal.md) | Goal, what "sensible" means here, non-goals. |
 | [The design](docs/campaign/design.md) | The bond, the decisions and what was rejected, the robot in numbers, the seams, the body protocol, the gates, measurable goals, safety, risks, checks against the sources. |
+| [The body protocol](docs/campaign/body-protocol.md) | The contract between the server and the body: the messages, their units, the states, the timing, the errors and how a new version is made. |
 | [The plan](docs/campaign/tasks.md) | The phases and tasks, each with a done-check, and the decisions of the user. |
 | [Emulation](docs/emulation.md) | The design of the emulator: what is real and what is fake, the clock, the fake servos, the two floors, a run, the views, the replay of the runs of CI. |
 | [The drawing](docs/drawing/index.html) | The robot in three views with dimensions, the 24 joints, the components, power and data, the bill of materials, the software and its licenses. Generated from [`params/robot.toml`](params/robot.toml). |
