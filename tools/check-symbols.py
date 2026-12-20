@@ -4,12 +4,15 @@
 The libraries are cross-built for a microcontroller: no heap, no input/output.
 Usage: check-symbols.py [lib.a ...]   (default: the three libraries in build/)
 """
+import os
 import pathlib
 import re
 import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# the tool that lists symbols: the ESP32 build (tools/esp32-report.py) points it at the cross compiler's `nm`
+NM = os.environ.get("NM", "nm")
 DEFAULT_LIBS = [ROOT / "build" / f"libbrody_{n}.a" for n in ("core", "bus", "body")]
 
 ALLOWED = {
@@ -37,7 +40,7 @@ def allowed(sym):
 
 def defined(lib):
     """Symbols that some member of the archive defines (one member may call another)."""
-    out = subprocess.run(["nm", "--defined-only", str(lib)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([NM, "--defined-only", str(lib)], capture_output=True, text=True, check=True).stdout
     for line in out.splitlines():
         m = re.match(r"^[0-9a-fA-F]+\s+[A-Za-z]\s+(\S+)$", line)
         if m:
@@ -50,7 +53,7 @@ def undefined(lib, others=()):
     own = set(defined(lib))
     for o in others:
         own |= set(defined(o))
-    out = subprocess.run(["nm", "-u", str(lib)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([NM, "-u", str(lib)], capture_output=True, text=True, check=True).stdout
     for line in out.splitlines():
         m = re.match(r"^\s+U\s+(\S+)$", line)
         if m and m.group(1) not in own:
