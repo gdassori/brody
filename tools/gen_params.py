@@ -105,6 +105,12 @@ def validate(p):
     _num(p, ("posture", "belly_clearance_min"), nonneg=True)
     if not 0 < _num(p, ("posture", "joint_speed_fraction")) <= 1:
         raise ParamError("posture.joint_speed_fraction: must be in (0, 1], found %s" % p["posture"]["joint_speed_fraction"])
+    for k in ("twist_timeout", "link_timeout", "telemetry_period", "power_wake_time", "stand_wait_max",
+              "bus_fault_cycles", "fault_clear_cycles", "battery_low_voltage", "battery_low_cycles", "contact_load", "bus_margin", "bus_recover"):
+        _num(p, ("bodyctl", k), positive=True)
+    for k in ("bus_fault_cycles", "fault_clear_cycles", "battery_low_cycles", "bus_margin", "bus_recover"):
+        if p["bodyctl"][k] != int(p["bodyctl"][k]):
+            raise ParamError("bodyctl.%s: must be a whole number, found %s" % (k, p["bodyctl"][k]))
     for k in ("body", "coxa", "femur", "tibia"):
         _num(p, ("mass", k), positive=True)
     _num(p, ("head", "mass"), positive=True)
@@ -212,6 +218,20 @@ def header(p, legs):
                  ("rise_time", "S"), ("reverse_ramp_time", "S"), ("pose_time_min", "S"),
                  ("joint_speed_fraction", ""), ("belly_clearance_min", "MM"), ("idle_timeout", "S")):
         w("#define BRODY_POSTURE_%s%s %s" % (k.upper(), "_" + u if u else "", f(p["posture"][k])))
+    w("")
+    w("/* Servo: the temperature above which a servo is taken as hot (servo.temperature_operating_max), degrees C. */")
+    w("#define BRODY_SERVO_HOT_C %s" % f(p["servo"]["temperature_operating_max"]))
+    w("/* Servo: what it waits before it answers, microseconds (servo.answer_delay_ms; an estimate). */")
+    w("#define BRODY_SERVO_ANSWER_DELAY_US %d" % round(p["servo"]["answer_delay_ms"] * 1000))
+    w("")
+    w("/* The program of the body (see [bodyctl] of the parameter file). Seconds, milliseconds and counts as in the names. */")
+    for k, n, kind in (("twist_timeout", "TWIST_TIMEOUT_S", "f"), ("link_timeout", "LINK_TIMEOUT_S", "f"),
+                       ("telemetry_period", "TELEMETRY_PERIOD_S", "f"), ("power_wake_time", "POWER_WAKE_MS", "f"),
+                       ("stand_wait_max", "STAND_WAIT_MAX_MS", "f"), ("bus_fault_cycles", "BUS_FAULT_CYCLES", "i"),
+                       ("fault_clear_cycles", "FAULT_CLEAR_CYCLES", "i"), ("battery_low_voltage", "BATTERY_LOW_V", "f"),
+                       ("battery_low_cycles", "BATTERY_LOW_CYCLES", "i"), ("contact_load", "CONTACT_LOAD_PERMILLE", "f"), ("bus_margin", "BUS_MARGIN_US", "i"),
+                       ("bus_recover", "BUS_RECOVER_US", "i")):
+        w("#define BRODY_BODYCTL_%s %s" % (n, f(p["bodyctl"][k]) if kind == "f" else int(p["bodyctl"][k])))
     w("")
     w("/* Masses of the rigid parts, grams. The body is without the head. */")
     w("#define BRODY_MASS_BODY_G %s" % f(p["mass"]["body"]))

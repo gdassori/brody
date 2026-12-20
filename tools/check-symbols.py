@@ -44,8 +44,12 @@ def defined(lib):
             yield m.group(1)
 
 
-def undefined(lib):
+def undefined(lib, others=()):
+    """Undefined symbols of `lib` that are not defined by it nor by `others` (the other libraries of the
+    robot: body/ calls core/ and bus/)."""
     own = set(defined(lib))
+    for o in others:
+        own |= set(defined(o))
     out = subprocess.run(["nm", "-u", str(lib)], capture_output=True, text=True, check=True).stdout
     for line in out.splitlines():
         m = re.match(r"^\s+U\s+(\S+)$", line)
@@ -61,7 +65,7 @@ def main(argv):
             print(f"{lib}: not built")
             bad += 1
             continue
-        for sym in sorted(set(undefined(lib))):
+        for sym in sorted(set(undefined(lib, [o for o in libs if o != lib and o.exists()]))):
             if not allowed(sym):
                 print(f"{lib.name}: undefined symbol not allowed: {sym}")
                 bad += 1

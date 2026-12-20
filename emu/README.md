@@ -33,3 +33,22 @@ The maker's library is copied unchanged under [`third_party/FTServo_Python`](../
 **Estimates** (named constants marked `estimate`, or marked so in the parameter file): the answer delay (0.3 ms, in the model) and the rule that servo k of a sync read starts one delay after the end of the answer before it; the thermal constants and the winding resistance (model); the model number 777; the unit of the acceleration register (100 steps/s^2), of the current register (6.5 mA) and of the load register (0.1 % of the maximum torque); the address 65 of the status byte; the torque that a limp joint resists (0.3 kg.cm); how fast a joint yields above the stall torque (in proportion to the excess, up to the no-load speed); a goal time that wins over the goal speed; a protection that switches the torque off and is cleared by a new position command; the temperature trip clearing below the operating maximum; a gap of 1 ms that makes a servo drop a half packet. The temperature of a run is good for comparing two gaits, not for saying how hot a servo gets.
 
 Not in the fake servo: the play of the gears, the voltage drop under load (the emulator gives the supply voltage to each servo), the baud-rate register (stored, not obeyed), wheel mode, reset and offset calibration.
+
+## The world of the body (task 2.12)
+
+`world.py` is the loop of the emulator: one virtual clock, the two fake wires, the 24 fake servos, the fake leg hub (the switch of the servos' power and a fuse for each leg) and the C body of `body/`, loaded through `brodylib.py` with its five functions as `ctypes` callbacks. The clock goes from event to event: a byte arriving, the servos' step every 1 ms, the floor's step every 5 ms, the time the body asked for, and the body is also called 100 us after bytes reach its port (an estimate of the interrupt). A minute of standing takes about 3 s of real time. Nothing reads the clock on the wall: the same script gives the same bytes on both wires.
+
+```python
+w = world.World()                   # servos on their belly, power off
+w.send("hello", version=1); w.keep_alive(); w.send("stand")
+w.run_while(lambda w: w.state() == "standing", limit_s=15)
+w.send_at(t_us, "twist", vx_m_s=0.05)
+w.faults.silence(33); w.blow_fuse(3); w.faults.noise("A", 0.0002, rng=w.rng)
+w.run_for(60)
+```
+
+What it records, for the run writer: `w.timeline` (the messages in and out, the power switch; `w.all_timeline()` adds the scripted faults) and `w.series` (every 50 ms: state, voltage, torque, power, overruns, the exchange of each bus counted on the wire, the failed packets of each bus, and load, current, temperature and position of each servo). `w.wire_bytes()` is the bytes of both wires with their times.
+
+**The hook for the floor.** `World(floor=f)`: `f(angles)` is called every 5 ms of virtual time with the 24 joint angles in radians as the servos really are, index `3 * leg + joint` (the order of `brody_legs[]`, the same as the core's). It returns `None`, or 24 torques in kg.cm (positive towards larger positions), set with `Servo.set_external_torque` on joint `3 * leg + joint`. With no floor the servos carry no load.
+
+**Two things made faster, and checked.** `FastWire` is `bus.Wire` at the cost of a packet and not of a byte (about 1.7 million bytes in a minute): the same timing, collisions, noise, counters and exchange measure, a packet delivered once at the end of its last byte, the servos not hearing one another's answers, and the packets of the host framed once for the 12 servos of a wire. `test_fast_wire_is_the_plain_wire` runs the same traffic (with a silent servo, a collision and noise) on both wires and compares the bytes, the counters and every servo's table. A servo that has nothing to do (at its goal, no load, no protection running) is stepped every 20 ms, and wakes at once when it is written to or touched (`World(sleepy_servos=False, fast=False)` turns both off).
