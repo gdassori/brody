@@ -396,7 +396,7 @@ Draft of version 0. The full contract is task 2.8.
 | server → body | `gesture` | `name` | A short movement of the [body language](#the-bond), while standing: `greet`, `bow`, `lean`, `look_up`. Added by task 8.1. |
 | server → body | `stop` | | Feet on the floor, now. It is never queued behind other messages. |
 | body → server | `state` | `state`, `moving`, `fault` | Sent at every change. |
-| body → server | `telemetry` | battery, attitude, contact and load of each leg, hottest servo | Ten times a second. |
+| body → server | `telemetry` | battery, attitude, contact and load of each leg, hottest servo; the pressure of each foot, the touch as sensed, which sensors are trusted, the centre of pressure, roll and pitch as sensed, the age of both senses | Ten times a second. |
 | body → server | `event` | `kind`, `detail` | An edge, a low battery, a lost leg, a fault. |
 
 The states are `rest`, `standing up`, `standing`, `walking`, `sitting down` and `fault`.

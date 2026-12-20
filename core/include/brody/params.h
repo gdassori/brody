@@ -79,6 +79,22 @@ enum { BRODY_BUS_A, BRODY_BUS_B };
 #define BRODY_BODYCTL_BUS_MARGIN_US 500
 #define BRODY_BODYCTL_BUS_RECOVER_US 1200
 
+/* The feet (see [feet] of the parameter file): kPa, seconds, hertz. The reading of a foot is a signed count of `ADC_BITS` bits. */
+#define BRODY_FEET_RANGE_KPA 40.0f
+#define BRODY_FEET_SAMPLE_HZ 40.0f
+#define BRODY_FEET_ADC_BITS 24
+#define BRODY_FEET_COUNTS_PER_KPA 100000.0f
+#define BRODY_FEET_TOUCH_ON_KPA 1.5f
+#define BRODY_FEET_TOUCH_OFF_KPA 0.8f
+#define BRODY_FEET_ZERO_DELAY_S 0.15f
+#define BRODY_FEET_ZERO_TAU_S 0.05f
+#define BRODY_FEET_ZERO_REFUSE_S 0.25f
+#define BRODY_FEET_COP_MIN_SUM_KPA 5.0f
+#define BRODY_FEET_DISTRUST_TIME_S 1.0f
+#define BRODY_FEET_RETRUST_TIME_S 0.1f
+/* The inertial sensor (see [imu]). */
+#define BRODY_IMU_SAMPLE_HZ 100.0f
+
 /* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */
 #define BRODY_MASS_BODY_G 960.0f
 #define BRODY_MASS_HEAD_G 300.0f

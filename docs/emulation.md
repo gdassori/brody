@@ -56,7 +56,7 @@ flowchart LR
 
 ## The line between real and fake
 
-The body asks five things of the machine it runs on. This list is the whole border; a draft, fixed by task 2.11:
+The body asks five things of the machine it runs on, and may ask a sixth, the senses (task 2.18). This list is the whole border; a draft, fixed by task 2.11:
 
 | The body asks | On the controller | In the emulator |
 |---|---|---|
@@ -65,10 +65,11 @@ The body asks five things of the machine it runs on. This list is the whole bord
 | what time it is | the chip's timer | the virtual clock |
 | switch the power of the servos on or off | a pin on the leg hub | the fake leg hub |
 | send a protocol message, and be given the ones that arrive | a WebSocket over Wi-Fi | the scenario, or a WebSocket on the PC when the emulator runs live |
+| optional: the latest readings of the senses (the pressure of the eight feet, the attitude) and their age | the converters of the feet and the inertial sensor | the fake senses, fed by the floor (below) |
 
 **Nothing waits.** The body and the driver never block on a read. They are given the time and the bytes that have arrived, and they answer with what to send. Two buses therefore overlap in time without threads, as they will on two serial ports of the chip, and the emulator can stop the world between any two bytes.
 
-The C code is built as one shared library that Python loads; the five functions above are callbacks. The C tests of the core do not need Python.
+The C code is built as one shared library that Python loads; the functions above are callbacks. The C tests of the core do not need Python.
 
 ## One clock
 
@@ -107,6 +108,16 @@ The floor that runs on every change. It is quasi-static: it finds the pose in wh
 It reports three things as events instead of simulating them: **the body tips** (the centre of mass leaves the polygon of the points that touch), **a foot slips** (its scrub passes a threshold), **the belly touches** while the body should be standing.
 
 What it does not know: inertia, impacts, friction, the legs pushing against each other through the floor. The robot is slow by design (a walking pace of about 10 cm/s is enough, says the proposal), which is why this floor is a fair first answer and not the last one.
+
+## The fake senses
+
+The body feels the floor through eight pressure sensors, one for each foot (a rubber bulb, a hose, a sensor on the body), and knows its attitude from an inertial sensor ([D13](campaign/design.md#d13-the-senses-are-in-the-software-before-they-are-in-the-hardware)). In the emulator both are fed by the floor, at their own rates on the virtual clock, behind the optional sixth function of the border.
+
+- **The pressure of a foot** is the vertical force the floor gives it, less the share that the rubber wall carries (an estimate, 20 %), over the area of the bulb that touches (an estimate, 4 cm²), cut at the 40 kPa of the sensor. Each sensor adds a reading of its own with no load, a slow drift and noise, and the converter turns it into counts at 40 samples a second, the eight together. The fault "a hose leaks" pulls one foot's pressure to zero with a time constant of 0.5 s, whatever the load.
+- **The attitude** is the true roll, pitch and yaw of the floor with a bias and noise (the yaw also drifts), the turn rates and the direction of gravity, 100 samples a second.
+- The noise has a random stream of its own, seeded from the seed of the run: nothing else in a run changes.
+
+What these are not. They have no temperature (a real bridge sensor drifts with it, and the zero taken at every swing is what hides that, not a model of it). There is no dynamics of the hose: no volume, no delay, no creep of the rubber; the pressure follows the force of the floor at once, so the touch seen by the body is faster than a real hose will give. The floor is quasi-static: it has no impact, so the pressure has no peak at a touchdown, and the inertial sensor sees the accelerations of a slow body, not of a step. The areas and shares are estimates until the test leg (gate B). The body takes the zero and the touch from these readings as it will from the real ones; what is measured here is the logic, not the sensor.
 
 ## The second floor
 

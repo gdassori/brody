@@ -28,6 +28,7 @@ typedef struct {
 
     int have_status;
     brody_legs_status st;         /* the last status from the legs */
+    brody_senses_status senses;   /* the last status of the senses (all zero when the machine has none) */
     int sent_state, sent_moving, sent_fault;
     uint32_t seen_report_seq;
 } brody_link;
@@ -38,6 +39,8 @@ void brody_link_init(brody_link *k, const brody_machine *m, void (*command)(void
 int brody_link_push(brody_link *k, const brody_msg_in *msg);
 /* Status from the legs half, up. */
 void brody_link_status(brody_link *k, const brody_legs_status *st);
+/* What the body makes of the senses, up: it goes in the telemetry. */
+void brody_link_senses(brody_link *k, const brody_senses_status *st);
 /* Deliver the queue, run the watchdogs, send what is due. Returns when it wants to be called next. */
 uint64_t brody_link_run(brody_link *k, uint64_t now_us);
 

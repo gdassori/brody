@@ -27,6 +27,7 @@ import brodylib as bl  # noqa: E402
 import bus as bus_mod  # noqa: E402
 import faults as faults_mod  # noqa: E402
 import model as model_mod  # noqa: E402
+import senses as senses_mod  # noqa: E402
 import servo as servo_mod  # noqa: E402
 from clock import Clock  # noqa: E402
 
@@ -198,12 +199,15 @@ class Hub:
 
 class World:
     def __init__(self, noise_seed=7, floor=None, servo_us=1000, floor_us=5000, sample_us=50000, rx_latency_us=100,
-                 fast=True, sleepy_servos=True, model=None, lib=None):
+                 fast=True, sleepy_servos=True, model=None, lib=None, floor_state=None):
         """`rx_latency_us`: how long after a byte reaches the port the body is called (estimate: the interrupt
         and the driver of the serial port; the bytes that arrive in that time are taken together).
         `fast`: the wires of FastWire (the cost of a packet, not of a byte); `sleepy_servos`: a servo that has
         nothing to do (at its goal, no load, no protection running) is stepped every 20 ms and not every ms,
-        and wakes at once when it is written to or touched from outside. Both are there for the speed."""
+        and wakes at once when it is written to or touched from outside. Both are there for the speed.
+        `floor_state`: a function that returns the latest state of the floor; with it the body has senses
+        (emu/senses.py: the pressure of the eight feet and the inertial sensor); without it its machine has
+        none (`sense` is null)."""
         self.lib = lib or bl.load()
         self.model = model or model_mod.load()
         self.clock = Clock()
@@ -236,7 +240,12 @@ class World:
         self._wires_by_index = [self.wires[n] for n in m["bus"]["names"]]
         for w in self._wires_by_index:
             self._hook_rx(w.host)
-        self.body = bl.Body(self._bus_send, self._bus_recv, lambda: self.clock.now, self._power, self._send, self.lib)
+        self.senses = None
+        if floor_state is not None:
+            self.senses = senses_mod.FakeSenses(self.clock, self.model, noise_seed, floor_state,
+                                                on_sample=lambda: self.clock.schedule(self.clock.now, self._run_body))
+        self.body = bl.Body(self._bus_send, self._bus_recv, lambda: self.clock.now, self._power, self._send, self.lib,
+                            sense=self.senses.fill if self.senses is not None else None)
         # the servos and the floor step on the clock; the body is called when it asked, and when bytes arrive
         self._sleepy = sleepy_servos
         self._awake = set(self.servos)
@@ -269,6 +278,12 @@ class World:
             e.update(state=bl.STATE_NAMES[m.state], voltage_v=round(m.voltage_v, 2), hottest_c=m.hottest_c,
                      hottest_servo=m.hottest_servo, contact=list(m.contact), load=list(m.load),
                      cycle_us=list(m.cycle_us), failed_packets=list(m.failed_packets), overruns=m.overruns)
+            if m.sensors:
+                e.update(pressure_kpa=[round(x, 3) for x in m.pressure_kpa], foot_touch=list(m.foot_touch),
+                         foot_trusted=list(m.foot_trusted), foot_saturated=list(m.foot_saturated),
+                         cop_mm=[round(m.cop_x_mm, 2), round(m.cop_y_mm, 2)] if m.cop_valid else None,
+                         roll_sensed_rad=round(m.roll_sensed_rad, 5), pitch_sensed_rad=round(m.pitch_sensed_rad, 5),
+                         feet_age_us=m.feet_age_us, imu_age_us=m.imu_age_us)
         else:
             e.update(event=bl.REPORT_NAMES[m.event], servo=m.servo, bus=m.bus)
         self.timeline.append(e)
@@ -406,6 +421,14 @@ class World:
     def blow_fuse(self, leg, at=None):
         """The fuse of leg `leg` (index in brody_legs[]) opens: its three servos have no power."""
         self.faults._when(at, "leg %s fuse blown" % self.legs[leg]["name"], lambda: self.hub.blow(leg))
+
+    def leak_hose(self, leg, at=None):
+        """The hose of the pressure sensor of foot `leg` (index in brody_legs[]) leaks: its pressure falls to zero with a
+        time constant of `feet.leak_tau`, whatever the load."""
+        if self.senses is None:
+            raise ValueError("this world has no senses")
+        self.faults._when(at, "hose of foot %s leaks" % self.legs[leg]["name"],
+                          lambda: self.senses.leak(leg))
 
     def run_until(self, t_us):
         self.clock.run_until(int(t_us))
