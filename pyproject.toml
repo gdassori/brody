@@ -1,0 +1,2 @@
+[tool.pytest.ini_options]
+testpaths = ["emu/tests", "client/tests", "tools/tests"]
