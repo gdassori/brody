@@ -87,12 +87,14 @@ What it records, for the run writer: `w.timeline` (the messages in and out, the 
 ```
 python emu/run.py --scenario stand_sit --check          # one line for each check, then the folder; exit 0 if all passed
 python emu/run.py --scenario servo_silent --seed 3 --out /tmp/r --started 2026-12-20T08:00:00Z
-make -C emu runs                                        # both scenarios into build/runs/ (the Makefile's `check` does this, then builds the site with them)
+make -C emu runs                                        # all four scenarios into build/runs/ (the Makefile's `check` does this, then builds the site with them)
 ```
 
 `run.py --scenario NAME [--seed N] [--out DIR] [--floor quasi-static] [--started ISO_TIME] [--check]` runs the C body in the world of `world.py` with `floor.py` under it, without a display, and writes the folder of [the contract](../docs/campaign/run-json.md) (default `build/runs/<run id>/`, the id being `local-<start time>-<scenario>`), then validates it with `check-run-json.py`. A `skip` is not a failure; with `--check` the exit status is 0 only if no check failed and the folder is valid (1 otherwise); `--floor mujoco` says that the second floor is task 2.6 and exits 2. The same scenario and seed give the same `trace.json` byte for byte, and the same `run.json` once `--started` is fixed. A run of 14 s of emulated time takes about 5 s.
 
 **What is wired under the body.** Every 5 ms of virtual time the floor is given the 24 angles of the fake servos and its torques go back to them as external torque; every 50 ms its state is kept for the trace (the trace is in whole tenths of a millimetre and hundredths of a degree, written by `runfmt.py`, the one encoder of the fixture and the emulator). The servos' supply voltage follows a battery: 12 V (the nominal voltage of the model) minus 0.15 ohm times the total current (`BATTERY_RESISTANCE_OHM` in `scenario.py`: an estimate, nothing measured it). The series `state` has the number 5 for `fault`, which the contract (0 to 4) does not list.
+
+**Walking (task 2.5).** `walk_2m` walks 2 m straight at the top speed of the tetrapod (a `twist` every 0.2 s, steered by `sim.pose()` until the floor says 2 m), `turn_360` turns on the spot at the top rate until the heading has changed by 360 degrees; both then send a zero twist, wait for `standing`, and sit. Their shared checks are in `scenarios/walking.py`. Each takes about 15 to 20 s of real time. On this floor the coxa servos show no load (the feet never slip, so the floor has nothing to push the coxa with): the gate A numbers of the coxa are not meaningful before the second floor.
 
 ## Writing a scenario
 

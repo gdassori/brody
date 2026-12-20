@@ -70,7 +70,7 @@ def straight(r):
     if w is None:
         return bad("the body never walked", t=r.duration)
     t0, t1, along, off, dyaw = w
-    return (ok if abs(off) <= MAX_DRIFT_M else bad)("drift %.1f cm to the left of the line, heading changed by %.2f degrees" % (off * 100, dyaw), t=t1)
+    return (ok if abs(off) <= MAX_DRIFT_M else bad)("drift %.1f cm off the line (left is positive: %+.1f), heading changed by %+.2f degrees" % (abs(off) * 100, off * 100, dyaw), t=t1)
 
 
 @check("in-time", "gait", "The 2 m take at most 30 s")
