@@ -46,7 +46,7 @@ No code task of this phase starts before decision 1.13. Order of work: 2.1 first
   - What: the folders of the [design](design.md#structure-of-the-repository) (`params/`, `core/`, `bus/`, `body/`, `emu/`, `sim/`, `client/`, `mech/`, `tools/`, `firmware/`), a top-level `Makefile`, a pinned Python environment, and the CI workflow that runs the same command.
   - Done-check: on a clean clone `make check` ends with exit code 0 and prints `brody: all checks passed`; when the repository is on GitHub the workflow is green on the pull request.
   - Out of scope: any robot logic.
-- [ ] 2.2 One parameter file. Depends: 2.1.
+- [x] 2.2 (94fe7cf, merged; 2026-12-20: on a clean clone `make check` is green with `gen_params.py --check` inside it, and `make params && git diff --exit-code` shows nothing, run by the builder and again by the session; a length changed without regenerating makes `make check` fail with `gen_params: stale or missing`; the masses of the parameter file sum to the 3,460 g of the hardware page, held by a test; the thermal constants and the winding resistance are estimates, marked so; the header was not built for the chip) One parameter file. Depends: 2.1.
   - What: `params/robot.toml` is the only place where leg lengths, joint limits, mounting angles, masses and servo limits are written. `tools/gen_params.py` generates from it the C header of the core and the model that the emulator loads.
   - Done-check: `make params && git diff --exit-code` shows nothing to regenerate; `python tools/gen_params.py --check` exits 0; a test changes one length in a temporary copy and sees it in both generated files.
   - Out of scope: choosing the final lengths (task 2.7).
