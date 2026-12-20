@@ -5,6 +5,8 @@ instant of the first failed check), drawn by `proj.py`. `assets/replay.js` redra
 and fills the same readings, with the same rules (`readings()` below is the Python half).
 """
 import json
+import math
+import re
 from decimal import ROUND_HALF_UP, Decimal
 from html import escape
 
@@ -29,6 +31,64 @@ def num(v, nd=1):
         return None
     s = str(Decimal(v).quantize(Decimal(1).scaleb(-nd), ROUND_HALF_UP))
     return s[1:] if s.startswith("-") and not s.strip("-0.") else s
+
+
+def short(v):
+    """A magnitude for a sentence: whole above 10, one decimal below, no trailing .0 ('' when it rounds to nothing)."""
+    t = num(abs(v), 0 if abs(v) >= 10 else 1)
+    t = t[:-2] if t.endswith(".0") else t
+    return "" if t == "0" else t
+
+
+def signed(v):
+    t = short(v)
+    return ("-" if v < 0 and t else "") + (t or "0")
+
+
+def join_words(parts):
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+_ARG = re.compile(r"^([a-z][a-z0-9_]*) (-?[0-9]+(?:\.[0-9]*)?(?:e[+-]?[0-9]+)?)$")
+_NOT_TAKEN = " (not taken)"
+
+
+def command_words(raw):
+    """The command in force as a sentence with units, from the text of the message ('twist vx_m_s 0.072' is 'walk forward at
+    72 mm/s'). Every kind of message a host sends is covered (hello, stand, sit, twist, pose, stop); anything else, or a
+    kind with arguments it does not know, is the raw text. The script (`words()` in replay.js) does the same."""
+    text = raw
+    tail = ""
+    if text.endswith(_NOT_TAKEN):
+        text, tail = text[:-len(_NOT_TAKEN)], _NOT_TAKEN
+    kind, _, rest = text.partition(" ")
+    args = {}
+    for part in (rest.split(", ") if rest else []):
+        m = _ARG.match(part.strip())
+        if not m:
+            return raw
+        args[m.group(1)] = float(m.group(2))
+    fixed = {"hello": "open the session", "stand": "stand up", "sit": "sit down", "stop": "stop"}
+    if kind in fixed and not args:
+        return fixed[kind] + tail
+    if kind == "twist" and set(args) <= {"vx_m_s", "vy_m_s", "wz_rad_s"}:
+        vx, vy, wz = (args.get(k, 0.0) for k in ("vx_m_s", "vy_m_s", "wz_rad_s"))
+        parts = []
+        for v, up, down, unit, k in ((vx, "walk forward", "walk backward", " mm/s", 1000.0), (vy, "step left", "step right", " mm/s", 1000.0),
+                                     (wz, "turn left", "turn right", "\u00b0/s", 180.0 / math.pi)):
+            n = short(v * k)
+            if n:
+                parts.append("%s at %s%s" % (up if v > 0 else down, n, unit))
+        return (join_words(parts) if parts else "stand still, no motion asked") + tail
+    if kind == "pose" and args and set(args) <= {"z_m", "roll_rad", "pitch_rad", "yaw_rad"}:
+        parts = []
+        if "z_m" in args:
+            parts.append("height %s mm" % signed(args["z_m"] * 1000.0))
+        for k, nm in (("roll_rad", "roll"), ("pitch_rad", "pitch"), ("yaw_rad", "yaw")):
+            if k in args:
+                parts.append("%s %s\u00b0" % (nm, signed(args[k] * 180.0 / math.pi)))
+        return "hold the body at " + join_words(parts) + tail
+    return raw
 
 
 def servo_ids(r):
@@ -96,7 +156,7 @@ def readings(r, t, frame=None):
             ev = e
             if e["what"].startswith("command:"):
                 cmd = e["what"][len("command:"):].strip()
-    txt["command"] = cmd if cmd else "none yet"
+    txt["command"] = command_words(cmd) if cmd else "none yet"
     txt["event"] = "%s s, %s: %s" % (num(ev["t"], 2), ACTOR_WORD.get(ev["actor"], ev["actor"]), ev["what"]) if ev else "none so far"
     v = series_value(r, "stability_margin", t)
     txt["margin"] = "%s mm" % num(v) if v is not None else "n/a"

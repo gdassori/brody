@@ -78,7 +78,9 @@ svg .mu{fill:var(--mu);font-size:10.5px}
 .rp-read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:0 0 10px}
 .rp-read dt{color:var(--mu);font-size:.8rem}.rp-read dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
 table.servos{font-size:.8rem}
-table.servos th,table.servos td{padding:4px 6px;white-space:nowrap}
+table.servos th,table.servos td{padding:4px 5px;white-space:nowrap}
+table.servos td.ft{white-space:normal;min-width:5.5em}
+table.servos .bar{display:block;width:100%;max-width:44px;margin:0 0 2px}
 .bar{display:inline-block;width:42px;height:9px;background:var(--faint);border-radius:3px;vertical-align:middle;margin-right:4px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--dim)}
 .num{font-variant-numeric:tabular-nums}
@@ -111,6 +113,6 @@ table.servos th,table.servos td{padding:4px 6px;white-space:nowrap}
 pre.console{margin:0;padding:10px 14px;overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:.82rem;line-height:1.4}
 .drawing img{width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fff}
 footer{margin-top:56px;padding-top:14px;border-top:1px solid var(--line);color:var(--mu);font-size:.9rem}
-@media (max-width:1000px){.rp-layout{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){.rp-layout{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:700px){.views{grid-template-columns:minmax(0,1fr)}.rp-readbar{position:static}}
 @media (max-width:560px){main{padding:14px 12px 40px}h1{font-size:1.5rem}th,td{padding:5px 8px}.rp-read{grid-template-columns:minmax(0,1fr)}}

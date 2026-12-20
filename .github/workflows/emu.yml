@@ -6,10 +6,14 @@ name: emu
 # (or any ref but main) it is a dry run: it does everything but commit and push.
 # To look at a run on the PC: make replay RUN=<the number in https://github.com/<repo>/actions/runs/<number>>.
 
+# A change that touches only docs/campaign/ (the plan) does not start it: the plan is committed and pushed after every
+# step, each such push re-ran all the scenarios, and a newer push cancelled a publication that was still waiting.
 on:
   pull_request:
+    paths-ignore: ['docs/campaign/**']
   push:
     branches: [main]
+    paths-ignore: ['docs/campaign/**']
   workflow_dispatch:
 
 permissions:
