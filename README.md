@@ -57,4 +57,4 @@ Every value is the plan's choice, not a measurement. Where the user has not answ
 
 ## License
 
-Not decided yet: it is [decision 1.9 of the plan](docs/campaign/tasks.md#phase-1-the-users-decisions). There is no license file for now.
+MIT: see [LICENSE](LICENSE). It is [decision 1.9 of the plan](docs/campaign/tasks.md#phase-1-the-users-decisions).
