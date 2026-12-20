@@ -1,0 +1,127 @@
+[  0.000] host command: hello version 1
+[  0.000] body state: rest
+[  0.500] host command: stand
+[  0.500] body power on
+[  0.606] body state: standing up
+[  5.746] body state: standing
+[  7.246] env someone lifts the body and turns it: roll 120, pitch 10 degrees
+[  7.446] body state: fault
+[  7.446] body event: tipped
+[  7.946] host command: sit
+[  7.966] body event: sit_refused
+[ 10.446] host command: stand
+[ 10.466] body event: stand_refused
+[ 10.646] env someone puts the body back on the floor
+[ 10.725] env a foot slips: R1
+[ 10.730] env a foot slips: L2
+[ 10.730] env a foot slips: R2
+[ 10.730] env a foot slips: R3
+[ 10.730] env a foot slips: R4
+[ 10.795] env a foot slips: R2
+[ 10.795] env a foot slips: L3
+[ 10.805] env a foot slips: L1
+[ 10.810] env a foot slips: L4
+[ 10.820] env a foot slips: R4
+[ 10.825] env a foot slips: R3
+[ 10.830] env a foot slips: R1
+[ 10.845] env a foot slips: L2
+[ 10.860] env a foot slips: R2
+[ 10.860] env a foot slips: L3
+[ 10.865] env a foot slips: L1
+[ 10.875] env a foot slips: L4
+[ 10.880] env a foot slips: R4
+[ 10.885] env a foot slips: R3
+[ 10.890] env a foot slips: R1
+[ 10.900] env a foot slips: L1
+[ 10.900] env a foot slips: L2
+[ 10.980] env a foot slips: L2
+[ 10.990] env a foot slips: R1
+[ 11.015] env a foot slips: L1
+[ 11.015] env a foot slips: L3
+[ 11.015] env a foot slips: R3
+[ 11.015] env a foot slips: R4
+[ 11.025] env a foot slips: R2
+[ 11.025] env a foot slips: L4
+[ 11.035] env a foot slips: L2
+[ 11.045] env a foot slips: R1
+[ 11.065] env a foot slips: R3
+[ 11.070] env a foot slips: L3
+[ 11.070] env a foot slips: R4
+[ 11.075] env a foot slips: L1
+[ 11.110] env a foot slips: L4
+[ 11.135] env a foot slips: R1
+[ 11.135] env a foot slips: L2
+[ 11.135] env a foot slips: R4
+[ 11.145] env a foot slips: L1
+[ 11.160] env a foot slips: L3
+[ 11.170] env a foot slips: L4
+[ 11.175] env a foot slips: R3
+[ 11.185] env a foot slips: R4
+[ 11.225] env a foot slips: R2
+[ 11.235] env a foot slips: R1
+[ 11.240] env a foot slips: L1
+[ 11.250] env a foot slips: R3
+[ 11.250] env a foot slips: R4
+[ 11.270] env a foot slips: R1
+[ 11.305] env a foot slips: L3
+[ 11.370] env a foot slips: L1
+[ 11.420] env the belly touches
+[ 11.646] host command: sit
+[ 11.666] body power off
+[ 11.666] body state: rest
+[ 12.166] host command: stand
+[ 12.166] body power on
+[ 12.286] body state: standing up
+[ 12.390] env a foot slips: R1
+[ 12.390] env a foot slips: R2
+[ 12.395] env a foot slips: L1
+[ 12.400] env a foot slips: L2
+[ 12.410] env a foot slips: R3
+[ 12.430] env a foot slips: L1
+[ 12.430] env a foot slips: R1
+[ 12.430] env a foot slips: R2
+[ 12.435] env a foot slips: R3
+[ 12.455] env a foot slips: L1
+[ 12.455] env a foot slips: R1
+[ 12.455] env a foot slips: R2
+[ 12.470] env a foot slips: R3
+[ 12.475] env a foot slips: R1
+[ 12.475] env a foot slips: R2
+[ 12.490] env a foot slips: R3
+[ 12.495] env a foot slips: R1
+[ 12.495] env a foot slips: R2
+[ 12.500] env a foot slips: R4
+[ 12.510] env a foot slips: L1
+[ 12.510] env a foot slips: L2
+[ 12.510] env a foot slips: L3
+[ 12.510] env a foot slips: R3
+[ 12.510] env a foot slips: L4
+[ 12.515] env a foot slips: R1
+[ 12.515] env a foot slips: R2
+[ 12.530] env a foot slips: L1
+[ 12.530] env a foot slips: R4
+[ 12.535] env a foot slips: R1
+[ 12.535] env a foot slips: L2
+[ 12.535] env a foot slips: R2
+[ 12.535] env a foot slips: L3
+[ 12.535] env a foot slips: R3
+[ 12.535] env a foot slips: L4
+[ 12.555] env a foot slips: L1
+[ 12.555] env a foot slips: R4
+[ 12.570] env a foot slips: R1
+[ 12.570] env a foot slips: L2
+[ 12.570] env a foot slips: R2
+[ 12.570] env a foot slips: L3
+[ 12.570] env a foot slips: R3
+[ 12.570] env a foot slips: L4
+[ 12.595] env a foot slips: L1
+[ 12.595] env a foot slips: R4
+[ 12.610] env a foot slips: R1
+[ 12.610] env a foot slips: R2
+[ 12.630] env a foot slips: R3
+[ 17.566] body state: standing
+[ 19.066] host command: sit
+[ 19.086] body state: sitting down
+[ 20.950] env the belly touches
+[ 23.986] body state: rest
+[ 23.986] body power off
