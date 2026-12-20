@@ -1,5 +1,80 @@
 [
  {
+  "commit": "e2ee5c3215e6c015916443bee8b117762218f5c5",
+  "counts": {
+   "fail": 0,
+   "pass": 10,
+   "skip": 0
+  },
+  "duration_s": 39.4,
+  "floor": "quasi-static",
+  "id": "ci-50673200854-1-turn_360",
+  "result": "passed",
+  "scenario": "turn_360",
+  "seed": 1,
+  "started_utc": "2026-12-20T20:03:33Z"
+ },
+ {
+  "commit": "e2ee5c3215e6c015916443bee8b117762218f5c5",
+  "counts": {
+   "fail": 0,
+   "pass": 10,
+   "skip": 1
+  },
+  "duration_s": 46.2,
+  "floor": "quasi-static",
+  "id": "ci-50673200854-1-walk_2m",
+  "result": "passed",
+  "scenario": "walk_2m",
+  "seed": 1,
+  "started_utc": "2026-12-20T20:03:21Z"
+ },
+ {
+  "commit": "e2ee5c3215e6c015916443bee8b117762218f5c5",
+  "counts": {
+   "fail": 0,
+   "pass": 5,
+   "skip": 1
+  },
+  "duration_s": 22.8,
+  "floor": "quasi-static",
+  "id": "ci-50673200854-1-leg_stuck",
+  "result": "passed",
+  "scenario": "leg_stuck",
+  "seed": 1,
+  "started_utc": "2026-12-20T20:03:06Z"
+ },
+ {
+  "commit": "e2ee5c3215e6c015916443bee8b117762218f5c5",
+  "counts": {
+   "fail": 0,
+   "pass": 10,
+   "skip": 0
+  },
+  "duration_s": 24.75,
+  "floor": "quasi-static",
+  "id": "ci-50673200854-1-servo_silent",
+  "result": "passed",
+  "scenario": "servo_silent",
+  "seed": 1,
+  "started_utc": "2026-12-20T20:03:00Z"
+ },
+ {
+  "commit": "e2ee5c3215e6c015916443bee8b117762218f5c5",
+  "counts": {
+   "fail": 0,
+   "pass": 10,
+   "skip": 0
+  },
+  "duration_s": 14.2,
+  "floor": "quasi-static",
+  "id": "ci-50673200854-1-stand_sit",
+  "result": "passed",
+  "scenario": "stand_sit",
+  "seed": 1,
+  "started_utc": "2026-12-20T20:02:52Z"
+ },
+ {
   "commit": "4ae651be000ee4ee5049b97de1894f56614c2e92",
   "counts": {
    "fail": 0,
