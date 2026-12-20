@@ -46,6 +46,7 @@ Dated, in the user's words, as in bro.
 - 2026-12-20, to the session: "se necessario usiamo anche 2 o piu' ESP32". One controller stays the starting point; a second one is added when a measurement asks for it, and the emulator can run more than one ([D1](#d1-one-controller)).
 - 2026-12-20, to the session, when the first code was about to start: "prima di fare il codice facciamo il design". No code task starts before the design of the emulator ([emulation page](../emulation.md)) and the drawing of the robot have been read by the user ([decision 1.13](tasks.md#phase-1-the-users-decisions)).
 - 2026-12-20, to the session: "voglio un bell'SVG in page con dimensioni, highlight giunture, componenti, SBOM, etc.". It became the [drawing page](../drawing/index.html) (task 2.17): the robot in three aligned views with its dimensions, the 24 joints, the components, the bill of materials and the list of the software, generated from the parameter file and from the hardware page.
+- 2026-12-20, to the session, after the design of the emulator was explained with its four views: "prosegui". Read as the go of decisions 1.13 and 1.14: the design is accepted as written and the code of phase 2 starts. Decision 1.15 (who can see the repository) is not answered by it: nothing is created on GitHub and nothing is pushed.
 
 ## What runs where
 
