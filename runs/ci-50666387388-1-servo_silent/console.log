@@ -1,0 +1,103 @@
+[  0.000] host command: hello version 1
+[  0.000] host command: stand
+[  0.000] body power on
+[  0.000] body state: rest
+[  0.106] body state: standing up
+[  5.246] body state: standing
+[  6.746] env servo 22 silent
+[  6.806] body state: sitting down
+[  6.806] body event: bus_fault servo 22 on bus B
+[  7.390] env a foot slips: L4
+[  7.395] env a foot slips: L1
+[  7.395] env a foot slips: L2
+[  7.395] env a foot slips: L3
+[  7.470] env a foot slips: L4
+[  7.490] env a foot slips: L3
+[  7.550] env a foot slips: L4
+[  7.570] env a foot slips: L3
+[  7.630] env a foot slips: L4
+[  7.650] env a foot slips: L3
+[  7.690] env a foot slips: L4
+[  7.730] env a foot slips: L3
+[  7.770] env a foot slips: L4
+[  7.810] env a foot slips: L3
+[  7.850] env a foot slips: L4
+[  7.890] env a foot slips: L3
+[  7.930] env a foot slips: L4
+[  7.970] env a foot slips: L3
+[  8.010] env a foot slips: L4
+[  8.090] env a foot slips: L3
+[  8.110] env a foot slips: L4
+[  8.230] env a foot slips: L3
+[  8.270] env a foot slips: L4
+[  8.530] env a foot slips: L3
+[  8.610] env a foot slips: L4
+[  9.090] env a foot slips: L3
+[  9.175] env the body tips
+[  9.510] env a foot slips: L4
+[  9.550] env a foot slips: L4
+[  9.550] env a foot slips: R4
+[  9.575] env a foot slips: L4
+[  9.580] env a foot slips: R4
+[  9.610] env a foot slips: R1
+[  9.610] env a foot slips: L4
+[  9.670] env a foot slips: R1
+[  9.670] env a foot slips: L4
+[  9.730] env a foot slips: R1
+[  9.730] env a foot slips: L4
+[  9.770] env a foot slips: R4
+[ 10.435] env a foot slips: R4
+[ 10.610] env a foot slips: R4
+[ 10.910] env a foot slips: R4
+[ 10.990] env a foot slips: R4
+[ 11.070] env a foot slips: R4
+[ 11.150] env a foot slips: R4
+[ 11.706] body state: fault
+[ 11.710] env a foot slips: R1
+[ 11.710] env a foot slips: L4
+[ 11.715] env a foot slips: R4
+[ 11.735] env a foot slips: R1
+[ 11.735] env a foot slips: L4
+[ 11.760] env a foot slips: R1
+[ 11.760] env a foot slips: L4
+[ 11.780] env the belly touches
+[ 11.815] env a foot slips: L3
+[ 11.860] env a foot slips: R1
+[ 11.875] env a foot slips: L4
+[ 11.880] env the belly touches
+[ 11.910] env a foot slips: R4
+[ 11.965] env a foot slips: R1
+[ 12.015] env a foot slips: R1
+[ 12.065] env a foot slips: R1
+[ 12.110] env a foot slips: R1
+[ 12.155] env a foot slips: R1
+[ 12.195] env a foot slips: R1
+[ 12.235] env a foot slips: R1
+[ 12.235] env a foot slips: R4
+[ 12.275] env a foot slips: R1
+[ 12.310] env a foot slips: R1
+[ 12.350] env a foot slips: R1
+[ 12.385] env a foot slips: R1
+[ 12.420] env a foot slips: R1
+[ 12.455] env a foot slips: R1
+[ 12.490] env a foot slips: R1
+[ 12.525] env a foot slips: R1
+[ 12.555] env a foot slips: R1
+[ 12.590] env a foot slips: R1
+[ 12.625] env a foot slips: R1
+[ 12.655] env a foot slips: R1
+[ 12.690] env a foot slips: R1
+[ 12.706] host command: sit
+[ 12.725] env a foot slips: R1
+[ 12.726] body event: sit_refused
+[ 12.760] env a foot slips: R1
+[ 12.800] env a foot slips: R1
+[ 12.850] env a foot slips: R1
+[ 12.915] env a foot slips: R1
+[ 12.980] env a foot slips: R1
+[ 13.005] env a foot slips: L2
+[ 13.206] env servo 22 answers again
+[ 13.845] env the belly touches
+[ 14.206] host command: sit
+[ 14.226] body power off
+[ 14.226] body state: rest
