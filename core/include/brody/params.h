@@ -45,9 +45,23 @@ enum { BRODY_BUS_A, BRODY_BUS_B };
 #define BRODY_POSTURE_BELLY_CLEARANCE_MIN_MM 10.0f
 #define BRODY_POSTURE_IDLE_TIMEOUT_S 300.0f
 
-/* Masses of the rigid parts, grams. The body is without the head. */
+/* Gaits (choices of task 2.5, see [gait] of the parameter file). Seconds, millimetres and radians. */
+#define BRODY_GAIT_TETRAPOD_CYCLE_S 1.36f
+#define BRODY_GAIT_TETRAPOD_SWING_FRACTION 0.49f
+#define BRODY_GAIT_WAVE_CYCLE_S 2.8f
+#define BRODY_GAIT_WAVE_SWING_FRACTION 0.24f
+#define BRODY_GAIT_MAX_VX_MM_S 72.0f
+#define BRODY_GAIT_MAX_VY_MM_S 60.0f
+#define BRODY_GAIT_MAX_RADIAL_MM_S 55.0f
+#define BRODY_GAIT_ACCEL_LIN_MM_S2 200.0f
+#define BRODY_GAIT_QUICK_STOP_TIME_S 0.17f
+#define BRODY_GAIT_MAX_WZ_RAD_S 0.27925268f
+#define BRODY_GAIT_ACCEL_ANG_RAD_S2 0.785398163f
+
+/* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */
 #define BRODY_MASS_BODY_G 960.0f
 #define BRODY_MASS_HEAD_G 300.0f
+#define BRODY_HEAD_X_MM 30.0f
 #define BRODY_MASS_COXA_G 85.0f
 #define BRODY_MASS_FEMUR_G 95.0f
 #define BRODY_MASS_TIBIA_G 95.0f

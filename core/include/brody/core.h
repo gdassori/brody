@@ -1,6 +1,7 @@
 #ifndef BRODY_CORE_H
 #define BRODY_CORE_H
 
+#include "brody/gait.h"
 #include "brody/params.h"
 #include "brody/posture.h"
 
@@ -40,12 +41,6 @@ typedef enum {
     BRODY_EV_TIPPED,           /* the body tipped over */
     BRODY_EV_FAULT_CLEARED     /* the cause of the fault has gone */
 } brody_event_kind;
-
-/* Velocity of the body: millimetres per second forward and to the left, radians per second turning
- * to the left. (The protocol of body/ converts from m/s.) */
-typedef struct {
-    float vx_mm_s, vy_mm_s, wz_rad_s;
-} brody_twist;
 
 typedef struct {
     brody_event_kind kind;
@@ -93,6 +88,9 @@ typedef struct {
     brody_state state;
     int sub;
     int then_fault, want_stand, pending_sit, cause_active;
+    int pending_pose;                     /* a pose waits for the feet to come back to their places */
+    brody_pose pose_req;
+    brody_gait gait;
     int torque;
     float goal[BRODY_SERVO_COUNT];
     brody_twist twist;
@@ -108,6 +106,10 @@ typedef struct {
 
 /* State `rest`, torque off, goals at the rest pose. */
 void brody_core_init(brody_core *core);
+
+/* Choose the gait (BRODY_GAIT_TETRAPOD, the default, or BRODY_GAIT_WAVE). Allowed at rest and while
+ * standing; returns 1 if it was taken, 0 if not (the body is walking, rising, sitting or in a fault). */
+int brody_core_set_gait(brody_core *core, brody_gait_kind kind);
 
 /* Deliver one event. `ev` null or an unknown kind: BRODY_EVR_REFUSED. */
 brody_event_result brody_core_event(brody_core *core, const brody_event *ev);

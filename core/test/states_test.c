@@ -76,8 +76,11 @@ static void settle(rig *r)
 {
     for (int i = 0; i < 600; i++) {
         brody_state s = r->c.state;
-        if ((s == BRODY_STATE_REST || s == BRODY_STATE_STANDING || s == BRODY_STATE_WALKING ||
-             s == BRODY_STATE_FAULT) && !r->c.want_stand && !r->c.pending_sit)
+        /* walking with a twist goes on; with a zero twist (or a sit or a pose waiting) the legs finish their steps first */
+        int walks_on = s == BRODY_STATE_WALKING && (r->c.twist.vx_mm_s != 0.0f || r->c.twist.vy_mm_s != 0.0f ||
+                                                    r->c.twist.wz_rad_s != 0.0f);
+        if ((s == BRODY_STATE_REST || s == BRODY_STATE_STANDING || walks_on || s == BRODY_STATE_FAULT) &&
+            !r->c.want_stand && !r->c.pending_sit)
             return;
         rig_step(r, 1);
     }
@@ -265,23 +268,36 @@ static int test_table(void)
     float walking_goals[BRODY_SERVO_COUNT];
     memcpy(walking_goals, r.out.goal_rad, sizeof walking_goals);
 
-    /* row 3a: walking --stop--> standing (the feet stay at their places in this task) */
+    /* row 3a: walking --stop--> standing at once (the quick stop: the feet in the air go down where they
+     * are, within 0.2 s, and stay; the details are in gait_test.c) */
+    rig_step(&r, 40);
+    (void)walking_goals;
     CHECK(send(&r, BRODY_EV_STOP) == BRODY_EVR_ACCEPTED, "row 3a");
     rig_step(&r, 1);
-    CHECK(r.out.state == BRODY_STATE_STANDING && !r.out.moving, "row 3a");
-    CHECK(memcmp(walking_goals, r.out.goal_rad, sizeof walking_goals) == 0, "row 3a: the feet moved on a stop");
-    /* row 3b: walking --a zero twist--> standing */
+    CHECK(r.out.state == BRODY_STATE_STANDING, "row 3a");
+    rig_step(&r, 10);
+    CHECK(r.out.state == BRODY_STATE_STANDING && !r.out.moving, "row 3a: still moving 0.2 s after the stop");
+    memcpy(walking_goals, r.out.goal_rad, sizeof walking_goals);
+    rig_step(&r, 10);
+    CHECK(memcmp(walking_goals, r.out.goal_rad, sizeof walking_goals) == 0, "row 3a: the feet moved after the stop");
+    /* row 3b: walking --a zero twist--> standing, when the legs have finished their steps (the feet at
+     * their neutral places) */
     send_twist(&r, 30.0f, 0.0f, 0.0f);
     rig_step(&r, 1);
     CHECK(send_twist(&r, 0.0f, 0.0f, 0.0f) == BRODY_EVR_ACCEPTED, "row 3b");
     rig_step(&r, 1);
-    CHECK(r.out.state == BRODY_STATE_STANDING, "row 3b");
-    /* row 3c: walking --no twist for 0.5 s (the event of body/)--> standing */
+    CHECK(r.out.state == BRODY_STATE_WALKING, "row 3b: the zero twist ends the walk gracefully, not at once");
+    for (int i = 0; i < 600 && r.out.state == BRODY_STATE_WALKING; i++)
+        rig_step(&r, 1);
+    CHECK(r.out.state == BRODY_STATE_STANDING && !r.out.moving, "row 3b");
+    /* row 3c: walking --no twist for 0.5 s (the event of body/)--> standing, quick like a stop */
     send_twist(&r, 30.0f, 0.0f, 0.0f);
     rig_step(&r, 1);
     CHECK(send(&r, BRODY_EV_TWIST_TIMEOUT) == BRODY_EVR_ACCEPTED, "row 3c");
     rig_step(&r, 1);
     CHECK(r.out.state == BRODY_STATE_STANDING, "row 3c");
+    rig_step(&r, 10);
+    CHECK(!r.out.moving, "row 3c");
 
     /* row 4: walking --edge or obstacle--> standing, with an event */
     send_twist(&r, 30.0f, 0.0f, 0.0f);
@@ -328,6 +344,11 @@ static int test_table(void)
                 continue;
             }
             rig_step(&r, 1);
+            if (from[s] == AT_WALKING) {   /* the body stops, the feet go down and come back to their places, then it sits */
+                CHECK(r.out.state == BRODY_STATE_WALKING && r.out.torque, "row 6 from walking: the feet first");
+                for (int i = 0; i < 600 && r.out.state == BRODY_STATE_WALKING; i++)
+                    rig_step(&r, 1);
+            }
             CHECK(r.out.state == BRODY_STATE_SITTING_DOWN && r.out.torque, "row 6 from %d: sitting down first", s);
             int down = 0;
             for (int i = 0; i < 600 && r.out.state != BRODY_STATE_FAULT; i++) {
@@ -482,6 +503,9 @@ static int test_extras(void)
     CHECK(send(&r, BRODY_EV_SIT) == BRODY_EVR_ACCEPTED, "sit while walking");
     CHECK(send_twist(&r, 10.0f, 0.0f, 0.0f) == BRODY_EVR_IGNORED, "twist after a sit");
     rig_step(&r, 1);
+    CHECK(r.out.state == BRODY_STATE_WALKING, "sit while walking: the legs finish their steps first");
+    for (int i = 0; i < 600 && r.out.state == BRODY_STATE_WALKING; i++)
+        rig_step(&r, 1);
     CHECK(r.out.state == BRODY_STATE_SITTING_DOWN, "sit while walking");
 
     /* sit in the middle of a change of pose: the pose goes back first, then the body sits */
@@ -543,7 +567,8 @@ static int test_idle(void)
     send(&r, BRODY_EV_STOP);
     rig_step(&r, 40);
     CHECK(r.out.state == BRODY_STATE_STANDING, "idle: starts again after a stop");
-    rig_step(&r, 20);
+    for (int i = 0; i < 300 && r.out.state != BRODY_STATE_SITTING_DOWN; i++)   /* the feet that a stop left away come back first */
+        rig_step(&r, 1);
     CHECK(r.out.state == BRODY_STATE_SITTING_DOWN, "idle: then sits");
 
     /* the real value from the parameter file */

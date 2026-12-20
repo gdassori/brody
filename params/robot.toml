@@ -85,6 +85,21 @@ joint_speed_fraction = 0.5   # of the no-load speed of the servo: the planned sp
 belly_clearance_min = 10.0   # mm, the lowest point of the underside of the body above the floor, in a pose
 idle_timeout = 300.0      # s, standing still for this long makes the body sit down (D3: standing is allowed for a limited time)
 
+[gait]                    # the two gaits and the limits of the command (task 2.5)
+# Every value is a CHOICE of task 2.5 (the design gives none), to be tuned at gate A. The step length and
+# the lift are [leg] step_length and foot_lift; the planned speed of a joint is [posture] joint_speed_fraction.
+tetrapod_cycle = 1.36 # s, choice: both groups of four legs swing once
+tetrapod_swing_fraction = 0.49 # choice: of the cycle, per group (below 0.5, so a group is down before the other lifts)
+wave_cycle = 2.8 # s, choice: the eight legs swing once
+wave_swing_fraction = 0.24 # choice: of the cycle, per leg (below 0.25, a leg of each side swings at a time)
+max_vx = 72.0 # mm/s, choice: goal G2 (2 m in 30 s) asks for 67 mm/s, so a margin of a third
+max_vy = 60.0             # mm/s, choice
+max_radial = 55.0         # mm/s, choice: how fast a foot may move along its own leg (the part the femur and the tibia follow), whatever the mix; it keeps every joint under the planned fraction of the servo's speed
+max_wz = 16.0 # deg/s, choice: goal G3 (360 degrees in 30 s) asks for 12 deg/s
+accel_lin = 200.0         # mm/s^2, choice: how fast the forward and sideways speeds may change
+accel_ang = 45.0          # deg/s^2, choice: how fast the turn rate may change
+quick_stop_time = 0.17    # s, choice: after `stop` or a twist timeout every foot in the air is down in this time (goal G7: 0.2 s)
+
 # Masses of the rigid parts a centre of mass needs, in grams. They sum, with [head] mass, to the
 # 3,460 g of the mass budget of docs/hardware.md (a test holds the two together).
 # A leg part is its servo ([servo] mass, 70 g) plus its printed part. The budget gives 700 g of

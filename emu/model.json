@@ -181,6 +181,19 @@
       83
     ]
   },
+  "gait": {
+    "accel_ang": 45.0,
+    "accel_lin": 200.0,
+    "max_radial": 55.0,
+    "max_vx": 72.0,
+    "max_vy": 60.0,
+    "max_wz": 16.0,
+    "quick_stop_time": 0.17,
+    "tetrapod_cycle": 1.36,
+    "tetrapod_swing_fraction": 0.49,
+    "wave_cycle": 2.8,
+    "wave_swing_fraction": 0.24
+  },
   "head": {
     "diameter": 74.0,
     "height": 119.0,
@@ -385,7 +398,7 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "96bc9059b0633ee58ecd563b896128fdd3a277f3e70d7d7644cf9147e297db59",
+  "params_sha256": "56b8fdc81682d15e1b286c263def3e87d2f06d420144e19b6029acf684f1fb83",
   "posture": {
     "belly_clearance_min": 10.0,
     "engage_time_min": 0.2,
