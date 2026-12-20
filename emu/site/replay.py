@@ -146,7 +146,7 @@ def readout_cells(r, t):
         for j in (1, 2, 3):
             sid = "%d" % (n * 10 + j)
             cells.append('<td><span class="bar" aria-hidden="true"><i data-w="ld-%s" style="width:%s%%"></i></span>'
-                         '<span class="num" data-r="ld-%s">%s</span> <span class="num mu" data-r="tp-%s">%s</span></td>'
+                         '<span class="num" data-r="ld-%s">%s</span><br><span class="num mu" data-r="tp-%s">%s</span></td>'
                          % (sid, wid["ld-" + sid], sid, txt["ld-" + sid], sid, txt["tp-" + sid]))
         rows.append("<tr>%s</tr>" % "".join(cells))
     return txt, rows

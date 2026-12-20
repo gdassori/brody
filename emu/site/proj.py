@@ -14,10 +14,10 @@ from decimal import ROUND_HALF_UP, Decimal
 
 W, H = 420, 340
 GRID = 100.0
-TOP_S = 0.4                 # pixels a millimetre in the view from above that follows the body
-VERT_S = 0.8                # side and front
-FLOOR_Y = 250               # row of the floor in the vertical views
-OBL_S = 0.55
+TOP_S = 0.5                 # pixels a millimetre in the view from above that follows the body
+VERT_S = 0.72               # side and front
+FLOOR_Y = 275               # row of the floor in the vertical views
+OBL_S = 0.75
 OBL_Y = 235                 # row of the point of the floor under the body, oblique
 AZ, EL = math.radians(35), math.radians(30)
 ROOM_MARGIN = 350.0         # mm around the path in the view that stays with the room

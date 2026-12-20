@@ -11,7 +11,7 @@
   var $$ = function (s) { return Array.prototype.slice.call(root.querySelectorAll(s)); };
 
   // ---- constants of proj.py
-  var W = 420, H = 340, GRID = 100, TOP_S = 0.4, VERT_S = 0.8, FLOOR_Y = 250, OBL_S = 0.55, OBL_Y = 235;
+  var W = 420, H = 340, GRID = 100, TOP_S = 0.5, VERT_S = 0.72, FLOOR_Y = 275, OBL_S = 0.75, OBL_Y = 235;
   var AZ = 35 * Math.PI / 180, EL = 30 * Math.PI / 180, ROOM_MARGIN = 350, PERSON_R = 800;
   var VIEWS = ["top", "side", "front", "obl"];
   var HOLD = { state: 1, count: 1 };

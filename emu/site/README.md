@@ -1,15 +1,44 @@
 # emu/site
 
-The report site and the replay in three views.
+The report site and the replay of a run in four flat views (task 2.13 of [the plan](../../docs/campaign/tasks.md)). Python standard library only, a little plain JavaScript for the replay, no request to the outside. Started from bro's `emu/site/` (same owner, MIT): the way it builds pages, keeps a history, checks the site and drives a headless Chrome is kept; the drawing of the replay is new. The format it reads is the [run contract](../../docs/campaign/run-json.md); the design is in [the emulation page](../../docs/emulation.md#the-views).
 
-Filled by task 2.13 of [the plan](../../docs/campaign/tasks.md).
-
-## make-fixture.py
-
-Writes a synthetic run folder in the format of [the run contract](../../docs/campaign/run-json.md), for the tests of the site (Python standard library only):
+## Adding a run and looking at it
 
 ```
-python emu/site/make-fixture.py OUT_DIR --variant walk|walk-failed|empty [--seconds N] [--seed S] [--started ISO_TIME]
+python emu/site/make-fixture.py /tmp/r1 --variant walk        # a synthetic run (also walk-failed, empty)
+python emu/site/add-run.py --site /tmp/site --run /tmp/r1     # validates, copies to /tmp/site/runs/<id>/, rebuilds
+python emu/site/check-site.py /tmp/site
+python emu/site/test-replay.py /tmp/site [--shots DIR]        # needs Chrome or Chromium
 ```
 
-`walk` stands up, walks about 2 m on an alternating gait and sits down, with all checks passing; `walk-failed` has a foot that slips and the failed check and event that go with it; `empty` is a run with three frames and one skipped check. The same arguments give the same bytes, except the start time and the id (`--started` fixes them). The geometry is the fixture's own and reads the lengths and mounts of `params/robot.toml`: it is not the emulator. Its tests are in `emu/tests/test_contract.py`.
+Open `/tmp/site/index.html` with a double click: the data of a run are inside its page and nothing is fetched. `make -C emu site` builds `build/site/` from the three fixture variants; `make -C emu check` also checks it, builds it twice and compares the bytes, and runs the replay test (or prints `replay test: SKIPPED (no Chrome found)`).
+
+## The files
+
+| File | What it does |
+|---|---|
+| `build.py SITE` | Rewrites pages, assets and `runs/index.json` from `SITE/runs/*/`. No clock or random number: two builds give the same bytes. |
+| `add-run.py --site DIR --run RUN` | Validates the run with `emu/check-run-json.py`, refuses an invalid one or an id that exists with other content, copies the three files, builds. |
+| `check-site.py SITE [--same OTHER]` | Exit 1 with the list if a link or anchor does not resolve, an address of the outside is in a page, script or stylesheet (only an `a href` to github.com passes; consoles and embedded data are not read), a run has no page or no data in it, a page is not well formed; `--same` compares two sites byte by byte. |
+| `runmodel.py` | Reads a run folder; the decoding of the trace is `check-run-json.py`'s own. |
+| `proj.py` | The projection onto planes and the drawing of the four views (the Python half). |
+| `replay.py` | The replay section of a page, the readings, the data embedded in the page. |
+| `charts.py` | Charts as SVG (lines also differ by dash). |
+| `assets/replay.js` | The other half: the same projection and `scene()`, the clock, the controls. |
+| `assets/style.css` | Light and dark theme (the palette of the drawing page), phone layout. |
+| `test-replay.py` | The browser test (below). |
+| `make-fixture.py` | Synthetic runs for the tests; all 24 servos have load, current and temperature series. |
+
+## Pages
+
+`index.html` (the latest run), `run/<id>.html` (one for each run: summary, checks, replay, events, charts, console), `history.html` (table of the runs, newest first, and charts over the runs), `body.html` (the fake body: what is emulated and what is not, with the drawing of the robot in `img/`). Add `?t=SECONDS`, `?mode=room` or `?theme=dark|light` to a run page to open it at a time, with the view from above staying with the room, or in a forced theme (the replay never starts by itself).
+
+## The replay
+
+One clock for the four views, the readings (state, command, load and temperature of each servo, the buses, voltage, power, event of the moment), the list of events and the cursor of the charts. Controls: play and pause, 1x to 16x, slider, previous and next event, a click on an event; keyboard: space, left and right (5 s), shift with them (events), 1 to 5 (speed), f (the view from above follows the body or stays with the room), Home, End. Without JavaScript the generator draws the first instant (and the instant of the first failed check, which the contract gives only indirectly: the first event of the same part that is not a command or a state) and all the tables.
+
+The site has no kinematics: it projects the points of the trace. `proj.py` and `assets/replay.js` each hold the projection and `scene()`, which says what every element of every view is at an instant; the page is first written by Python and then the script sets the same attributes at every step.
+
+## The test
+
+`test-replay.py SITE` (Chrome found in `PATH`, `$CHROME` or `--chrome`; it uses `--no-sandbox`) prints one line for each check and exits 1 if one fails. For the walk run, in each view and at three instants: every foot is drawn within one pixel of where Python projects it from `trace.json`; touching feet are discs, others rings; the whole drawing, and the readings, equal those of Python; names, far legs, floor line, scale bar. Also: Python and JavaScript projections on arbitrary points; speeds against the measured 1x; keyboard, slider, buttons, event list; no console error and no request off the local folder; the page from `file://`; JavaScript off; the system theme; the width of a phone. `--shots DIR` writes screenshots.
