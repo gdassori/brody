@@ -4,11 +4,11 @@
 
 States: `[ ]` to do · `[x]` done, with the evidence in parentheses after the number · `[~]` withdrawn. A task that is in progress or blocked stays `[ ]` and says so in its text. The task lines keep the fixed format of bro's plan (`- [ ] N.M Title. … Depends: …`).
 
-**Heartbeat**: after every step this file is committed with the tick and the evidence. There is no remote yet ([decision 1.9](#phase-1-the-users-decisions)): until then the heartbeat is a local commit.
+**Heartbeat**: after every step this file is committed on `main` with the tick and the evidence. The repository is public on GitHub since 2026-12-21 ([decision 1.15](#phase-1-the-users-decisions)); a heartbeat commit is pushed with the user's go.
 
-**Where the plan lives**: on the branch `plan` until the user has read it; then it becomes `main`. Changes to the plan alone are direct commits; code tasks go through a branch and a pull request, as in [bro](https://github.com/gdassori/bro/blob/main/docs/how-we-work.md). Until there is a remote ([decision 1.15](#phase-1-the-users-decisions) is open), a code task is a local branch `task/N.M-name` that is merged into `plan` after its independent check.
+**Where the plan lives**: on `main`. It was the branch `plan` until 2026-12-21, when the user asked to publish everything. Changes to the plan alone are direct commits; code tasks go through a branch and a pull request, as in [bro](https://github.com/gdassori/bro/blob/main/docs/how-we-work.md). The tasks done before the remote existed (2.1 to 2.5, 2.9 to 2.13, 2.17) were local branches `task/N.M-name`, merged after their independent check.
 
-**Analysis time-box**: this plan was written in one session on 2026-12-20, with one round of checks against the sources ([design](design.md#checks-against-the-sources)). Nothing in it has run yet: no code, no simulation, no hardware.
+**Analysis time-box**: this plan was written in one session on 2026-12-20, with one round of checks against the sources ([design](design.md#checks-against-the-sources)). When it was written nothing in it had run: no code, no simulation, no hardware. What has run since is in the evidence of each task.
 
 **Changes to the plan**: 2026-12-20, the same day. At the user's request the emulator became a piece of its own ([design](design.md#the-emulator)): tasks 2.9 to 2.16 are new; tasks 2.1, 2.2, 2.5, 2.6, 2.8, 4.1 and 5.2 changed; the work of phases 2 and 3 starts without waiting for any hardware. More than one controller is allowed ([D1](design.md#d1-one-controller)). Then the user asked for the design before the code: decisions 1.13 to 1.15 and task 2.17 (the drawing page) are new, and no code task starts before 1.13. The user then said "prosegui": 1.13 and 1.14 are answered, 1.15 stays open, and the code of phase 2 starts, locally.
 
