@@ -264,9 +264,10 @@ MSG_NONE, MSG_HELLO, MSG_STAND, MSG_SIT, MSG_TWIST, MSG_POSE, MSG_STOP = range(7
 MSG_STATE, MSG_TELEMETRY, MSG_EVENT = 1, 2, 3
 # brody_report
 (REPORT_NONE, REPORT_STAND_REFUSED, REPORT_SIT_REFUSED, REPORT_POSE_REFUSED, REPORT_EDGE, REPORT_IDLE_TIMEOUT,
- REPORT_LINK_LOST, REPORT_BATTERY_LOW, REPORT_SERVO_FAULT, REPORT_BUS_FAULT, REPORT_TIPPED) = range(11)
+ REPORT_LINK_LOST, REPORT_BATTERY_LOW, REPORT_SERVO_FAULT, REPORT_BUS_FAULT, REPORT_TIPPED, REPORT_IMU_STALE,
+ REPORT_FOOT_NO_FLOOR, REPORT_LEVEL_LIMIT) = range(14)
 REPORT_NAMES = ["none", "stand_refused", "sit_refused", "pose_refused", "edge", "idle_timeout", "link_lost",
-                "battery_low", "servo_fault", "bus_fault", "tipped"]
+                "battery_low", "servo_fault", "bus_fault", "tipped", "imu_stale", "foot_no_floor", "level_limit"]
 
 
 class MsgIn(ctypes.Structure):

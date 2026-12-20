@@ -132,6 +132,21 @@ stuck_foot_clearance = 15.0  # mm, CHOICE of F5: a leg whose femur or tibia does
 stuck_foot_lift = 3.0     # mm, CHOICE of F5: before it opens, the body rises this much on the other legs, so that the foot of a leg with a silent femur leaves the floor without sliding on it (the floor model touches within 1 mm; opening the tibia alone moves the foot almost level, outward: a scrub of 3.3 mm)
 idle_timeout = 300.0      # s, standing still for this long makes the body sit down (D3: standing is allowed for a limited time)
 
+[balance]                 # what the core does with the senses (task 2.19, design D13)
+# Every value here is a CHOICE of task 2.19: the design gives only the 45 degrees, the 0.2 s, the 0.5 s and the 2 degrees.
+tipped_limit = 45.0       # degrees: a sensed roll or pitch beyond this is the body turned over (D13 point 3: choice)
+tipped_time = 0.2         # s, the attitude must stay beyond the limit this long before the fault (D13 point 3)
+tipped_clear_limit = 20.0 # degrees: a fault of the turned-over kind clears when the attitude is within this of level, for tipped_clear_time: choice
+tipped_clear_time = 0.5   # s: choice
+imu_stale_time = 0.1      # s: a reading of the inertial sensor older than this is not used (ten samples of the sensor), the turned-over rule and the levelling are suspended and it is reported: choice
+feet_stale_time = 0.2     # s: the same for the pressure of the feet (eight samples): choice
+level_tolerance = 2.0     # degrees: the levelling reports that it gives up when the attitude stays further than this from level (D13 point 4)
+level_deadband = 1.0      # degrees: the levelling stops when the attitude is within this of level, and starts again beyond it: choice
+level_gain = 2.0          # 1/s: the levelling asks to turn the posture by this fraction of the error each second: choice
+level_rate = 4.0          # degrees per second: the most that the levelling turns the posture, for each axis: choice
+level_max = 15.0          # degrees: the most that the levelling turns the posture, for each axis, over the pose that was asked (the legs may allow more: the pose checks of posture.h decide as well): choice
+foot_no_floor_time = 0.3  # s: a foot held in stance whose trusted sensor says no touch for this long is reported (D13 point 5: choice)
+
 [gait]                    # the two gaits and the limits of the command (task 2.5)
 # Every value is a CHOICE of task 2.5 (the design gives none), to be tuned at gate A. The step length and
 # the lift are [leg] step_length and foot_lift; the planned speed of a joint is [posture] joint_speed_fraction.

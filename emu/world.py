@@ -430,6 +430,17 @@ class World:
         self.faults._when(at, "hose of foot %s leaks" % self.legs[leg]["name"],
                           lambda: self.senses.leak(leg))
 
+    def stop_imu(self, at=None):
+        """The inertial sensor stops giving samples (from `at`, now if None): the body is left with an old reading."""
+        if self.senses is None:
+            raise ValueError("this world has no senses")
+        self.faults._when(at, "inertial sensor stops", self.senses.stop_imu)
+
+    def start_imu(self, at=None):
+        if self.senses is None:
+            raise ValueError("this world has no senses")
+        self.faults._when(at, "inertial sensor gives samples again", self.senses.start_imu)
+
     def run_until(self, t_us):
         self.clock.run_until(int(t_us))
 

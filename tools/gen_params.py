@@ -135,6 +135,16 @@ def validate(p):
     _num(p, ("imu", "sample_rate"), positive=True)
     for k in ("attitude_noise", "attitude_bias", "yaw_drift", "rate_noise", "rate_bias", "gravity_noise"):
         _num(p, ("imu", k), nonneg=True)
+    for k in ("tipped_limit", "tipped_time", "tipped_clear_limit", "tipped_clear_time", "imu_stale_time", "feet_stale_time",
+              "level_tolerance", "level_deadband", "level_gain", "level_rate", "level_max", "foot_no_floor_time"):
+        _num(p, ("balance", k), positive=True)
+    for k in ("tipped_limit", "tipped_clear_limit"):
+        if not p["balance"][k] < 90:
+            raise ParamError("balance.%s: must be below 90 degrees, found %s" % (k, p["balance"][k]))
+    if not p["balance"]["tipped_clear_limit"] < p["balance"]["tipped_limit"]:
+        raise ParamError("balance.tipped_clear_limit: must be below balance.tipped_limit")
+    if not p["balance"]["level_deadband"] < p["balance"]["level_tolerance"]:
+        raise ParamError("balance.level_deadband: must be below balance.level_tolerance")
     for k in ("body", "coxa", "femur", "tibia"):
         _num(p, ("mass", k), positive=True)
     _num(p, ("head", "mass"), positive=True)
@@ -276,6 +286,15 @@ def header(p, legs):
         w("#define BRODY_FEET_%s_%s %s" % (k.upper(), unit, f(p["feet"][k])))
     w("/* The inertial sensor (see [imu]). */")
     w("#define BRODY_IMU_SAMPLE_HZ %s" % f(p["imu"]["sample_rate"]))
+    w("")
+    w("/* What the core does with the senses (see [balance]): seconds, radians, 1/s, radians per second. */")
+    for k, n, kind in (("tipped_limit", "TIPPED_LIMIT_RAD", "r"), ("tipped_time", "TIPPED_TIME_S", "f"),
+                       ("tipped_clear_limit", "TIPPED_CLEAR_LIMIT_RAD", "r"), ("tipped_clear_time", "TIPPED_CLEAR_TIME_S", "f"),
+                       ("imu_stale_time", "IMU_STALE_TIME_S", "f"), ("feet_stale_time", "FEET_STALE_TIME_S", "f"),
+                       ("level_tolerance", "LEVEL_TOLERANCE_RAD", "r"), ("level_deadband", "LEVEL_DEADBAND_RAD", "r"),
+                       ("level_gain", "LEVEL_GAIN_PER_S", "f"), ("level_rate", "LEVEL_RATE_RAD_S", "r"),
+                       ("level_max", "LEVEL_MAX_RAD", "r"), ("foot_no_floor_time", "FOOT_NO_FLOOR_TIME_S", "f")):
+        w("#define BRODY_BALANCE_%s %s" % (n, f(p["balance"][k]) if kind == "f" else rad(p["balance"][k])))
     w("")
     w("/* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */")
     w("#define BRODY_MASS_BODY_G %s" % f(p["mass"]["body"]))

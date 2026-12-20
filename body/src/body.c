@@ -68,6 +68,7 @@ static void run_senses(brody_body *b, uint64_t now)
         }
     }
     brody_senses_run(&b->senses, &reading, now, &in);
+    brody_legs_set_senses(&b->legs, brody_senses_status_get(&b->senses), now);
 }
 
 uint64_t brody_body_run(brody_body *b)

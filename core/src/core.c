@@ -31,10 +31,25 @@ enum {
 /* Peak speed of a smoothstep of length T over a distance D is 1.875 D / T. */
 #define SMOOTHSTEP_PEAK 1.875f
 
+static void report_leg(brody_core *c, brody_report code, int leg)
+{
+    if (c->n_reports < (int)(sizeof c->reports / sizeof c->reports[0])) {
+        c->report_leg[c->n_reports] = leg;
+        c->reports[c->n_reports++] = (int)code;
+    }
+}
+
 static void report(brody_core *c, brody_report code)
 {
-    if (c->n_reports < (int)(sizeof c->reports / sizeof c->reports[0]))
-        c->reports[c->n_reports++] = (int)code;
+    report_leg(c, code, -1);
+}
+
+/* The levelling is given up with the body: where the body goes to rest, to a fault or begins to sit, the pose that was
+ * asked is the pose that is held, and the sequences work from it. */
+static void level_reset(brody_core *c)
+{
+    c->trim_roll = c->trim_pitch = 0.0f;
+    c->level_gave_up = 0;
 }
 
 static void rest_goals(brody_core *c)
@@ -272,6 +287,7 @@ static void to_fault(brody_core *c)
 {
     c->state = BRODY_STATE_FAULT;
     c->torque = 0;
+    level_reset(c);
     c->want_stand = c->pending_sit = 0;
     c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
     c->pose_T = 0.0f;
@@ -283,6 +299,7 @@ static void to_rest(brody_core *c)
     c->pending_pose = 0;
     c->state = BRODY_STATE_REST;
     c->torque = 0;
+    level_reset(c);
     c->pending_sit = c->then_fault = 0;
     c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
     c->pose_T = 0.0f;
@@ -295,6 +312,7 @@ static void begin_sit(brody_core *c)
     brody_pose std = brody_pose_standing();
     c->state = BRODY_STATE_SITTING_DOWN;
     c->pending_sit = 0;
+    level_reset(c);
     c->seq_floor = 0.0f;
     c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
     c->seq_dir = -1.0f;
@@ -331,6 +349,7 @@ static void fault_down(brody_core *c)
     brody_gait_quick_stop(&c->gait);
     c->state = BRODY_STATE_SITTING_DOWN;
     c->sub = SUB_DOWN;
+    level_reset(c);
     c->then_fault = 1;
     c->pending_sit = c->pending_pose = 0;
     c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
@@ -467,7 +486,7 @@ brody_event_result brody_core_event(brody_core *c, const brody_event *ev)
             return BRODY_EVR_IGNORED;
         }
         if (s == BRODY_STATE_FAULT) {
-            if (c->cause_active) {
+            if (c->cause_active || c->tip_active) {
                 report(c, BRODY_REPORT_SIT_REFUSED);
                 return BRODY_EVR_REFUSED;
             }
@@ -507,21 +526,25 @@ brody_event_result brody_core_event(brody_core *c, const brody_event *ev)
         }
         return BRODY_EVR_IGNORED;
 
-    case BRODY_EV_POSE:
-        if (s != BRODY_STATE_STANDING || !pose_ok(c, &ev->pose)) {
+    case BRODY_EV_POSE: {
+        brody_pose to = ev->pose;
+        to.roll_rad += c->trim_roll;   /* what the levelling has added stays on top of the pose that is asked */
+        to.pitch_rad += c->trim_pitch;
+        if (s != BRODY_STATE_STANDING || !pose_ok(c, &to)) {
             report(c, BRODY_REPORT_POSE_REFUSED);
             return BRODY_EVR_REFUSED;   /* the previous pose stays */
         }
         c->idle_t = 0.0f;
         if (brody_gait_at_neutral(&c->gait)) {
-            blend_to(c, &ev->pose);
+            blend_to(c, &to);
         } else {   /* the feet are not at their places (after a quick stop): they come back first */
-            c->pose_req = ev->pose;
+            c->pose_req = to;
             c->pending_pose = 1;
             c->state = BRODY_STATE_WALKING;
             c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
         }
         return BRODY_EVR_ACCEPTED;
+    }
 
     case BRODY_EV_LINK_LOST:
     case BRODY_EV_BATTERY_LOW:
@@ -603,12 +626,145 @@ static void hold_pose_goals(brody_core *c, const brody_vec3 feet[BRODY_LEG_COUNT
         memcpy(c->goal, q, sizeof q);
 }
 
+/* ---- What the senses make the core do (task 2.19, design D13 points 3 to 5) --------------------------------
+ * With no senses (`in` null, or `have` zero) none of this runs and the core is what it was before them. A reading
+ * older than its stale time is not used. */
+
+static int imu_fresh(const brody_core_in *in)
+{
+    return in && (in->senses.have & BRODY_CORE_SENSE_IMU) && in->senses.imu_age_s <= BRODY_BALANCE_IMU_STALE_TIME_S;
+}
+
+/* The turned-over rule: an attitude beyond the limit for the time is a fault of its own kind, at any state, torque off
+ * at once. It clears when the body has been within the clear limit for a time; the fault is then left as the others
+ * are, by a `sit`. A reading that is not fresh is no reading: the time starts again, and the staleness is reported once. */
+static void tipped_rule(brody_core *c, float dt, const brody_core_in *in)
+{
+    int have = in && (in->senses.have & BRODY_CORE_SENSE_IMU);
+    if (have && !imu_fresh(in)) {
+        if (!c->imu_stale_reported) {
+            c->imu_stale_reported = 1;
+            report(c, BRODY_REPORT_IMU_STALE);
+        }
+        c->tip_t = c->tip_clear_t = 0.0f;
+        return;
+    }
+    c->imu_stale_reported = 0;
+    if (!have) {
+        c->tip_t = c->tip_clear_t = 0.0f;
+        return;
+    }
+    float worst = fmaxf(fabsf(in->senses.roll_rad), fabsf(in->senses.pitch_rad));
+    if (!isfinite(worst))
+        return;
+    if (worst > BRODY_BALANCE_TIPPED_LIMIT_RAD) {
+        c->tip_clear_t = 0.0f;
+        c->tip_t += dt;
+        if (c->tip_t >= BRODY_BALANCE_TIPPED_TIME_S - 1e-4f && !c->tip_active) {
+            c->tip_active = 1;
+            report(c, BRODY_REPORT_TIPPED);
+            if (c->state != BRODY_STATE_FAULT)
+                to_fault(c);
+        }
+    } else {
+        c->tip_t = 0.0f;
+        if (c->tip_active && worst <= BRODY_BALANCE_TIPPED_CLEAR_LIMIT_RAD) {
+            c->tip_clear_t += dt;
+            if (c->tip_clear_t >= BRODY_BALANCE_TIPPED_CLEAR_TIME_S - 1e-4f)
+                c->tip_active = 0;
+        } else {
+            c->tip_clear_t = 0.0f;
+        }
+    }
+}
+
+/* A foot that the core holds in stance, whose trusted sensor says no touch for the time: reported once for each occurrence
+ * (until the foot touches again, or is lifted). Nothing is done about it (design D13 point 5). */
+static void foot_no_floor_rule(brody_core *c, float dt, const brody_core_in *in)
+{
+    int stance = c->state == BRODY_STATE_STANDING || c->state == BRODY_STATE_WALKING;
+    int fresh = in && (in->senses.have & BRODY_CORE_SENSE_FEET) && in->senses.feet_age_s <= BRODY_BALANCE_FEET_STALE_TIME_S;
+    unsigned air = stance && fresh ? air_mask(c) : 0u;
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+        if (!stance || !fresh || ((air >> leg) & 1u) || !in->senses.trusted[leg] || in->senses.touch[leg]) {
+            c->nofloor_t[leg] = 0.0f;
+            c->nofloor_reported[leg] = 0;
+            continue;
+        }
+        c->nofloor_t[leg] += dt;
+        if (c->nofloor_t[leg] >= BRODY_BALANCE_FOOT_NO_FLOOR_TIME_S - 1e-4f && !c->nofloor_reported[leg]) {
+            c->nofloor_reported[leg] = 1;
+            report_leg(c, BRODY_REPORT_FOOT_NO_FLOOR, leg);
+        }
+    }
+}
+
+static float clampf(float x, float lo, float hi)
+{
+    return x < lo ? lo : (x > hi ? hi : x);
+}
+
+/* Level on a slope, standing. A slow loop: the sensed attitude, less the attitude that was asked (the pose asked is the
+ * pose the body keeps, on top of level), is the error; the posture turns against it, an axis at a time past a dead band,
+ * at a rate that is limited, and never past what the posture allows (brody_posture_check, and `level_max`). No foot
+ * moves: only the pose does, over the feet where they stand. If a step is not allowed and the body is still further
+ * from level than the tolerance, the levelling reports it once and holds what it has. Returns 1 while it moves. */
+static int level_step(brody_core *c, float dt, const brody_core_in *in)
+{
+    if (!imu_fresh(in))
+        return 0;
+    float err[2] = { in->senses.roll_rad - (c->pose.roll_rad - c->trim_roll),
+                     in->senses.pitch_rad - (c->pose.pitch_rad - c->trim_pitch) };
+    if (!isfinite(err[0]) || !isfinite(err[1]))
+        return 0;
+    if (fabsf(err[0]) <= BRODY_BALANCE_LEVEL_TOLERANCE_RAD && fabsf(err[1]) <= BRODY_BALANCE_LEVEL_TOLERANCE_RAD)
+        c->level_gave_up = 0;
+    float step[2] = { 0.0f, 0.0f }, rate = BRODY_BALANCE_LEVEL_RATE_RAD_S * dt;
+    int want = 0;
+    for (int i = 0; i < 2; i++) {
+        if (fabsf(err[i]) > BRODY_BALANCE_LEVEL_DEADBAND_RAD) {
+            step[i] = clampf(-BRODY_BALANCE_LEVEL_GAIN_PER_S * err[i] * dt, -rate, rate);
+            want = 1;
+        }
+    }
+    if (!want)
+        return 0;
+    /* both axes, or the one that can still move */
+    static const int tries[3][2] = { { 1, 1 }, { 1, 0 }, { 0, 1 } };
+    for (int t = 0; t < 3; t++) {
+        brody_pose p = c->pose;
+        float tr = c->trim_roll + (tries[t][0] ? step[0] : 0.0f), tp = c->trim_pitch + (tries[t][1] ? step[1] : 0.0f);
+        float q[BRODY_SERVO_COUNT];
+        if ((tries[t][0] && step[0] == 0.0f) || (tries[t][1] && step[1] == 0.0f))
+            continue;
+        if (fabsf(tr) > BRODY_BALANCE_LEVEL_MAX_RAD || fabsf(tp) > BRODY_BALANCE_LEVEL_MAX_RAD)
+            continue;
+        p.roll_rad += tr - c->trim_roll;
+        p.pitch_rad += tp - c->trim_pitch;
+        if (brody_posture_check(&p, q) != BRODY_POSTURE_OK)
+            continue;
+        c->pose = p;
+        c->trim_roll = tr;
+        c->trim_pitch = tp;
+        return 1;
+    }
+    if ((fabsf(err[0]) > BRODY_BALANCE_LEVEL_TOLERANCE_RAD || fabsf(err[1]) > BRODY_BALANCE_LEVEL_TOLERANCE_RAD) &&
+        !c->level_gave_up) {
+        c->level_gave_up = 1;
+        report(c, BRODY_REPORT_LEVEL_LIMIT);
+    }
+    return 0;
+}
+
 void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_core_out *out)
 {
     if (!(dt > 0.0f) || !isfinite(dt))
         dt = 0.0f;
     brody_vec3 feet[BRODY_LEG_COUNT];
     int moving = 0;
+
+    tipped_rule(c, dt, in);
+    foot_no_floor_rule(c, dt, in);
 
     switch (c->state) {
     case BRODY_STATE_REST:
@@ -664,6 +820,7 @@ void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_cor
             if (c->seq_u >= brody_sequence_duration()) {
                 c->pose = brody_pose_standing();
                 c->pose_T = 0.0f;
+                level_reset(c);
                 to_standing(c);
                 moving = 0;
             }
@@ -673,8 +830,9 @@ void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_cor
     case BRODY_STATE_STANDING: {
         pose_step(c, dt);
         int landing = brody_gait_land(&c->gait, dt, feet);   /* after a quick stop; else the feet stand */
+        int levelling = c->pose_T == 0.0f && !landing && level_step(c, dt, in);
         hold_pose_goals(c, feet);
-        moving = c->pose_T > 0.0f || landing;
+        moving = c->pose_T > 0.0f || landing || levelling;
         if (!moving) {
             c->idle_t += dt;
             if (c->idle_t >= c->idle_timeout_s) {   /* standing still for too long (D3) */
@@ -778,12 +936,17 @@ void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_cor
     else if (c->state != BRODY_STATE_FAULT)
         c->height_mm = c->pose.z_mm;   /* standing, walking, levelling; a fault holds the last height */
     out->height_mm = c->height_mm;
+    out->level_roll_rad = c->trim_roll;
+    out->level_pitch_rad = c->trim_pitch;
     out->air_mask = air_mask(c);
     out->pose.z_mm = c->height_mm;   /* in a sequence the pose is flat at the height of the sequence */
     out->report = BRODY_REPORT_NONE;
+    out->report_leg = -1;
     if (c->n_reports > 0) {
         out->report = (brody_report)c->reports[0];
+        out->report_leg = c->report_leg[0];
         c->n_reports--;
         memmove(c->reports, c->reports + 1, (size_t)c->n_reports * sizeof c->reports[0]);
+        memmove(c->report_leg, c->report_leg + 1, (size_t)c->n_reports * sizeof c->report_leg[0]);
     }
 }

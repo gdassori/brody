@@ -68,16 +68,34 @@ typedef enum {
     BRODY_REPORT_BATTERY_LOW,
     BRODY_REPORT_SERVO_FAULT,
     BRODY_REPORT_BUS_FAULT,
-    BRODY_REPORT_TIPPED
+    BRODY_REPORT_TIPPED,           /* the sensed attitude has been beyond the limit long enough (or the event BRODY_EV_TIPPED): a fault */
+    BRODY_REPORT_IMU_STALE,        /* the inertial sensor gives no new samples: the turned-over rule and the levelling wait for it */
+    BRODY_REPORT_FOOT_NO_FLOOR,    /* a foot held in stance does not touch the floor (`report_leg` says which) */
+    BRODY_REPORT_LEVEL_LIMIT       /* the levelling has reached what the legs can do and the body is still not level */
 } brody_report;
 
 /* Bit 3 * leg + joint of `read_mask`: the joint was read in this period. */
 #define BRODY_READ_ALL ((1u << BRODY_SERVO_COUNT) - 1u)
 
+/* What the body senses (design D13, body/include/brody/senses.h), as it stood at this period. With `have` zero the core ignores
+ * all of it and behaves as it did before the senses. */
+#define BRODY_CORE_SENSE_FEET 1u
+#define BRODY_CORE_SENSE_IMU 2u
+
+typedef struct {
+    unsigned have;                        /* BRODY_CORE_SENSE_FEET: the feet have given a sample; BRODY_CORE_SENSE_IMU: the inertial sensor has */
+    float roll_rad, pitch_rad;            /* the attitude from the inertial sensor, with the signs of posture.h (positive roll lifts the left side) */
+    float imu_age_s;                      /* the age of that reading */
+    uint8_t touch[BRODY_LEG_COUNT];       /* the touch of each foot (order of brody_legs[]) */
+    uint8_t trusted[BRODY_LEG_COUNT];     /* 1: that touch comes from the pressure sensor of the foot, 0: from the load of its servos */
+    float feet_age_s;                     /* the age of the last sample of the feet */
+} brody_core_senses;
+
 typedef struct {
     float angle_rad[BRODY_SERVO_COUNT];   /* the angles read from the servos; for a joint that was not read, the last angle that was */
     uint32_t read_mask;                   /* the joints that answered in this period (BRODY_READ_ALL: all); 0 if nothing is known */
     int valid;                            /* 0 if they could not be read, or not all of them */
+    brody_core_senses senses;
 } brody_core_in;
 
 typedef struct {
@@ -86,6 +104,8 @@ typedef struct {
     brody_state state;
     int moving;                           /* the goals are moving: a sequence, a change of pose, or walking */
     brody_report report;                  /* BRODY_REPORT_NONE or one event */
+    int report_leg;                       /* for BRODY_REPORT_FOOT_NO_FLOOR: the leg (order of brody_legs[]); else -1 */
+    float level_roll_rad, level_pitch_rad;  /* what the levelling has added to the pose that was asked (zero unless standing on a slope) */
     float height_mm;                      /* height of the femur axes above the floor, as planned */
     brody_pose pose;                      /* the pose being applied (standing, walking) */
     unsigned air_mask;                    /* bit `leg` (order of brody_legs[]) set: the foot carries nothing, as the goals say: in the air (a swing, a landing,
@@ -111,7 +131,16 @@ typedef struct {
     float idle_t;
     float height_mm;
     float idle_timeout_s;                 /* default BRODY_POSTURE_IDLE_TIMEOUT_S; a test may change it */
-    int reports[4], n_reports;
+    int reports[4], report_leg[4], n_reports;
+
+    /* The senses (core.c, "What the senses make the core do"). */
+    float tip_t, tip_clear_t;             /* how long the attitude has been beyond the limit, and (in a turned-over fault) within the clear limit */
+    int tip_active;                       /* the cause of a turned-over fault is there */
+    int imu_stale_reported;
+    float trim_roll, trim_pitch;          /* the part of `pose` that the levelling has added to the pose asked */
+    int level_gave_up;
+    float nofloor_t[BRODY_LEG_COUNT];
+    int nofloor_reported[BRODY_LEG_COUNT];
 
     /* The sitting down after a fault: which joints do not answer, and what the legs with a silent joint do. */
     int down_plan;                        /* the plan is made at the first step after the fault, from that step's `in` */
