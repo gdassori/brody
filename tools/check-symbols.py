@@ -35,11 +35,21 @@ def allowed(sym):
     return sym in ALLOWED or sym.startswith(ALLOWED_PREFIXES)
 
 
+def defined(lib):
+    """Symbols that some member of the archive defines (one member may call another)."""
+    out = subprocess.run(["nm", "--defined-only", str(lib)], capture_output=True, text=True, check=True).stdout
+    for line in out.splitlines():
+        m = re.match(r"^[0-9a-fA-F]+\s+[A-Za-z]\s+(\S+)$", line)
+        if m:
+            yield m.group(1)
+
+
 def undefined(lib):
+    own = set(defined(lib))
     out = subprocess.run(["nm", "-u", str(lib)], capture_output=True, text=True, check=True).stdout
     for line in out.splitlines():
         m = re.match(r"^\s+U\s+(\S+)$", line)
-        if m:
+        if m and m.group(1) not in own:
             yield m.group(1)
 
 

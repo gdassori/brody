@@ -99,6 +99,12 @@ def validate(p):
             or len(set(names)) != len(names)):
         raise ParamError("bus.names: expected a list of distinct names, found %r" % (names,))
     _num(p, ("control", "period_ms"), positive=True)
+    for k in ("engage_time_min", "lift_height", "lift_time", "move_time", "rise_time",
+              "reverse_ramp_time", "pose_time_min", "idle_timeout"):
+        _num(p, ("posture", k), positive=True)
+    _num(p, ("posture", "belly_clearance_min"), nonneg=True)
+    if not 0 < _num(p, ("posture", "joint_speed_fraction")) <= 1:
+        raise ParamError("posture.joint_speed_fraction: must be in (0, 1], found %s" % p["posture"]["joint_speed_fraction"])
     for k in ("body", "coxa", "femur", "tibia"):
         _num(p, ("mass", k), positive=True)
     _num(p, ("head", "mass"), positive=True)
@@ -194,6 +200,18 @@ def header(p, legs):
     w("#define BRODY_STEP_LENGTH_MM %s" % f(p["leg"]["step_length"]))
     w("#define BRODY_REST_FEMUR_AXIS_HEIGHT_MM %s" % f(p["leg"]["rest_femur_axis_height"]))
     w("#define BRODY_REST_FOOT_REACH_MM %s" % f(p["leg"]["rest_foot_reach"]))
+    w("#define BRODY_BODY_LENGTH_MM %s" % f(p["body"]["length"]))
+    w("#define BRODY_BODY_WIDTH_MM %s" % f(p["body"]["width"]))
+    w("#define BRODY_UNDERSIDE_STANDING_MM %s" % f(p["body"]["underside_standing"]))
+    w("")
+    w("/* Servo: no-load speed, radians per second (60 degrees in servo.no_load_speed_s_per_60deg). */")
+    w("#define BRODY_SERVO_MAX_SPEED_RAD_S %s" % f(math.radians(60.0) / p["servo"]["no_load_speed_s_per_60deg"]))
+    w("")
+    w("/* Posture, sequences and states (choices of task 2.4, see [posture] of the parameter file). Seconds and millimetres. */")
+    for k, u in (("engage_time_min", "S"), ("lift_height", "MM"), ("lift_time", "S"), ("move_time", "S"),
+                 ("rise_time", "S"), ("reverse_ramp_time", "S"), ("pose_time_min", "S"),
+                 ("joint_speed_fraction", ""), ("belly_clearance_min", "MM"), ("idle_timeout", "S")):
+        w("#define BRODY_POSTURE_%s%s %s" % (k.upper(), "_" + u if u else "", f(p["posture"][k])))
     w("")
     w("/* Masses of the rigid parts, grams. The body is without the head. */")
     w("#define BRODY_MASS_BODY_G %s" % f(p["mass"]["body"]))

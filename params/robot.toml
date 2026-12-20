@@ -72,6 +72,19 @@ names = ["A", "B"]        # the two buses; which servos are on which is derived 
 [control]
 period_ms = 20.0          # the control loop (docs/campaign/design.md, "Time on the bus")
 
+[posture]                 # standing up, sitting down and the state machine (task 2.4)
+# Every value here is a CHOICE of task 2.4: the design gives none. Gate A and the real servos may change them.
+engage_time_min = 0.2     # s, shortest time to take the goals from the angles read to the rest pose, torque on
+lift_height = 20.0        # mm, height of a foot in the air while the body is on its belly (a choice; 25 mm takes a joint out of its travel near the standing reach)
+lift_time = 0.4           # s, a foot goes up, and again down, in this time
+move_time = 0.6           # s, a lifted foot goes from the rest reach to the standing reach
+rise_time = 2.0           # s, all feet push down together and the body rises from the belly to the standing height
+reverse_ramp_time = 0.25  # s, a sequence that changes direction (a sit while standing up) slows down and turns in this time
+pose_time_min = 0.5       # s, shortest time of a change of pose
+joint_speed_fraction = 0.5   # of the no-load speed of the servo: the planned speed of a joint is kept below it
+belly_clearance_min = 10.0   # mm, the lowest point of the underside of the body above the floor, in a pose
+idle_timeout = 300.0      # s, standing still for this long makes the body sit down (D3: standing is allowed for a limited time)
+
 # Masses of the rigid parts a centre of mass needs, in grams. They sum, with [head] mass, to the
 # 3,460 g of the mass budget of docs/hardware.md (a test holds the two together).
 # A leg part is its servo ([servo] mass, 70 g) plus its printed part. The budget gives 700 g of
