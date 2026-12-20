@@ -13,10 +13,12 @@ first), the errors of the contract. Everything else is the C body, untouched.
 
 Not here: TLS, a real secret, limits on how often a client may send. The token is a fixed word (default `emu`)."""
 import asyncio
+import hmac
 import pathlib
 import sys
 import threading
 import time
+import traceback
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import bodycodec as codec  # noqa: E402
@@ -82,9 +84,17 @@ class BodyServer:
         return w.clock.now >= target
 
     async def _pump(self):
-        while True:
-            caught_up = self._advance()
-            await asyncio.sleep(0.002 if caught_up else 0.001)   # (a body that cannot keep up still lets the other threads in)
+        try:
+            while True:
+                caught_up = self._advance()
+                await asyncio.sleep(0.002 if caught_up else 0.001)   # (a body that cannot keep up still lets the other threads in)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            traceback.print_exc()   # a body that stopped must not look like a body that is alive and silent
+            for c in list(self.clients):
+                await c.ws.close(1011, "the emulated body failed")
+            raise
 
     # --- messages out ----------------------------------------------------------------------------
     def _on_out(self, m):
@@ -160,7 +170,7 @@ class BodyServer:
         self._to_body(c, d)
 
     def _on_hello(self, c, d):
-        if d.token != self.token:
+        if not hmac.compare_digest(d.token.encode(), self.token.encode()):
             return self._error(c, "bad_token", "token")
         was = (c.hello, self.commander is c)
         c.hello = True
