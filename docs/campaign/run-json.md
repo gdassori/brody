@@ -106,7 +106,7 @@ Names the emulator writes (a writer may add others; the site draws what it finds
 
 | Name | Unit | Meaning |
 |---|---|---|
-| `state` | state | The state of the body: 0 rest, 1 standing up, 2 standing, 3 walking, 4 sitting down. |
+| `state` | state | The state of the body: 0 rest, 1 standing up, 2 standing, 3 walking, 4 sitting down, 5 fault. |
 | `stability_margin` | mm | Distance from the centre of mass, seen from above, to the nearest edge of the support polygon; negative outside. |
 | `servo_NN_load` | % | Load of servo NN (its number is 10 times the leg number plus 1 coxa, 2 femur, 3 tibia). |
 | `servo_NN_current` | mA | Current of servo NN. |
