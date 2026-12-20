@@ -47,6 +47,7 @@ Dated, in the user's words, as in bro.
 - 2026-12-20, to the session, when the first code was about to start: "prima di fare il codice facciamo il design". No code task starts before the design of the emulator ([emulation page](../emulation.md)) and the drawing of the robot have been read by the user ([decision 1.13](tasks.md#phase-1-the-users-decisions)).
 - 2026-12-20, to the session: "voglio un bell'SVG in page con dimensioni, highlight giunture, componenti, SBOM, etc.". It became the [drawing page](../drawing/index.html) (task 2.17): the robot in three aligned views with its dimensions, the 24 joints, the components, the bill of materials and the list of the software, generated from the parameter file and from the hardware page.
 - 2026-12-20, to the session, after the design of the emulator was explained with its four views: "prosegui". Read as the go of decisions 1.13 and 1.14: the design is accepted as written and the code of phase 2 starts. Decision 1.15 (who can see the repository) is not answered by it: nothing is created on GitHub and nothing is pushed.
+- 2026-12-21, to the session, after the body had walked in the emulator and its replay was shown: "pubblica tutto su github, chiamalo brody, e fai un workflow per le github pages, annota che lo farai subito dopo la compaction". It answers decision 1.15: the repository is public, its name is `brody`, and the site of the runs is published on GitHub Pages (task 2.14). It is done right after the compaction of the session, not before.
 
 ## What runs where
 
