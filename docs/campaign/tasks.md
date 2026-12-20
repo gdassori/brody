@@ -313,6 +313,7 @@ Not in the plan. Each would be a new decision of phase 1.
 - A place where the robot charges by itself.
 - A map of the home and "go to the kitchen".
 - Small hops. The user, 2026-12-21: "riusciremo a fare piccoli salti ?", "servirebbero dei pistoncini ?". By a hand estimate, not checked, the servos are too slow more than too weak: leaving the floor by 1 cm asks about 0.45 m/s at the feet, near what a leg gives with no load. First step, with no hardware: a scenario `hop` on the second floor (task 2.6), which reads how far the body leaves the floor and what the landing does to the servos. If real hops are wanted: springs in the legs, loaded slowly by the servos and released by a latch, rather than pistons, which need compressed air on board.
+- A hand as the puppeteer. The user, 2026-12-21: "ho anche un leapmotion da qualche parte" (a hand tracker on USB). A client on the PC reads the hand and sends the messages the body already takes: the height of the palm is the height of the body, its tilt is roll and pitch, moving or turning the hand is walking or turning. Its real use is to design the body language (the greeting, the bow) by hand in front of the live emulator, record it, and turn it into the sequences the body runs by itself. First step, after tasks 2.8 and 2.16: one more client in `client/`. Not checked: that the tracker's software runs on the user's Linux with that model. It is not a sensor for the robot: it needs a PC and sees 60 cm.
 - Six legs as a lighter second body.
 - The cluster of 32 ESP32, as a project of its own.
 
