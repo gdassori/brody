@@ -45,6 +45,10 @@ typedef struct {
     int cause_servo, cause_bus;
     int healthy_cycles;
     int low_cycles, battery_low_raised;
+
+    /* what the body makes of the senses, as of the last time it looked (brody_legs_set_senses) */
+    brody_senses_status senses;
+    uint64_t senses_us;
 } brody_legs_loop;
 
 /* Prepare the half. `m` stays valid. The core starts in `rest`, the power off. */
@@ -55,5 +59,8 @@ void brody_legs_command(brody_legs_loop *l, const brody_event *ev);
  * calls it earlier if bytes arrive). */
 uint64_t brody_legs_run(brody_legs_loop *l, uint64_t now_us);
 const brody_legs_status *brody_legs_status_get(const brody_legs_loop *l);
+/* What the body makes of the senses, as of `now_us`: the core is given it, with the ages grown to the time it is stepped.
+ * Never called, or called with an all-zero status (no senses), the core behaves as it did before them. */
+void brody_legs_set_senses(brody_legs_loop *l, const brody_senses_status *s, uint64_t now_us);
 
 #endif

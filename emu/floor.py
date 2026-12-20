@@ -14,6 +14,15 @@ Rotations as in docs/campaign/run-json.md: yaw about z (counter-clockwise from a
 pitch about y (positive lowers the nose), roll about x (positive raises the left side); the order is
 yaw, then pitch, then roll: R = Rz(yaw) Ry(pitch) Rx(roll).
 
+A ramp (`set_ramp`): the floor is a plane inclined by an angle about an axis in the horizontal plane. The frame of the run
+stays the plane of the floor (x and y in the plane, z its normal), so that nothing that draws or checks a run changes;
+what changes is where "up" is in that frame: gravity is tilted by the angle, the weight is carried in part by the feet
+(the normal part) and in part pulled along the plane (it is taken by the feet without limit: there is no friction here,
+so a foot never slides down a ramp, whatever its angle), the centre of mass is judged where it falls along gravity on the
+plane, and the inertial sensor reads the attitude of the body against true vertical, not against the plane.
+A hand (`hold_pose`): the pose of the body is forced, as if someone lifted and turned it: the feet carry nothing, the
+joints feel nothing, and the body is not moved by the floor until `release`.
+
 The five steps of one call to `QuasiStaticFloor.step`:
   1. where the feet are (forward kinematics from the model),
   2. how the body rests (height, roll, pitch),
@@ -124,6 +133,8 @@ class FloorState:
     events: tuple = field(default_factory=tuple)   # the same, as words
     belly_touching: bool = False  # level, not event: some corner touches now
     weight: float = 0.0          # N, the whole robot
+    att: tuple = None            # (roll, pitch) of the body against true vertical, what an inertial sensor reads; the
+                                 # roll and pitch of `pose` (against the floor) when there is no ramp
 
     @property
     def feet(self):
@@ -185,6 +196,24 @@ class QuasiStaticFloor(Floor):
         self.prev_touch = np.zeros(self.n_pts, dtype=bool)
         self.prev_force = np.zeros(self.n_pts)
         self.anchor = np.zeros((self.n_pts, 2))
+        self.up_f = None             # true up in the frame of the floor; None: the floor is level
+        self.hand = None             # (roll, pitch) while a hand holds the body, else None
+
+    def set_ramp(self, angle, axis=0.0):
+        """The floor is a ramp: the plane is turned by `angle` (rad) about the horizontal axis at the angle `axis` (rad,
+        counter-clockwise from x, in the plane), right-hand rule. For axis 0 the +y side rises. An angle of zero makes it
+        level again. Nothing moves: the body is now on a plane that is not level, as the next step finds."""
+        if angle == 0.0:
+            self.up_f = None
+        else:
+            self.up_f = np.array([-math.sin(angle) * math.sin(axis), math.sin(angle) * math.cos(axis), math.cos(angle)])
+
+    def hold_pose(self, roll, pitch):
+        """A hand holds the body at this roll and pitch (rad) against the floor, clear of it, until `release`."""
+        self.hand = (float(roll), float(pitch))
+
+    def release(self):
+        self.hand = None
 
     # --- step 1: where the feet are -----------------------------------------------------------------
     def leg_points(self, angles):
@@ -207,12 +236,16 @@ class QuasiStaticFloor(Floor):
     def _support_of(self, P, u, com):
         """Touching mask, polygon and margin for the resting pose whose world-up, in the body axes, is u."""
         rel = P @ u
-        rel = rel - rel.min()
+        low = rel.min()
+        rel = rel - low
         touch = rel <= TOUCH_TOL
         roll, pitch = math.atan2(u[1], u[2]), math.asin(max(-1.0, min(1.0, -u[0])))
         R = _rot_pitch_roll(roll, pitch)
         xy = P @ R[:2].T
         cxy = R[:2] @ com
+        if self.up_f is not None:   # the centre of mass falls along gravity, which is not the normal of the floor
+            up = _rot_z(-self.yaw) @ self.up_f
+            cxy = cxy - (float(com @ u) - low) / up[2] * up[:2]
         hull = _hull(xy[touch])
         return touch, hull, _margin(hull, cxy), roll, pitch
 
@@ -267,14 +300,15 @@ class QuasiStaticFloor(Floor):
         return h[best], roll[best], pitch[best], tipped
 
     # --- step 4: who carries what -------------------------------------------------------------------
-    def _share(self, xy, c, k):
+    def _share(self, xy, c, k, weight=None):
         """Vertical forces f >= 0 on points at `xy` (n, 2), summing to the weight and balanced about c, the
         smallest sum of f^2 / k (the most even one). Dual form: f_i = k_i max(0, a_i . lam), a_i = (1, dx, dy),
         lam found by Newton's method on the convex sum 1/2 k max(0, a.lam)^2 - b.lam. Returns None if the
         centre of mass is not inside the points (no solution)."""
         n = len(xy)
         a = np.column_stack([np.ones(n), xy - c])
-        b = np.array([self.weight, 0.0, 0.0])
+        weight = self.weight if weight is None else weight
+        b = np.array([weight, 0.0, 0.0])
         scale = np.trace((a * k[:, None]).T @ a) / 3.0
 
         def phi(lam):
@@ -300,7 +334,7 @@ class QuasiStaticFloor(Floor):
         return f
 
     # --- step 5: what each joint feels --------------------------------------------------------------
-    def _torques(self, pts, up, foot_force):
+    def _torques(self, pts, up, foot_force, grav_up=None, foot_tan=None):
         """Torque of the floor on the 24 joints, kg.cm, in the direction of the servo position.
 
         `pts` (8, 4, 3): leg points in the core's frame (body axes); `up`: the world up in the body axes;
@@ -324,7 +358,12 @@ class QuasiStaticFloor(Floor):
             for j in joints:
                 tau[:, j] += np.einsum("ij,ij->i", axes[j], np.cross(point - origins[j], force))
 
-        push(Ft, foot_force[:, None] * up[None, :], (0, 1, 2))
+        if foot_tan is None:
+            push(Ft, foot_force[:, None] * up[None, :], (0, 1, 2))
+        else:                        # on a ramp: the normal force and the part along the plane, which gravity is not
+            push(Ft, foot_force[:, None] * up[None, :] + foot_tan, (0, 1, 2))
+        if grav_up is not None:
+            up = grav_up
         wc, wf, wt = (-up[None, :] * (m / 1000.0 * G) for m in self.m_parts)
         push((M + Fe) / 2.0, np.broadcast_to(wc, (self.n_legs, 3)), (0,))
         push((Fe + K) / 2.0, np.broadcast_to(wf, (self.n_legs, 3)), (0, 1))
@@ -349,7 +388,11 @@ class QuasiStaticFloor(Floor):
                + np.einsum("j,ijk->k", self.m_parts, mid)) / mass_g
 
         # 2. how the body rests
-        h, roll, pitch, tipped = self._rest(P, com)
+        if self.hand is None:
+            h, roll, pitch, tipped = self._rest(P, com)
+        else:                                                    # in the air: the lowest point 30 mm up
+            roll, pitch, tipped = self.hand[0], self.hand[1], False
+            h = 30.0 - float((P @ _rot_pitch_roll(roll, pitch)[2]).min())
         Rpr = _rot_pitch_roll(roll, pitch)
         up = Rpr[2]                                              # world up in the body axes
         hz = h + P @ up
@@ -383,16 +426,28 @@ class QuasiStaticFloor(Floor):
         # 4. who carries what
         R = Rz @ Rpr
         com_xy = R[:2] @ com + np.array([x0, y0])
+        normal_weight = self.weight
+        if self.up_f is not None:    # the weight falls along gravity: the part that is normal to the plane is carried, the centre of mass is where gravity puts it
+            normal_weight = self.weight * self.up_f[2]
+            com_xy = com_xy - (h + float(R[2] @ com)) / self.up_f[2] * self.up_f[:2]
         f = np.zeros(self.n_pts)
         idx = np.nonzero(touch)[0]
         if len(idx):
-            share = self._share(world_xy[idx], com_xy, self.k[idx])
+            share = self._share(world_xy[idx], com_xy, self.k[idx], normal_weight)
             if share is None:                                    # centre of mass outside the points: no balance exists
-                share = np.full(len(idx), self.weight / len(idx))
+                share = np.full(len(idx), normal_weight / len(idx))
             f[idx] = share
 
         # 5. what each joint feels
-        torque = self._torques(core, up, f[:nl])
+        if self.hand is not None:
+            torque = np.zeros(3 * nl)
+        elif self.up_f is None:
+            torque = self._torques(core, up, f[:nl])
+        else:
+            up_b = R.T @ self.up_f                               # true up in the body axes
+            pull = R.T @ np.array([self.up_f[0], self.up_f[1], 0.0]) * self.weight   # what the feet give along the plane
+            share_t = f[:nl] / max(float(f.sum()), 1e-9)
+            torque = self._torques(core, up, f[:nl], grav_up=up_b, foot_tan=share_t[:, None] * pull[None, :])
 
         # the state, in the room
         origin = np.array([x0, y0, h])
@@ -421,6 +476,13 @@ class QuasiStaticFloor(Floor):
             tipped=bool(tipped), slipped=slipped, belly_touched=belly_touched,
             events=tuple(events), belly_touching=belly_touching, weight=self.weight)
 
-        self.x, self.y, self.yaw, self.h, self.roll, self.pitch = x0, y0, yaw, h, roll, pitch
-        self.prev_touch, self.prev_force, self.anchor = touch, f, new_anchor
+        if self.up_f is None:
+            att = (float(roll), float(pitch))
+        else:
+            up_b = R.T @ self.up_f
+            att = (math.atan2(up_b[1], up_b[2]), math.asin(max(-1.0, min(1.0, -up_b[0]))))
+        state.att = att
+        if self.hand is None:        # a hand leaves the memory of the floor as it was: the body goes back to it
+            self.x, self.y, self.yaw, self.h, self.roll, self.pitch = x0, y0, yaw, h, roll, pitch
+            self.prev_touch, self.prev_force, self.anchor = touch, f, new_anchor
         return state

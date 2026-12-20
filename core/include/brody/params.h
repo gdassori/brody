@@ -95,6 +95,20 @@ enum { BRODY_BUS_A, BRODY_BUS_B };
 /* The inertial sensor (see [imu]). */
 #define BRODY_IMU_SAMPLE_HZ 100.0f
 
+/* What the core does with the senses (see [balance]): seconds, radians, 1/s, radians per second. */
+#define BRODY_BALANCE_TIPPED_LIMIT_RAD 0.785398163f
+#define BRODY_BALANCE_TIPPED_TIME_S 0.2f
+#define BRODY_BALANCE_TIPPED_CLEAR_LIMIT_RAD 0.34906585f
+#define BRODY_BALANCE_TIPPED_CLEAR_TIME_S 0.5f
+#define BRODY_BALANCE_IMU_STALE_TIME_S 0.1f
+#define BRODY_BALANCE_FEET_STALE_TIME_S 0.2f
+#define BRODY_BALANCE_LEVEL_TOLERANCE_RAD 0.034906585f
+#define BRODY_BALANCE_LEVEL_DEADBAND_RAD 0.0174532925f
+#define BRODY_BALANCE_LEVEL_GAIN_PER_S 2.0f
+#define BRODY_BALANCE_LEVEL_RATE_RAD_S 0.0698131701f
+#define BRODY_BALANCE_LEVEL_MAX_RAD 0.261799388f
+#define BRODY_BALANCE_FOOT_NO_FLOOR_TIME_S 0.3f
+
 /* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */
 #define BRODY_MASS_BODY_G 960.0f
 #define BRODY_MASS_HEAD_G 300.0f

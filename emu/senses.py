@@ -52,6 +52,7 @@ class FakeSenses:
         self.rate = [0.0, 0.0, 0.0]
         self.gravity = [0.0, 0.0, -1.0]
         self._prev = None
+        self.imu_stopped = False
         self._last_kpa = [0.0] * N_FEET
         clock.schedule(clock.now + self.feet_us, self._feet_tick)
         clock.schedule(clock.now + self.imu_us, self._imu_tick)
@@ -61,6 +62,14 @@ class FakeSenses:
         """The hose of foot `leg` (index in brody_legs[]) leaks from `at_us` (now if None): its pressure falls to
         zero with the time constant `feet.leak_tau`, whatever the load."""
         self.leak_t0[leg] = self.clock.now if at_us is None else at_us
+
+    def stop_imu(self):
+        """The inertial sensor gives no new samples: its latest reading stays, and grows old."""
+        self.imu_stopped = True
+
+    def start_imu(self):
+        self.imu_stopped = False
+        self._prev = None
 
     # --- the pressure of the feet -----------------------------------------------------------------------
     def true_kpa(self, st, leg, t_us):
@@ -93,9 +102,14 @@ class FakeSenses:
     # --- the inertial sensor ------------------------------------------------------------------------------
     def _imu_tick(self):
         t = self.clock.now
+        if self.imu_stopped:
+            self.clock.schedule(t + self.imu_us, self._imu_tick)
+            return
         st = self.state_fn()
         m = self.m
-        yaw, pitch, roll = float(st.pose[3]), float(st.pose[4]), float(st.pose[5])
+        yaw = float(st.pose[3])
+        # against true vertical: the pose on the floor, or, on a ramp, what the floor says of it (emu/floor.py)
+        roll, pitch = st.att if getattr(st, "att", None) is not None else (float(st.pose[5]), float(st.pose[4]))
         dt = self.imu_us / 1e6
         if self._prev is not None:
             p_yaw, p_pitch, p_roll = self._prev

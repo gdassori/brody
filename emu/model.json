@@ -1,4 +1,18 @@
 {
+  "balance": {
+    "feet_stale_time": 0.2,
+    "foot_no_floor_time": 0.3,
+    "imu_stale_time": 0.1,
+    "level_deadband": 1.0,
+    "level_gain": 2.0,
+    "level_max": 15.0,
+    "level_rate": 4.0,
+    "level_tolerance": 2.0,
+    "tipped_clear_limit": 20.0,
+    "tipped_clear_time": 0.5,
+    "tipped_limit": 45.0,
+    "tipped_time": 0.2
+  },
   "body": {
     "length": 180.0,
     "plate_gap": 40.0,
@@ -441,7 +455,7 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "723173310cd0bf3dabbbc58003bcc8f75c00e476eb02f69167f386f897bf6d52",
+  "params_sha256": "f5d81f6758ca75040b175a9302a03b924596e3ea62419b10d30ace2e28738cf6",
   "posture": {
     "belly_clearance_min": 10.0,
     "engage_time_min": 0.2,

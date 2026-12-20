@@ -261,6 +261,39 @@ static void issue(brody_legs_loop *l, int b, uint64_t now)
     }
 }
 
+static float age_s(uint32_t age_us, uint64_t since_us)
+{
+    if (age_us == 0xFFFFFFFFu) {
+        return 1.0e9f;   /* no sample yet */
+    }
+    return ((float)age_us + (float)since_us) / 1.0e6f;
+}
+
+/* What the core is given of the senses: the last look of the body, its ages grown to now. */
+static void fill_senses(const brody_legs_loop *l, brody_core_senses *o, uint64_t now)
+{
+    const brody_senses_status *s = &l->senses;
+    uint64_t since = now > l->senses_us ? now - l->senses_us : 0u;
+    int i;
+    if (l->senses_us == 0 || !s->have) {
+        return;
+    }
+    if (s->have & 1u) {
+        o->have |= BRODY_CORE_SENSE_FEET;
+        o->feet_age_s = age_s(s->feet_age_us, since);
+        for (i = 0; i < BRODY_LEG_COUNT; i++) {
+            o->touch[i] = s->touch[i];
+            o->trusted[i] = s->trusted[i];
+        }
+    }
+    if (s->have & 2u) {
+        o->have |= BRODY_CORE_SENSE_IMU;
+        o->roll_rad = s->roll_rad;
+        o->pitch_rad = s->pitch_rad;
+        o->imu_age_s = age_s(s->imu_age_us, since);
+    }
+}
+
 /* All the readings are in: step the core, and plan the writes. */
 static void process(brody_legs_loop *l, uint64_t now)
 {
@@ -281,6 +314,7 @@ static void process(brody_legs_loop *l, uint64_t now)
         memset(st->contact, 0, sizeof st->contact);
     }
     in.valid = valid;
+    fill_senses(l, &in.senses, now);
 
     if (l->pending_stand &&
         ((l->bus_active && valid) || now >= l->power_ready_us + us_from_ms(BRODY_BODYCTL_STAND_WAIT_MAX_MS))) {
@@ -303,6 +337,13 @@ static void process(brody_legs_loop *l, uint64_t now)
         if (out.report == BRODY_REPORT_SERVO_FAULT || out.report == BRODY_REPORT_BUS_FAULT) {
             st->report_servo = l->cause_servo;
             st->report_bus = l->cause_bus;
+        }
+        if (out.report == BRODY_REPORT_TIPPED) {
+            st->fault = BRODY_REPORT_TIPPED;   /* a fault of its own kind: it stays until the body is at rest */
+        }
+        if (out.report == BRODY_REPORT_FOOT_NO_FLOOR && out.report_leg >= 0 && out.report_leg < BRODY_LEG_COUNT) {
+            st->report_servo = brody_legs[out.report_leg].servo[0];   /* the leg, named by its first servo */
+            st->report_bus = brody_legs[out.report_leg].bus;
         }
     }
     st->state = out.state;
@@ -367,6 +408,12 @@ static void end_cycle(brody_legs_loop *l, uint64_t now)
         l->bus_cause = l->servo_cause = 0;
     }
     st->power = l->power_on;
+}
+
+void brody_legs_set_senses(brody_legs_loop *l, const brody_senses_status *s, uint64_t now_us)
+{
+    l->senses = *s;
+    l->senses_us = now_us ? now_us : 1u;
 }
 
 uint64_t brody_legs_run(brody_legs_loop *l, uint64_t now)

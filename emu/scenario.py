@@ -165,6 +165,24 @@ class Sim:
     def wait_until(self, cond, limit_s=30.0):
         return self.world.run_while(cond, limit_s)
 
+    def set_ramp(self, degrees, axis_deg=0.0):
+        """The environment: the floor is a ramp of `degrees`, turned about the horizontal axis at `axis_deg` (counter-clockwise
+        from x; for 0 the +y side rises). The frame of the run stays the plane of the floor; 0 makes it level again."""
+        self.floor.set_ramp(math.radians(degrees), math.radians(axis_deg))
+        text = ("the floor is a ramp of %g degrees, turned about the axis at %g degrees" % (degrees, axis_deg)) if degrees else "the floor is level"
+        self.floor_events.append((self.world.clock.now, text, "body"))
+
+    def turn_over(self, roll_deg=0.0, pitch_deg=0.0):
+        """The environment: someone lifts the body and holds it at this roll and pitch against the floor. The feet carry
+        nothing and the floor does not move the body until `put_back`."""
+        self.floor.hold_pose(math.radians(roll_deg), math.radians(pitch_deg))
+        self.floor_events.append((self.world.clock.now, "someone lifts the body and turns it: roll %g, pitch %g degrees" % (roll_deg, pitch_deg), "body"))
+
+    def put_back(self):
+        """The environment: the body is put down where it was, the way it stood."""
+        self.floor.release()
+        self.floor_events.append((self.world.clock.now, "someone puts the body back on the floor", "body"))
+
     def silence(self, servo):
         """The servo stops answering now."""
         self.world.faults.silence(servo)
@@ -189,7 +207,8 @@ def _event_part(text):
 
 
 EVENT_PARTS = {"servo_fault": "safety", "bus_fault": "safety", "battery_low": "safety", "idle_timeout": "safety",
-               "link_lost": "link", "tipped": "stability", "edge": "gait"}
+               "link_lost": "link", "tipped": "stability", "edge": "gait", "imu_stale": "safety", "foot_no_floor": "feet",
+               "level_limit": "stability"}
 
 
 def contract_timeline(sim):
