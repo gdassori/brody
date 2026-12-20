@@ -50,7 +50,7 @@ No code task of this phase starts before decision 1.13. Order of work: 2.1 first
   - What: `params/robot.toml` is the only place where leg lengths, joint limits, mounting angles, masses and servo limits are written. `tools/gen_params.py` generates from it the C header of the core and the model that the emulator loads.
   - Done-check: `make params && git diff --exit-code` shows nothing to regenerate; `python tools/gen_params.py --check` exits 0; a test changes one length in a temporary copy and sees it in both generated files.
   - Out of scope: choosing the final lengths (task 2.7).
-- [ ] 2.3 Leg kinematics in the core. Depends: 2.2.
+- [x] 2.3 (3f5f39e, merged; 2026-12-20: `make -C core test` prints `ik_roundtrip: PASS (45360 points, largest error 0.00026 mm)` under the sanitizers and `make check` is green on a clean clone, run by the builder and again by the session; with one sign flipped in `kin.c` the test fails; the core agrees with the drawing within 0.01 mm on the standing and the rest pose of the 8 legs; not built for the chip; the signs of the servos are all +1 until the first assembly) Leg kinematics in the core. Depends: 2.2.
   - What: forward and inverse kinematics of a leg with three joints, with joint limits, in portable C without input or output.
   - Done-check: `make -C core test` prints `ik_roundtrip: PASS`, with a maximum error below 0.05 mm on a grid of at least 10,000 reachable points; every unreachable point gives an error code and never a NaN.
   - Out of scope: gaits, timing.
