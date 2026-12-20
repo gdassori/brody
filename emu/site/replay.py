@@ -5,6 +5,7 @@ instant of the first failed check), drawn by `proj.py`. `assets/replay.js` redra
 and fills the same readings, with the same rules (`readings()` below is the Python half).
 """
 import json
+from decimal import ROUND_HALF_UP, Decimal
 from html import escape
 
 import proj
@@ -21,10 +22,11 @@ def esc(s):
 
 
 def num(v, nd=1):
+    """nd decimals, a tie rounded away from zero as in JavaScript's toFixed (the script prints the same text)."""
     if v is None:
         return None
-    s = "%.*f" % (nd, v)
-    return "0" if s in ("-0", "-0.0") else s
+    s = str(Decimal(v).quantize(Decimal(1).scaleb(-nd), ROUND_HALF_UP))
+    return s[1:] if s.startswith("-") and not s.strip("-0.") else s
 
 
 def servo_ids(r):
@@ -97,7 +99,7 @@ def readings(r, t, frame=None):
     for b in ("a", "b"):
         ex, fl = series_value(r, "bus_%s_exchange_ms" % b, t), series_value(r, "bus_%s_failed" % b, t)
         txt["bus-" + b] = ("%s ms" % num(ex, 2) if ex is not None else "n/a") + ", " + \
-            ("%d failed" % round(fl) if fl is not None else "n/a")
+            ("%s failed" % num(fl, 0) if fl is not None else "n/a")
     v = series_value(r, "voltage", t)
     txt["voltage"] = "%s V" % num(v, 2) if v is not None else "n/a"
     v = series_value(r, "power", t)
@@ -106,7 +108,7 @@ def readings(r, t, frame=None):
         ld = series_value(r, "servo_%s_load" % sid, t)
         tp = series_value(r, "servo_%s_temperature" % sid, t)
         txt["ld-" + sid] = "%s %%" % num(ld, 0) if ld is not None else "-"
-        wid["ld-" + sid] = "%.0f" % max(0.0, min(100.0, ld)) if ld is not None else "0"
+        wid["ld-" + sid] = num(max(0.0, min(100.0, ld)), 0) if ld is not None else "0"
         txt["tp-" + sid] = "%s C" % num(tp, 1) if tp is not None else "-"
     fr = frame if frame is not None else r.frames()[r.frame_index(t)]
     for i, nm in enumerate(r.trace["legs"]):
@@ -114,7 +116,7 @@ def readings(r, t, frame=None):
     return txt, wid
 
 
-def views_html(r, t, mode, room, keyed=True):
+def views_html(r, t, mode, room, uid=""):
     """The four views at time t (the first instant for the page; another instant for the copy without scripts)."""
     frames = r.frames()
     i = r.frame_index(t)
@@ -126,7 +128,7 @@ def views_html(r, t, mode, room, keyed=True):
     o = []
     for view in proj.VIEWS:
         svg = proj.view_svg(view, F, mode, room, trail, names, far, r.trace.get("max_people", 0),
-                            "%s: %s" % (proj.TITLES[view], proj.SUBS[view]))
+                            "%s: %s" % (proj.TITLES[view], proj.SUBS[view]), uid)
         cap = "<b>%s</b> <span>%s</span>" % (proj.TITLES[view], proj.SUBS[view])
         o.append('<figure class="fig">%s<figcaption>%s</figcaption></figure>' % (svg, cap))
     return "".join(o)
@@ -197,7 +199,7 @@ def section(r, root_href=""):
     ft = r.first_failure_time()
     if ft is not None:
         o.append('<noscript><div class="rp-fail"><h3>The instant of the first failed check (%s s)</h3>'
-                 '<div class="views">%s</div></div></noscript>' % (num(ft, 2), views_html(r, ft, "follow", room)))
+                 '<div class="views">%s</div></div></noscript>' % (num(ft, 2), views_html(r, ft, "follow", room, "f-")))
     o.append('<script type="application/json" id="rp-data">%s</script></section>' % data_json(r))
     return "".join(o)
 

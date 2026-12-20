@@ -257,7 +257,7 @@
     if (v1 === null || t1 <= t0) return v0;
     return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
   }
-  function num(v, nd) { var s = v.toFixed(nd); return s === "-0" || s === "-0.0" ? s.slice(1) : s; }
+  function num(v, nd) { var s = v.toFixed(nd); return s.charAt(0) === "-" && !/[1-9]/.test(s) ? s.slice(1) : s; }
   var ACTOR = { env: "world", host: "host", body: "body" };
   function readings(t, i) {
     var tx = {}, wd = {}, v;
@@ -273,14 +273,14 @@
     v = seriesAt("stability_margin", t); tx.margin = v === null ? "n/a" : num(v, 1) + " mm";
     ["a", "b"].forEach(function (b) {
       var ex = seriesAt("bus_" + b + "_exchange_ms", t), fl = seriesAt("bus_" + b + "_failed", t);
-      tx["bus-" + b] = (ex === null ? "n/a" : num(ex, 2) + " ms") + ", " + (fl === null ? "n/a" : Math.round(fl) + " failed");
+      tx["bus-" + b] = (ex === null ? "n/a" : num(ex, 2) + " ms") + ", " + (fl === null ? "n/a" : num(fl, 0) + " failed");
     });
     v = seriesAt("voltage", t); tx.voltage = v === null ? "n/a" : num(v, 2) + " V";
     v = seriesAt("power", t); tx.power = v === null ? "n/a" : num(v, 1) + " W";
     for (var leg = 1; leg <= 8; leg++) for (var j = 1; j <= 3; j++) {
       var sid = String(leg * 10 + j), ld = seriesAt("servo_" + sid + "_load", t), tp = seriesAt("servo_" + sid + "_temperature", t);
       tx["ld-" + sid] = ld === null ? "-" : num(ld, 0) + " %";
-      wd["ld-" + sid] = ld === null ? "0" : String(Math.round(Math.max(0, Math.min(100, ld))));
+      wd["ld-" + sid] = ld === null ? "0" : num(Math.max(0, Math.min(100, ld)), 0);
       tx["tp-" + sid] = tp === null ? "-" : num(tp, 1) + " C";
     }
     D.names.forEach(function (nm, n) { tx["ft-" + nm] = frames[i].touch[n] ? "\u25cf on floor" : "\u25cb in the air"; });

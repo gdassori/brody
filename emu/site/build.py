@@ -33,11 +33,11 @@ def page(title, body, root, active, scripts=False):
                   for href, label in NAV)
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
-            '<title>%s</title><link rel="stylesheet" href="%sassets/style.css"></head><body>'
+            '<title>%s</title><link rel="stylesheet" href="%sassets/style.css"><link rel="icon" href="%sassets/favicon.svg" type="image/svg+xml"></head><body>'
             '<header class="top"><nav aria-label="Site"><span class="brand">brody emulator</span>%s</nav></header>'
             '<main>%s</main>'
             '<footer>The report site of the brody emulator. Everything on this page is in this folder: nothing is fetched.</footer>'
-            '%s</body></html>\n') % (esc(title), root, nav, body,
+            '%s</body></html>\n') % (esc(title), root, root, nav, body,
                                      '<script src="%sassets/replay.js"></script>' % root if scripts else "")
 
 

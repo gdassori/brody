@@ -1,0 +1,654 @@
+#!/usr/bin/env python3
+"""Tests the replay of a built site in a headless Chrome: python emu/site/test-replay.py SITE [--shots DIR] [--chrome PATH]
+
+One line for each check, `ok` or `FAIL`; exits 0 if every check holds, 1 otherwise (and 1 if there is no Chrome).
+For the walk run, in each of the four views and at three instants (the start, the middle, near the end):
+- the position at which every foot is drawn is the one computed here, in Python, from trace.json, within one pixel,
+  and the whole drawing (every attribute of every element) is the one that proj.py computes; the readings
+  (state, command, load, temperature, buses, power) are the ones replay.py computes;
+- a foot that touches is a disc and a foot in the air is a ring; every leg has its name; the far legs are thinner;
+- the speeds 2x to 16x advance the clock within 10 % of what the measured 1x gives; the keyboard, the slider, the
+  buttons and the events of the list land on the right time; the replay never starts by itself;
+- the console has no error and no request failed or went to the network; with JavaScript off the page still shows
+  the first instant (and the instant of the first failed check, for a failed run) and the tables.
+With --shots DIR it also writes screenshots for the review. Standard library only.
+"""
+import argparse
+import base64
+import json
+import math
+import os
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import proj  # noqa: E402
+import replay  # noqa: E402
+import runmodel  # noqa: E402
+
+FAILS = []
+CHECKS = [0]
+
+
+def check(ok, what, extra=""):
+    CHECKS[0] += 1
+    print("%s  %s%s" % ("ok  " if ok else "FAIL", what, ("  (%s)" % extra) if extra else ""))
+    if not ok:
+        FAILS.append(what)
+    sys.stdout.flush()
+    return ok
+
+
+# ---------------------------------------------------------------- a minimal DevTools client (from bro's test)
+
+class WS:
+    """Just enough of a WebSocket client to talk to the DevTools protocol."""
+
+    def __init__(self, url):
+        rest = url.split("://", 1)[1]
+        hostport, path = rest.split("/", 1)
+        host, port = hostport.split(":")
+        self.s = socket.create_connection((host, int(port)), timeout=30)
+        key = base64.b64encode(os.urandom(16)).decode()
+        self.s.sendall(("GET /%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+                        "Sec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n\r\n" % (path, hostport, key)).encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            buf += self.s.recv(1)
+        if b" 101 " not in buf.split(b"\r\n")[0]:
+            raise RuntimeError("handshake refused: %r" % buf[:80])
+
+    def send(self, text):
+        data = text.encode()
+        n = len(data)
+        head = bytes([0x81])
+        if n < 126:
+            head += bytes([0x80 | n])
+        elif n < 65536:
+            head += bytes([0x80 | 126]) + struct.pack(">H", n)
+        else:
+            head += bytes([0x80 | 127]) + struct.pack(">Q", n)
+        mask = os.urandom(4)
+        self.s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def _read(self, n):
+        buf = b""
+        while len(buf) < n:
+            c = self.s.recv(n - len(buf))
+            if not c:
+                raise ConnectionError("connection closed")
+            buf += c
+        return buf
+
+    def recv(self):
+        msg = b""
+        while True:
+            b0, b1 = self._read(2)
+            n = b1 & 0x7F
+            if n == 126:
+                n = struct.unpack(">H", self._read(2))[0]
+            elif n == 127:
+                n = struct.unpack(">Q", self._read(8))[0]
+            payload = self._read(n)
+            op = b0 & 0x0F
+            if op == 8:
+                raise ConnectionError("closed by the browser")
+            if op == 9:
+                continue
+            msg += payload
+            if b0 & 0x80:
+                return msg.decode("utf-8", "replace")
+
+
+
+
+class Browser:
+    # How long one start of the browser may take. A cold CI runner may need more than ten seconds.
+    START_WAIT_S = 60.0
+    STARTS = 2
+
+    def __init__(self, chrome):
+        self.tmp = None
+        self.proc = None
+        self.err = None
+        url, why = None, []
+        for n in range(self.STARTS):
+            url, said = self._start(chrome)
+            if url:
+                break
+            why.append("start %d: %s" % (n + 1, said))
+            self._stop()
+        if not url:
+            raise RuntimeError("the browser does not answer after %d starts (each may take %.0f s); %s"
+                               % (self.STARTS, self.START_WAIT_S, "; ".join(why)))
+        self.ws = WS(url)
+        self.n = 0
+        self.problems = []
+        self.requests = []
+        for m in ("Runtime.enable", "Log.enable", "Page.enable", "Network.enable"):
+            self.call(m)
+
+    def _note(self, msg):
+        m = msg.get("method")
+        p = msg.get("params", {})
+        if m == "Runtime.consoleAPICalled" and p.get("type") in ("error", "assert"):
+            self.problems.append("console.%s: %s" % (p["type"], " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", []))))
+        elif m == "Runtime.exceptionThrown":
+            d = p.get("exceptionDetails", {})
+            self.problems.append("exception: %s" % (d.get("exception", {}).get("description") or d.get("text")))
+        elif m == "Log.entryAdded" and p.get("entry", {}).get("level") == "error":
+            self.problems.append("log: %s %s" % (p["entry"].get("text"), p["entry"].get("url", "")))
+        elif m == "Network.loadingFailed" and not p.get("canceled"):
+            self.problems.append("request failed: %s" % p.get("errorText"))
+        elif m == "Network.requestWillBeSent":
+            url = p.get("request", {}).get("url", "")
+            self.requests.append(url)
+            if not url.startswith(("http://127.0.0.1:", "file://", "data:")):
+                self.problems.append("request to the outside: %s" % url[:100])
+
+    def call(self, method, **params):
+        self.n += 1
+        i = self.n
+        self.ws.send(json.dumps({"id": i, "method": method, "params": params}))
+        while True:
+            msg = json.loads(self.ws.recv())
+            if msg.get("id") == i:
+                if "error" in msg:
+                    raise RuntimeError("%s: %s" % (method, msg["error"]))
+                return msg.get("result", {})
+            self._note(msg)
+
+    def drain(self, secs=0.0):
+        """Read pending events for a while."""
+        end = time.time() + secs
+        self.ws.s.settimeout(0.05)
+        try:
+            while True:
+                try:
+                    self._note(json.loads(self.ws.recv()))
+                except (socket.timeout, TimeoutError):
+                    if time.time() >= end:
+                        break
+        finally:
+            self.ws.s.settimeout(60)
+
+    def eval(self, expr, wait=False):
+        r = self.call("Runtime.evaluate", expression=expr, returnByValue=True, awaitPromise=wait)
+        if "exceptionDetails" in r:
+            raise RuntimeError("js: %s" % r["exceptionDetails"].get("exception", {}).get("description"))
+        return r["result"].get("value")
+
+    def goto(self, url, ready="window.brodyReplay"):
+        self.call("Page.navigate", url=url)
+        for _ in range(100):
+            time.sleep(0.1)
+            self.drain(0)
+            if self.eval("document.readyState") == "complete" and (not ready or self.eval("!!(%s)" % ready)):
+                break
+        self.drain(0.3)
+
+    def key(self, key, code=None, shift=False):
+        for typ in ("keyDown", "keyUp"):
+            self.call("Input.dispatchKeyEvent", type=typ, key=key, code=code or key, modifiers=8 if shift else 0,
+                      text=key if typ == "keyDown" and len(key) == 1 else "")
+
+    def media(self, **features):
+        self.call("Emulation.setEmulatedMedia", features=[{"name": k, "value": v} for k, v in features.items()])
+
+    def shot(self, path, selector):
+        rect = self.eval("(function(){var r=document.querySelector(%s).getBoundingClientRect();"
+                         "return {x:r.left+scrollX,y:r.top+scrollY,width:r.width,height:r.height};})()" % json.dumps(selector))
+        r = self.call("Page.captureScreenshot", format="png", captureBeyondViewport=True,
+                      clip=dict(rect, scale=1))
+        with open(path, "wb") as f:
+            f.write(base64.b64decode(r["data"]))
+
+    def _start(self, chrome):
+        """Starts the browser and waits for its page. Returns (url, None), or (None, what went wrong)."""
+        self.tmp = tempfile.mkdtemp(prefix="brody-chrome-")
+        self.err = tempfile.TemporaryFile()
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()
+        try:
+            self.proc = subprocess.Popen(
+                [chrome, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", "--mute-audio",
+                 "--autoplay-policy=no-user-gesture-required", "--no-first-run", "--disable-extensions",
+                 "--user-data-dir=" + self.tmp, "--remote-debugging-port=%d" % port, "--window-size=1200,1300", "about:blank"],
+                stdout=subprocess.DEVNULL, stderr=self.err)
+        except OSError as e:
+            return None, "it could not be started: %s" % e
+        end = time.monotonic() + self.START_WAIT_S
+        while time.monotonic() < end:
+            try:
+                with urllib.request.urlopen("http://127.0.0.1:%d/json/list" % port, timeout=2) as r:
+                    pages = [p for p in json.load(r) if p.get("type") == "page"]
+                if pages:
+                    return pages[0]["webSocketDebuggerUrl"], None
+            except (OSError, ValueError):
+                pass
+            if self.proc.poll() is not None:
+                return None, "it exited with code %s; it wrote: %s" % (self.proc.returncode, self._said())
+            time.sleep(0.1)
+        return None, "no page in %.0f s; it wrote: %s" % (self.START_WAIT_S, self._said())
+
+    def _said(self):
+        """The end of what the browser wrote on its error output, on one line."""
+        try:
+            self.err.seek(0)
+            text = self.err.read()[-600:].decode("utf-8", "replace")
+        except (OSError, ValueError):
+            return "(not readable)"
+        return " | ".join(l.strip() for l in text.splitlines() if l.strip()) or "(nothing)"
+
+    def _stop(self):
+        if self.proc is not None:
+            try:
+                self.proc.terminate()
+                self.proc.wait(10)
+            except Exception:
+                self.proc.kill()
+                try:
+                    self.proc.wait(10)
+                except Exception:
+                    pass
+            self.proc = None
+        if self.err is not None:
+            self.err.close()
+            self.err = None
+        if self.tmp:
+            shutil.rmtree(self.tmp, ignore_errors=True)
+            self.tmp = None
+
+    def close(self):
+        self._stop()
+
+
+
+
+def find_chrome(arg):
+    if arg:  # an explicit --chrome is never replaced by another browser
+        return shutil.which(arg)
+    for c in [arg, os.environ.get("CHROME"), "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"]:
+        if c and shutil.which(c):
+            return shutil.which(c)
+    return None
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def serve(site):
+    h = lambda *a, **k: Quiet(*a, directory=site, **k)  # noqa: E731
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), h)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+
+
+# ---------------------------------------------------------------- the tests
+
+def js_str(s):
+    return json.dumps(s)
+
+
+def numeric_close(a, b, tol=0.11):
+    """Two attribute texts are the same up to the rounding of their numbers."""
+    pa, pb = re.split(r"(-?\d+\.?\d*)", a), re.split(r"(-?\d+\.?\d*)", b)
+    if len(pa) != len(pb):
+        return False
+    for i, (x, y) in enumerate(zip(pa, pb)):
+        if i % 2 == 0:
+            if x != y:
+                return False
+        elif abs(float(x) - float(y)) > tol:
+            return False
+    return True
+
+
+def load(site, rid):
+    return runmodel.Run(Path(site) / "runs" / rid)
+
+
+def foot_pixels(br, view, names):
+    """The centre of every foot, in pixels of the page, and the scale of the drawing in pixels for one unit of the svg."""
+    return br.eval("""(function(){var svg=document.querySelector('svg[data-view=%s]'), r=svg.getBoundingClientRect(), o={};
+      %s.forEach(function(n){var b=svg.querySelector('[data-e="foot-'+n+'"]').getBoundingClientRect();
+        o[n]=[b.left+b.width/2,b.top+b.height/2];});
+      return {k:r.width/%d,x:r.left,y:r.top,feet:o};})()""" % (js_str(view), json.dumps(names), proj.W))
+
+
+def replay_tests(br, base, site, rid):
+    r = load(site, rid)
+    frames = r.frames()
+    names = r.trace["legs"]
+    room = proj.room_fit(frames)
+    D = r.duration
+    instants = [0.0, round(D / 2 * 20) / 20, round((D - 0.5) * 20) / 20]
+    mount = {l["name"]: l["mount"] for l in r.run["robot"]["legs"]}
+    far = replay.far_of(mount)
+    br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
+    br.goto(base + "run/%s.html" % rid)
+    check(br.eval("brodyReplay.playing() === false && brodyReplay.time() === 0"), "the replay is paused at 0 s on load")
+    time.sleep(1.2)
+    check(br.eval("brodyReplay.playing() === false && brodyReplay.time() === 0"), "the replay does not start by itself (1.2 s later)")
+    for view in proj.VIEWS:
+        for mode in (("follow", "room") if view == "top" else ("follow",)):
+            for t in instants:
+                br.eval("brodyReplay.setMode(%s); brodyReplay.seek(%r)" % (js_str(mode), t))
+                i = r.frame_index(t)
+                F = frames[i]
+                v = proj.View(view, F, mode, room)
+                got = foot_pixels(br, view, names)
+                worst, who = 0.0, ""
+                for k, nm in enumerate(names):
+                    ux, uy = v.xy(F["legs"][k][3])
+                    ex, ey = got["x"] + ux * got["k"], got["y"] + uy * got["k"]
+                    d = math.hypot(got["feet"][nm][0] - ex, got["feet"][nm][1] - ey)
+                    if d > worst:
+                        worst, who = d, nm
+                tag = "view %s%s at %.2f s" % (view, "" if view != "top" else " (%s)" % mode, t)
+                check(worst <= 1.0, "%s: every foot is drawn where trace.json puts it" % tag,
+                      "worst %s off by %.2f px" % (who, worst))
+                # the touching feet are discs, the others rings
+                st = br.eval("""(function(){var svg=document.querySelector('svg[data-view=%s]'),o={};
+                  %s.forEach(function(n){var e=svg.querySelector('[data-e="foot-'+n+'"]'),c=getComputedStyle(e);
+                  o[n]=[e.getAttribute('data-touch'),c.fill,c.stroke];});return o;})()""" % (js_str(view), json.dumps(names)))
+                bad = [nm for k, nm in enumerate(names)
+                       if (st[nm][0] != ("1" if F["touch"][k] else "0")) or ((st[nm][1] == st[nm][2]) != bool(F["touch"][k]))]
+                check(not bad, "%s: touching feet are full discs, feet in the air are rings" % tag, "wrong: %s" % bad)
+                # the whole drawing equals the Python one
+                trail = [(f["pos"][0], f["pos"][1]) for f in frames[:i + 1:2]]
+                want = proj.scene(view, F, mode, room, trail, names)
+                have = br.eval("brodyReplay.scene(%s, %r, %s)" % (js_str(view), t, js_str(mode)))
+                diffs = [k for k in want if k not in have or any(a not in have[k] or not numeric_close(str(want[k][a]), str(have[k][a])) for a in want[k])]
+                check(not diffs, "%s: the script computes the drawing that proj.py computes" % tag, "differs: %s" % diffs[:4])
+                # what is in the page is what the script computed (the set attributes), for the elements of the legs
+                dom = br.eval("""(function(){var svg=document.querySelector('svg[data-view=%s]'),o={};
+                  Array.prototype.forEach.call(svg.querySelectorAll('[data-e]'),function(e){var a={};
+                  Array.prototype.forEach.call(e.attributes,function(x){a[x.name]=x.value;});a['#text']=e.textContent;o[e.getAttribute('data-e')]=a;});return o;})()""" % js_str(view))
+                miss = [k for k in want if k not in ("scale",) and any(a != "#text" and (k not in dom or a not in dom[k] or not numeric_close(str(want[k][a]), dom[k][a])) for a in want[k])]
+                check(not miss, "%s: the page holds the elements and attributes of the drawing" % tag, "wrong: %s" % miss[:4])
+    # points: the two projections agree on arbitrary points
+    worst = 0.0
+    for view in proj.VIEWS:
+        for t in instants:
+            F = frames[r.frame_index(t)]
+            for p in ((0, 0, 0), (123.4, -56.7, 80.0), (-300.0, 250.0, 15.5), (F["pos"][0] + 10, F["pos"][1] - 20, 33.0)):
+                ex = proj.View(view, F, "follow", room).xy(p)
+                gx = br.eval("brodyReplay.project(%s, %r, 'follow', %s)" % (js_str(view), t, json.dumps(list(p))))
+                worst = max(worst, abs(ex[0] - gx[0]), abs(ex[1] - gx[1]))
+    check(worst < 1e-6, "projection: Python and JavaScript agree on arbitrary points in the four views", "worst %.2e px" % worst)
+    # names, far legs, floor line, scale bar, polygon, person
+    for view in proj.VIEWS:
+        br.eval("brodyReplay.setMode('follow'); brodyReplay.seek(%r)" % instants[1])
+        info = br.eval("""(function(){var svg=document.querySelector('svg[data-view=%s]'),names=[];
+          Array.prototype.forEach.call(svg.querySelectorAll('[data-e^="lab-"]'),function(e){if(e.getAttribute('display')!=='none')
+            e.textContent.split(' ').forEach(function(n){names.push(n);});});
+          var w=function(sel){var e=svg.querySelector(sel);return e?parseFloat(getComputedStyle(e).strokeWidth):null;};
+          return {names:names.sort(),floor:!!svg.querySelector('.floor'),scale:!!svg.querySelector('[data-e=scale-bar]')&&svg.querySelector('[data-e=scale]').textContent,
+            near:w('.leg:not(.far)'),far:w('.leg.far'),support:!!svg.querySelector('[data-e=support]'),person:!!svg.querySelector('[data-e=p-ring-0]')};})()""" % js_str(view))
+        check(info["names"] == sorted(names), "view %s: every leg has its name (L1 to L4, R1 to R4)" % view, str(info["names"]))
+        check(bool(info["scale"]), "view %s: a scale bar with its length" % view, str(info["scale"]))
+        if view in ("side", "front"):
+            check(info["floor"], "view %s: the floor line" % view)
+        if view != "top":
+            check(info["far"] is not None and info["near"] is not None and info["far"] < info["near"],
+                  "view %s: the legs of the far side are thinner" % view, "%s against %s" % (info["far"], info["near"]))
+        else:
+            check(info["support"] and info["person"], "view top: the polygon, the centre of mass and the person's circle are there")
+    # the person: at an instant with a person present, the circle is drawn and has the radius of 0.8 m
+    tp = next((k * 0.05 for k, F in enumerate(frames) if F["people"] and F["people"][0][0]), None)
+    if tp is not None:
+        br.eval("brodyReplay.setMode('follow'); brodyReplay.seek(%r)" % tp)
+        p = br.eval("""(function(){var svg=document.querySelector('svg[data-view=top]'),e=svg.querySelector('[data-e=p-ring-0]'),
+          b=e.getBoundingClientRect();return [b.width/(svg.getBoundingClientRect().width/%d)/2, e.getAttribute('display')];})()""" % proj.W)
+        check(abs(p[0] - 800 * proj.TOP_S) < 1.5 and p[1] == "inline", "view top: a person in the room has a circle of 0.8 m (%.1f px for %.1f)" % (p[0], 800 * proj.TOP_S))
+    else:
+        check(False, "the run has a person in some frame")
+    # readings
+    worst = []
+    for t in instants:
+        br.eval("brodyReplay.seek(%r)" % t)
+        want_t, want_w = replay.readings(r, t)
+        have = br.eval("brodyReplay.readings(%r)" % t)
+        dom = br.eval("""(function(){var o={};Array.prototype.forEach.call(document.querySelectorAll('[data-replay] [data-r]'),
+          function(e){o[e.getAttribute('data-r')]=e.textContent;});return o;})()""")
+        for k, v in want_t.items():
+            if have["tx"].get(k) != v:
+                worst.append("%s@%s: %r against %r" % (k, t, have["tx"].get(k), v))
+            if k not in ("event",) and dom.get(k) != v and k != "time":
+                worst.append("page %s@%s: %r against %r" % (k, t, dom.get(k), v))
+            if k == "time" and dom.get(k) != v:
+                worst.append("page time@%s" % t)
+        for k, v in want_w.items():
+            if have["wd"].get(k) != v:
+                worst.append("width %s@%s" % (k, t))
+    check(not worst, "the readings (state, command, load, temperature, buses, voltage, power, feet) are the ones replay.py computes",
+          "; ".join(worst[:3]))
+    # the first instant of the page as the generator drew it equals the script's first draw (a page without the redraw)
+    # clock: speeds
+    rates = {}
+    for sp in (1, 2, 4, 8, 16):
+        br.eval("brodyReplay.pause(); brodyReplay.seek(0); brodyReplay.setSpeed(%d)" % sp)
+        wall = 1.0 if sp < 16 else 1.0
+        res = br.eval("new Promise(function(ok){var t0=performance.now();brodyReplay.play();setTimeout(function(){var t1=performance.now();"
+                      "brodyReplay.pause();ok([(t1-t0)/1000,brodyReplay.time()]);},%d);})" % int(wall * 1000), wait=True)
+        rates[sp] = res[1] / res[0]
+    check(0.9 <= rates[1] <= 1.1, "speed 1x advances the clock at about one second a second", "%.3f" % rates[1])
+    for sp in (2, 4, 8, 16):
+        ratio = rates[sp] / (rates[1] * sp)
+        check(abs(ratio - 1) <= 0.10, "speed %dx is within 10 %% of the measured 1x (clock rate %.2f for %d x %.2f)" % (sp, rates[sp], sp, rates[1]),
+              "ratio %.3f" % ratio)
+    br.eval("brodyReplay.setSpeed(1); brodyReplay.pause(); brodyReplay.seek(0)")
+    # keyboard
+    br.eval("document.activeElement && document.activeElement.blur(); brodyReplay.seek(10)")
+    br.key(" ", "Space")
+    check(br.eval("brodyReplay.playing()"), "keyboard: space plays")
+    br.key(" ", "Space")
+    check(not br.eval("brodyReplay.playing()"), "keyboard: space pauses")
+    t0 = br.eval("brodyReplay.time()")
+    br.key("ArrowRight")
+    check(abs(br.eval("brodyReplay.time()") - (t0 + 5)) < 1e-6, "keyboard: right arrow goes 5 s on")
+    br.key("ArrowLeft")
+    check(abs(br.eval("brodyReplay.time()") - t0) < 1e-6, "keyboard: left arrow goes 5 s back")
+    evs = sorted({e["t"] for e in r.run["timeline"]})
+    nxt = min((e for e in evs if e > t0 + 1e-6), default=None)
+    br.key("ArrowRight", shift=True)
+    check(nxt is not None and abs(br.eval("brodyReplay.time()") - nxt) < 1e-6, "keyboard: shift + right arrow goes to the next event (%s s)" % nxt)
+    prv = max((e for e in evs if e < nxt - 1e-6), default=None)
+    br.key("ArrowLeft", shift=True)
+    check(prv is not None and abs(br.eval("brodyReplay.time()") - prv) < 1e-6, "keyboard: shift + left arrow goes to the previous event (%s s)" % prv)
+    br.key("3")
+    check(br.eval("brodyReplay.speed()") == 4, "keyboard: 3 sets the speed 4x")
+    br.key("1")
+    br.key("f")
+    check(br.eval("brodyReplay.mode()") == "room", "keyboard: f switches the view from above to stay with the room")
+    br.key("f")
+    check(br.eval("brodyReplay.mode()") == "follow", "keyboard: f switches it back to follow the body")
+    br.key("End")
+    check(abs(br.eval("brodyReplay.time()") - D) < 1e-6, "keyboard: End goes to the end")
+    br.key("Home")
+    check(br.eval("brodyReplay.time()") == 0, "keyboard: Home goes to the start")
+    # slider, buttons, events
+    br.eval("var s=document.querySelector('[data-seek]');s.value=13.45;s.dispatchEvent(new Event('input',{bubbles:true}))")
+    check(abs(br.eval("brodyReplay.time()") - 13.45) < 1e-6, "the slider lands on the time it shows (13.45 s)")
+    check(br.eval("document.querySelector('[data-clock]').textContent").startswith("13.45"), "the clock shows the time of the slider")
+    lis = br.eval("Array.prototype.map.call(document.querySelectorAll('[data-ev] li'),function(l){return +l.getAttribute('data-t');})")
+    check(len(lis) == len(r.run["timeline"]) and len(lis) > 0, "the list holds every event of the run (%d)" % len(lis))
+    ok = True
+    for k in (0, len(lis) // 2, len(lis) - 1):
+        br.eval("document.querySelectorAll('[data-ev] li')[%d].click()" % k)
+        ok = ok and abs(br.eval("brodyReplay.time()") - lis[k]) < 1e-6
+    check(ok, "a click on an event of the list jumps to its time")
+    cur = br.eval("var c=document.querySelector('[data-ev] li[aria-current]');c&&c.textContent")
+    check(bool(cur) and r.run["timeline"][-1]["what"] in cur, "the event of the moment is marked in the list")
+    br.eval("brodyReplay.seek(10)")
+    br.eval("document.querySelector('[data-next]').click()")
+    nxt = min(e for e in evs if e > 10 + 1e-6)
+    check(abs(br.eval("brodyReplay.time()") - nxt) < 1e-6, "the button 'event >' goes to the next event")
+    br.eval("document.querySelector('[data-prev]').click()")
+    check(abs(br.eval("brodyReplay.time()") - max(e for e in evs if e < nxt - 1e-6)) < 1e-6, "the button '< event' goes to the previous event")
+    br.eval("document.querySelector('[data-play]').click()")
+    check(br.eval("brodyReplay.playing()"), "the button Play plays")
+    br.eval("document.querySelector('[data-play]').click()")
+    check(not br.eval("brodyReplay.playing()"), "the button Pause pauses")
+    br.eval("brodyReplay.pause()")
+    # the charts' cursor follows the clock
+    br.eval("brodyReplay.seek(%r)" % (D / 2))
+    cur = br.eval("(function(){var c=document.querySelector('[data-cursor]');return c&&[+c.getAttribute('x1'),+c.getAttribute('data-x0'),+c.getAttribute('data-x1')];})()")
+    check(cur is not None and abs(cur[0] - (cur[1] + (cur[2] - cur[1]) / 2)) < 0.2, "the cursor of the charts follows the clock")
+    br.drain(0.2)
+    check(not br.problems, "the console has no error, no failed request and nothing went to the network", "; ".join(br.problems[:3]))
+    outside = [u for u in br.requests if not u.startswith(("http://127.0.0.1:", "file://", "data:"))]
+    check(not outside, "no request left the machine (%d requests, all to the local folder)" % len(br.requests), str(outside[:2]))
+
+
+def nojs_tests(br, base, site, rid, failed):
+    r = load(site, rid)
+    br.call("Emulation.setScriptExecutionDisabled", value=True)
+    try:
+        br.goto(base + "run/%s.html" % rid, ready=None)
+        info = br.eval("""(function(){return {views:document.querySelectorAll('[data-views] svg[data-view]').length,
+          feet:document.querySelectorAll('[data-views] svg[data-view=top] .foot').length,
+          checks:document.querySelectorAll('table tbody tr').length,
+          servos:document.querySelectorAll('table.servos tbody tr').length,
+          state:(document.querySelector('[data-r=state]')||{}).textContent,
+          bar:(document.querySelector('[data-bar]')||{hidden:null}).hidden,
+          fail:document.querySelectorAll('.rp-fail svg[data-view]').length,
+          failh:(document.querySelector('.rp-fail h3')||{}).textContent,
+          ev:document.querySelectorAll('[data-ev] li').length,
+          charts:document.querySelectorAll('.chartsvg').length};})()""")
+        txt, _ = replay.readings(r, 0.0)
+        check(info["views"] == 4 and info["feet"] == 8, "[%s] without JavaScript: the four views of the first instant are there, with their 8 feet" % rid)
+        check(info["checks"] >= len(r.run["checks"]) + 8 and info["servos"] == 8 and info["state"] == txt["state"],
+              "[%s] without JavaScript: the tables and the readings of the first instant are there (state: %s)" % (rid, info["state"]))
+        check(info["bar"] is True and info["ev"] == len(r.run["timeline"]) and info["charts"] > 0,
+              "[%s] without JavaScript: the controls stay hidden, the events and the charts are there" % rid)
+        ft = r.first_failure_time()
+        if failed:
+            check(ft is not None and info["fail"] == 4 and ft is not None and ("%.2f s" % ft) in (info["failh"] or ""),
+                  "[%s] without JavaScript: the instant of the first failed check (%s s) is drawn too" % (rid, ft))
+        else:
+            check(info["fail"] == 0, "[%s] without JavaScript: no extra instant for a run that did not fail" % rid)
+    finally:
+        br.call("Emulation.setScriptExecutionDisabled", value=False)
+
+
+def theme_tests(br, base, rid):
+    out = {}
+    for scheme in ("light", "dark"):
+        br.media(**{"prefers-color-scheme": scheme})
+        br.goto(base + "run/%s.html" % rid)
+        out[scheme] = br.eval("getComputedStyle(document.body).backgroundColor")
+    br.media(**{"prefers-color-scheme": "light"})
+    check(out["light"] != out["dark"], "the page follows the system theme (light %s, dark %s)" % (out["light"], out["dark"]))
+
+
+def phone_tests(br, base, rid):
+    br.call("Emulation.setDeviceMetricsOverride", width=390, height=800, deviceScaleFactor=1, mobile=False)
+    br.goto(base + "run/%s.html" % rid)
+    info = br.eval("""(function(){var v=Array.prototype.map.call(document.querySelectorAll('[data-views] svg[data-view]'),function(s){var r=s.getBoundingClientRect();return [r.left,r.top,r.width];});
+      return {v:v,sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth};})()""")
+    stacked = all(abs(info["v"][k][0] - info["v"][0][0]) < 1 and info["v"][k][1] > info["v"][k - 1][1] + 100 for k in range(1, 4))
+    check(stacked, "at 390 px the four views stack in one column")
+    check(info["sw"] <= info["cw"] + 1, "at 390 px the page does not scroll sideways", "%d against %d" % (info["sw"], info["cw"]))
+    br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
+
+
+def page_shot(br, path, width, height=900):
+    br.call("Emulation.setDeviceMetricsOverride", width=width, height=height, deviceScaleFactor=1, mobile=False)
+    time.sleep(0.3)
+    h = br.eval("Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)")
+    r = br.call("Page.captureScreenshot", format="png", captureBeyondViewport=True, clip={"x": 0, "y": 0, "width": width, "height": h, "scale": 1})
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(r["data"]))
+
+
+def shots(br, base, site, walk, failed, out):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    mid = round(load(site, walk).duration / 2 * 20) / 20
+    for width in (1400, 390):
+        for theme in ("light", "dark"):
+            br.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=1, mobile=False)
+            br.goto(base + "run/%s.html?t=%s&theme=%s" % (walk, mid, theme))
+            page_shot(br, out / ("walk-%d-%s.png" % (width, theme)), width)
+            br.shot(str(out / ("walk-%d-%s-replay.png" % (width, theme))), "[data-replay]")
+    if failed:
+        br.goto(base + "run/%s.html?t=%s&theme=light" % (failed, load(site, failed).first_failure_time() or 0))
+        page_shot(br, out / "failed-1400-light.png", 1400)
+    br.goto(base + "history.html?theme=light", ready=None)
+    page_shot(br, out / "history-1400-light.png", 1400)
+    br.goto(base + "body.html?theme=light", ready=None)
+    page_shot(br, out / "body-1400-light.png", 1400)
+    br.goto(base + "run/%s.html?t=%s&mode=room&theme=dark" % (walk, mid))
+    br.shot(str(out / "walk-1400-dark-room.png"), "[data-views]")
+    print("screenshots in %s" % out)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Tests the replay of a built site in a headless Chrome.")
+    ap.add_argument("site")
+    ap.add_argument("--chrome")
+    ap.add_argument("--shots", metavar="DIR")
+    a = ap.parse_args()
+    site = os.path.abspath(a.site)
+    chrome = find_chrome(a.chrome)
+    if not chrome:
+        print("FAIL  no Chrome or Chromium found (use --chrome or $CHROME)")
+        return 1
+    index = json.loads((Path(site) / "runs" / "index.json").read_text(encoding="utf-8"))
+    walk = next((r["id"] for r in index if r["result"] == "passed" and r["duration_s"] >= 10), None)
+    failed = next((r["id"] for r in index if r["result"] == "failed"), None)
+    if not walk:
+        print("FAIL  the site holds no passed run of 10 s or more to test (add one made by make-fixture.py --variant walk)")
+        return 1
+    print("== the browser (%s); the walk run is %s" % (chrome, walk))
+    srv = serve(site)
+    base = "http://127.0.0.1:%d/" % srv.server_address[1]
+    br = Browser(chrome)
+    try:
+        replay_tests(br, base, site, walk)
+        nojs_tests(br, base, site, walk, False)
+        if failed:
+            br.problems.clear()
+            br.goto(base + "run/%s.html" % failed)
+            br.eval("brodyReplay.seek(%r)" % (load(site, failed).first_failure_time() or 0))
+            br.drain(0.3)
+            check(not br.problems, "[%s] the page of the failed run loads and replays without error" % failed, "; ".join(br.problems[:2]))
+            nojs_tests(br, base, site, failed, True)
+        theme_tests(br, base, walk)
+        phone_tests(br, base, walk)
+        br.problems.clear()
+        br.goto("file://%s/run/%s.html" % (site, walk))
+        br.eval("brodyReplay.seek(5)")
+        br.drain(0.3)
+        check(br.eval("brodyReplay.time()") == 5 and not br.problems, "the page opens from the disk (file://) and replays, with nothing fetched",
+              "; ".join(br.problems[:2]))
+        if a.shots:
+            br.goto(base + "index.html", ready="window.brodyReplay")
+            shots(br, base, site, walk, failed, a.shots)
+    finally:
+        br.close()
+        srv.shutdown()
+    print("%d checks, %d failed" % (CHECKS[0], len(FAILS)))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

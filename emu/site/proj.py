@@ -10,6 +10,7 @@ Units: millimetres and radians here (the trace holds 0.1 mm and 0.01 deg: `runmo
 Frame of the room: x forward, y left, z up. Panel: 420 x 340 pixels.
 """
 import math
+from decimal import ROUND_HALF_UP, Decimal
 
 W, H = 420, 340
 GRID = 100.0
@@ -30,7 +31,8 @@ SUBS = {"top": "the floor plane, forward is up",
 
 
 def fmt(v):
-    s = "%.1f" % v
+    """One decimal, a tie rounded away from zero as in JavaScript's toFixed (the script prints the same text)."""
+    s = str(Decimal(v).quantize(Decimal("0.1"), ROUND_HALF_UP))
     return "0.0" if s == "-0.0" else s
 
 
@@ -296,14 +298,14 @@ def elements(view, legs, max_people):
     return els
 
 
-def view_svg(view, F, mode, room, trail, names, far_of, max_people, aria):
+def view_svg(view, F, mode, room, trail, names, far_of, max_people, aria, uid=""):
     """The svg of one view at one instant (with the keys of its elements, so that the script can set them again)."""
     sc = scene(view, F, mode, room, trail, names)
     legs = [(nm, far_of(view, nm)) for nm in names]
     o = ['<svg class="view" data-view="%s" viewBox="0 0 %d %d" role="img" aria-label="%s">' % (view, W, H, esc(aria)),
-         '<defs><clipPath id="clip-%s"><rect width="%d" height="%d" rx="8"/></clipPath></defs>' % (view, W, H),
+         '<defs><clipPath id="clip-%s%s"><rect width="%d" height="%d" rx="8"/></clipPath></defs>' % (uid, view, W, H),
          '<rect class="panel" width="%d" height="%d" rx="8"/>' % (W, H),
-         '<g clip-path="url(#clip-%s)">' % view]
+         '<g clip-path="url(#clip-%s%s)">' % (uid, view)]
     used = set()
     for tag, cls, key, static in elements(view, legs, max_people):
         if key == "scale-bar":          # the bar and its words are one entry of the scene
