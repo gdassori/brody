@@ -16,7 +16,7 @@ $(SHARED): $(LIB_SRCS) $(LIB_HDRS)
 
 # The scenarios, run with the first floor under the body: one folder each in build/runs/. A check that fails fails make.
 RUNS := $(BUILD)/runs
-SCENARIOS := stand_sit servo_silent
+SCENARIOS := stand_sit servo_silent walk_2m turn_360
 
 runs: shared
 	rm -rf $(RUNS)
