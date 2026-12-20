@@ -26,6 +26,24 @@ enum { BRODY_BUS_A, BRODY_BUS_B };
 #define BRODY_STEP_LENGTH_MM 50.0f
 #define BRODY_REST_FEMUR_AXIS_HEIGHT_MM 20.0f
 #define BRODY_REST_FOOT_REACH_MM 150.0f
+#define BRODY_BODY_LENGTH_MM 180.0f
+#define BRODY_BODY_WIDTH_MM 150.0f
+#define BRODY_UNDERSIDE_STANDING_MM 60.0f
+
+/* Servo: no-load speed, radians per second (60 degrees in servo.no_load_speed_s_per_60deg). */
+#define BRODY_SERVO_MAX_SPEED_RAD_S 4.71710609f
+
+/* Posture, sequences and states (choices of task 2.4, see [posture] of the parameter file). Seconds and millimetres. */
+#define BRODY_POSTURE_ENGAGE_TIME_MIN_S 0.2f
+#define BRODY_POSTURE_LIFT_HEIGHT_MM 20.0f
+#define BRODY_POSTURE_LIFT_TIME_S 0.4f
+#define BRODY_POSTURE_MOVE_TIME_S 0.6f
+#define BRODY_POSTURE_RISE_TIME_S 2.0f
+#define BRODY_POSTURE_REVERSE_RAMP_TIME_S 0.25f
+#define BRODY_POSTURE_POSE_TIME_MIN_S 0.5f
+#define BRODY_POSTURE_JOINT_SPEED_FRACTION 0.5f
+#define BRODY_POSTURE_BELLY_CLEARANCE_MIN_MM 10.0f
+#define BRODY_POSTURE_IDLE_TIMEOUT_S 300.0f
 
 /* Masses of the rigid parts, grams. The body is without the head. */
 #define BRODY_MASS_BODY_G 960.0f

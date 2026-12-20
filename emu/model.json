@@ -385,7 +385,19 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "2d15555b550d7d4134f6eabb0a7c5194d20552c7e3c25aa54d3366e0987ae3ae",
+  "params_sha256": "96bc9059b0633ee58ecd563b896128fdd3a277f3e70d7d7644cf9147e297db59",
+  "posture": {
+    "belly_clearance_min": 10.0,
+    "engage_time_min": 0.2,
+    "idle_timeout": 300.0,
+    "joint_speed_fraction": 0.5,
+    "lift_height": 20.0,
+    "lift_time": 0.4,
+    "move_time": 0.6,
+    "pose_time_min": 0.5,
+    "reverse_ramp_time": 0.25,
+    "rise_time": 2.0
+  },
   "servo": {
     "ambient_temperature": 25.0,
     "answer_delay_ms": 0.3,

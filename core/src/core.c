@@ -1,6 +1,506 @@
+#include <math.h>
+#include <string.h>
+
 #include "brody/core.h"
 
 const char *brody_core_version(void)
 {
     return "0.0.0";
+}
+
+/* Sub-states of standing up and sitting down. */
+enum {
+    SUB_ENGAGE,   /* standing up: torque on, goals from the angles read to the rest pose */
+    SUB_SEQ,      /* the sequence of posture.h, forwards (standing up) or backwards (sitting down) */
+    SUB_LEVEL     /* sitting down: the pose goes back to the standing pose first */
+};
+
+/* Peak speed of a smoothstep of length T over a distance D is 1.875 D / T. */
+#define SMOOTHSTEP_PEAK 1.875f
+
+static void report(brody_core *c, brody_report code)
+{
+    if (c->n_reports < (int)(sizeof c->reports / sizeof c->reports[0]))
+        c->reports[c->n_reports++] = (int)code;
+}
+
+static void rest_goals(brody_core *c)
+{
+    float q[BRODY_SERVO_COUNT];
+    if (brody_sequence_goals(0.0f, q, NULL) == BRODY_POSTURE_OK)
+        memcpy(c->goal, q, sizeof q);
+}
+
+static void neutral_feet(brody_vec3 feet[BRODY_LEG_COUNT])
+{
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++)
+        feet[leg] = brody_foot_place(leg, BRODY_FOOT_REACH_MM);
+}
+
+/* TASK 2.5 HOOK. The foot targets of the legs, in the world frame, for a walking body: this is the
+ * only place where the gait plugs in. It gets the twist (c->twist) and the time step, writes the 8
+ * foot places, and returns 1 when every foot is on the floor at its neutral place (so that a `sit`
+ * may begin) and 0 while a step is still in progress. Until the gait exists the feet stay at their
+ * standing places, and the body is always settled. */
+static int gait_feet(brody_core *c, float dt, brody_vec3 feet[BRODY_LEG_COUNT])
+{
+    (void)c;
+    (void)dt;
+    neutral_feet(feet);
+    return 1;
+}
+
+static float max_joint_diff(const float a[BRODY_SERVO_COUNT], const float b[BRODY_SERVO_COUNT])
+{
+    float d = 0.0f;
+    for (int i = 0; i < BRODY_SERVO_COUNT; i++)
+        d = fmaxf(d, fabsf(a[i] - b[i]));
+    return d;
+}
+
+/* The time of a movement of the joints by at most `d` radians with a smoothstep profile that keeps
+ * its peak speed at a fraction of the no-load speed of the servo, and not less than `tmin`. */
+static float move_time(float d, float tmin)
+{
+    float t = SMOOTHSTEP_PEAK * d / (BRODY_POSTURE_JOINT_SPEED_FRACTION * BRODY_SERVO_MAX_SPEED_RAD_S);
+    return fmaxf(t, tmin);
+}
+
+static int pose_equal(const brody_pose *a, const brody_pose *b)
+{
+    return a->z_mm == b->z_mm && a->roll_rad == b->roll_rad && a->pitch_rad == b->pitch_rad &&
+           a->yaw_rad == b->yaw_rad;
+}
+
+static void pose_lerp(brody_pose *o, const brody_pose *a, const brody_pose *b, float s)
+{
+    o->z_mm = a->z_mm + (b->z_mm - a->z_mm) * s;
+    o->roll_rad = a->roll_rad + (b->roll_rad - a->roll_rad) * s;
+    o->pitch_rad = a->pitch_rad + (b->pitch_rad - a->pitch_rad) * s;
+    o->yaw_rad = a->yaw_rad + (b->yaw_rad - a->yaw_rad) * s;
+}
+
+static int angles_of(const brody_pose *p, float q[BRODY_SERVO_COUNT])
+{
+    brody_vec3 feet[BRODY_LEG_COUNT];
+    neutral_feet(feet);
+    return brody_posture_angles(p, feet, q) == BRODY_POSTURE_OK;
+}
+
+/* Start a change of pose from the present pose to `to`, already known to be fine. */
+static void blend_to(brody_core *c, const brody_pose *to)
+{
+    float qa[BRODY_SERVO_COUNT], qb[BRODY_SERVO_COUNT];
+    float d = 0.0f;
+    if (angles_of(&c->pose, qa) && angles_of(to, qb))
+        d = max_joint_diff(qa, qb);
+    c->pose_from = c->pose;
+    c->pose_to = *to;
+    c->pose_t = 0.0f;
+    c->pose_T = move_time(d, BRODY_POSTURE_POSE_TIME_MIN_S);
+}
+
+/* A pose is accepted if it, and four points of the way to it, pass brody_posture_check. */
+static int pose_ok(const brody_core *c, const brody_pose *to)
+{
+    float q[BRODY_SERVO_COUNT];
+    for (int i = 1; i <= 4; i++) {
+        brody_pose p;
+        pose_lerp(&p, &c->pose, to, brody_smoothstep(0.25f * (float)i));
+        if (brody_posture_check(&p, q) != BRODY_POSTURE_OK)
+            return 0;
+    }
+    return 1;
+}
+
+static void to_fault(brody_core *c)
+{
+    c->state = BRODY_STATE_FAULT;
+    c->torque = 0;
+    c->want_stand = c->pending_sit = 0;
+    c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
+    c->pose_T = 0.0f;
+}
+
+static void to_rest(brody_core *c)
+{
+    c->state = BRODY_STATE_REST;
+    c->torque = 0;
+    c->pending_sit = c->then_fault = 0;
+    c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
+    c->pose_T = 0.0f;
+    rest_goals(c);
+}
+
+/* Begin to sit down from a standing or walking body (the feet are at their places). */
+static void begin_sit(brody_core *c, int then_fault)
+{
+    brody_pose std = brody_pose_standing();
+    c->state = BRODY_STATE_SITTING_DOWN;
+    c->then_fault = c->then_fault || then_fault;
+    c->pending_sit = 0;
+    c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
+    c->seq_dir = -1.0f;
+    if (pose_equal(&c->pose, &std) && c->pose_T == 0.0f) {
+        c->sub = SUB_SEQ;
+        c->seq_u = brody_sequence_duration();
+        c->seq_rate = 0.0f;
+    } else {
+        c->sub = SUB_LEVEL;   /* the pose goes back to the standing pose, then the sequence */
+        blend_to(c, &std);
+    }
+}
+
+/* Sit down, or go to the fault if `then_fault`, from any state in which the body is up or rising. */
+static void sit_or_fault(brody_core *c, int then_fault)
+{
+    switch (c->state) {
+    case BRODY_STATE_REST:
+        if (then_fault)
+            to_fault(c);
+        break;
+    case BRODY_STATE_STANDING_UP:
+        if (c->sub == SUB_ENGAGE) {   /* nothing has moved yet: the belly is on the floor */
+            if (then_fault)
+                to_fault(c);
+            else
+                to_rest(c);
+        } else {
+            /* the sequence turns back by the way it came (feet are never dragged), after a ramp */
+            c->state = BRODY_STATE_SITTING_DOWN;
+            c->then_fault = c->then_fault || then_fault;
+            c->seq_dir = -1.0f;
+        }
+        break;
+    case BRODY_STATE_STANDING:
+        begin_sit(c, then_fault);
+        break;
+    case BRODY_STATE_WALKING:
+        if (then_fault)
+            begin_sit(c, 1);
+        else {
+            c->pending_sit = 1;   /* the gait first brings every foot to its place */
+            c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
+        }
+        break;
+    case BRODY_STATE_SITTING_DOWN:
+        c->then_fault = c->then_fault || then_fault;
+        break;
+    case BRODY_STATE_FAULT:
+        break;
+    }
+}
+
+static int twist_finite(const brody_twist *t)
+{
+    return isfinite(t->vx_mm_s) && isfinite(t->vy_mm_s) && isfinite(t->wz_rad_s);
+}
+
+static int twist_zero(const brody_twist *t)
+{
+    return t->vx_mm_s == 0.0f && t->vy_mm_s == 0.0f && t->wz_rad_s == 0.0f;
+}
+
+static void to_standing(brody_core *c)
+{
+    c->state = BRODY_STATE_STANDING;
+    c->pending_sit = 0;
+    c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
+    c->idle_t = 0.0f;
+}
+
+void brody_core_init(brody_core *c)
+{
+    memset(c, 0, sizeof *c);
+    c->state = BRODY_STATE_REST;
+    c->idle_timeout_s = BRODY_POSTURE_IDLE_TIMEOUT_S;
+    c->pose = brody_pose_rest();
+    c->seq_dir = 1.0f;
+    rest_goals(c);
+}
+
+/* The table of the transitions of the design, row by row, is in test/states_test.c. Where the table
+ * is silent the rules are in the comments below and in core/README.md. */
+brody_event_result brody_core_event(brody_core *c, const brody_event *ev)
+{
+    if (!c || !ev)
+        return BRODY_EVR_REFUSED;
+    brody_state s = c->state;
+    switch (ev->kind) {
+    case BRODY_EV_STAND:
+        if (s == BRODY_STATE_REST) {
+            c->want_stand = 1;   /* starts at the next step, which has the angles */
+            return BRODY_EVR_ACCEPTED;
+        }
+        if (s == BRODY_STATE_FAULT) {
+            report(c, BRODY_REPORT_STAND_REFUSED);
+            return BRODY_EVR_REFUSED;
+        }
+        return BRODY_EVR_IGNORED;   /* already up or rising; during sitting down: finish first */
+
+    case BRODY_EV_SIT:
+        if (s == BRODY_STATE_REST) {
+            c->want_stand = 0;
+            return BRODY_EVR_IGNORED;
+        }
+        if (s == BRODY_STATE_FAULT) {
+            if (c->cause_active) {
+                report(c, BRODY_REPORT_SIT_REFUSED);
+                return BRODY_EVR_REFUSED;
+            }
+            to_rest(c);
+            return BRODY_EVR_ACCEPTED;
+        }
+        if (s == BRODY_STATE_SITTING_DOWN)
+            return BRODY_EVR_IGNORED;
+        sit_or_fault(c, 0);
+        return BRODY_EVR_ACCEPTED;
+
+    case BRODY_EV_STOP:
+    case BRODY_EV_TWIST_TIMEOUT:
+        if (s != BRODY_STATE_WALKING)
+            return BRODY_EVR_IGNORED;
+        to_standing(c);
+        return BRODY_EVR_ACCEPTED;
+
+    case BRODY_EV_TWIST:
+        if (!twist_finite(&ev->twist))
+            return BRODY_EVR_REFUSED;
+        if (s == BRODY_STATE_STANDING) {
+            if (twist_zero(&ev->twist))
+                return BRODY_EVR_IGNORED;
+            c->state = BRODY_STATE_WALKING;
+            c->twist = ev->twist;
+            c->idle_t = 0.0f;
+            return BRODY_EVR_ACCEPTED;
+        }
+        if (s == BRODY_STATE_WALKING) {
+            if (c->pending_sit)
+                return BRODY_EVR_IGNORED;   /* a sit is waiting for the feet: it wins */
+            if (twist_zero(&ev->twist))
+                to_standing(c);
+            else
+                c->twist = ev->twist;
+            return BRODY_EVR_ACCEPTED;
+        }
+        return BRODY_EVR_IGNORED;
+
+    case BRODY_EV_POSE:
+        if (s != BRODY_STATE_STANDING || !pose_ok(c, &ev->pose)) {
+            report(c, BRODY_REPORT_POSE_REFUSED);
+            return BRODY_EVR_REFUSED;   /* the previous pose stays */
+        }
+        blend_to(c, &ev->pose);
+        c->idle_t = 0.0f;
+        return BRODY_EVR_ACCEPTED;
+
+    case BRODY_EV_LINK_LOST:
+    case BRODY_EV_BATTERY_LOW:
+        if (s == BRODY_STATE_REST || s == BRODY_STATE_SITTING_DOWN || s == BRODY_STATE_FAULT)
+            return BRODY_EVR_IGNORED;
+        report(c, ev->kind == BRODY_EV_LINK_LOST ? BRODY_REPORT_LINK_LOST : BRODY_REPORT_BATTERY_LOW);
+        sit_or_fault(c, 0);
+        return BRODY_EVR_ACCEPTED;
+
+    case BRODY_EV_EDGE:
+        if (s != BRODY_STATE_WALKING)
+            return BRODY_EVR_IGNORED;
+        report(c, BRODY_REPORT_EDGE);
+        to_standing(c);
+        return BRODY_EVR_ACCEPTED;
+
+    case BRODY_EV_SERVO_FAULT:
+    case BRODY_EV_BUS_FAULT:
+        c->cause_active = 1;
+        report(c, ev->kind == BRODY_EV_SERVO_FAULT ? BRODY_REPORT_SERVO_FAULT : BRODY_REPORT_BUS_FAULT);
+        sit_or_fault(c, 1);
+        return BRODY_EVR_ACCEPTED;
+
+    case BRODY_EV_TIPPED:
+        c->cause_active = 1;
+        report(c, BRODY_REPORT_TIPPED);
+        if (s != BRODY_STATE_FAULT)
+            to_fault(c);   /* torque off at once, whatever the state */
+        return BRODY_EVR_ACCEPTED;
+
+    case BRODY_EV_FAULT_CLEARED:
+        if (!c->cause_active)
+            return BRODY_EVR_IGNORED;
+        c->cause_active = 0;
+        return BRODY_EVR_ACCEPTED;
+
+    case BRODY_EV_NONE:
+    default:
+        return BRODY_EVR_REFUSED;
+    }
+}
+
+/* One step of the sequence of posture.h, with the speed of its time ramped (a turn-back is smooth). */
+static void seq_step(brody_core *c, float dt)
+{
+    float dr = dt / BRODY_POSTURE_REVERSE_RAMP_TIME_S;
+    if (c->seq_rate < c->seq_dir)
+        c->seq_rate = fminf(c->seq_rate + dr, c->seq_dir);
+    else if (c->seq_rate > c->seq_dir)
+        c->seq_rate = fmaxf(c->seq_rate - dr, c->seq_dir);
+    float total = brody_sequence_duration();
+    c->seq_u += c->seq_rate * dt;
+    if (c->seq_u > total)
+        c->seq_u = total;
+    if (c->seq_u < 0.0f)
+        c->seq_u = 0.0f;
+    float q[BRODY_SERVO_COUNT];
+    if (brody_sequence_goals(c->seq_u, q, NULL) == BRODY_POSTURE_OK)
+        memcpy(c->goal, q, sizeof q);
+}
+
+static void pose_step(brody_core *c, float dt)
+{
+    if (c->pose_T > 0.0f) {
+        c->pose_t += dt;
+        if (c->pose_t >= c->pose_T) {
+            c->pose = c->pose_to;
+            c->pose_T = 0.0f;
+        } else {
+            pose_lerp(&c->pose, &c->pose_from, &c->pose_to, brody_smoothstep(c->pose_t / c->pose_T));
+        }
+    }
+}
+
+static void hold_pose_goals(brody_core *c, const brody_vec3 feet[BRODY_LEG_COUNT])
+{
+    float q[BRODY_SERVO_COUNT];
+    if (brody_posture_angles(&c->pose, feet, q) == BRODY_POSTURE_OK)
+        memcpy(c->goal, q, sizeof q);
+}
+
+void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_core_out *out)
+{
+    if (!(dt > 0.0f) || !isfinite(dt))
+        dt = 0.0f;
+    brody_vec3 feet[BRODY_LEG_COUNT];
+    int moving = 0;
+
+    switch (c->state) {
+    case BRODY_STATE_REST:
+        if (c->want_stand) {
+            c->want_stand = 0;
+            int ok = in && in->valid;
+            for (int i = 0; ok && i < BRODY_SERVO_COUNT; i++)
+                ok = isfinite(in->angle_rad[i]);
+            if (!ok) {
+                report(c, BRODY_REPORT_STAND_REFUSED);   /* does not start; torque stays off */
+                break;
+            }
+            float rest[BRODY_SERVO_COUNT];
+            if (brody_sequence_goals(0.0f, rest, NULL) != BRODY_POSTURE_OK)
+                break;
+            memcpy(c->engage_from, in->angle_rad, sizeof c->engage_from);
+            c->engage_t = 0.0f;
+            c->engage_T = move_time(max_joint_diff(in->angle_rad, rest), BRODY_POSTURE_ENGAGE_TIME_MIN_S);
+            c->state = BRODY_STATE_STANDING_UP;
+            c->sub = SUB_ENGAGE;
+            c->seq_dir = 1.0f;
+            c->torque = 1;
+            memcpy(c->goal, in->angle_rad, sizeof c->goal);   /* the goals equal the present angles: nothing jumps */
+            moving = 1;
+        }
+        break;
+
+    case BRODY_STATE_STANDING_UP:
+        moving = 1;
+        if (c->sub == SUB_ENGAGE) {
+            float rest[BRODY_SERVO_COUNT];
+            c->engage_t += dt;
+            if (brody_sequence_goals(0.0f, rest, NULL) == BRODY_POSTURE_OK) {
+                float s = brody_smoothstep(c->engage_t / c->engage_T);
+                for (int i = 0; i < BRODY_SERVO_COUNT; i++)
+                    c->goal[i] = c->engage_from[i] + (rest[i] - c->engage_from[i]) * s;
+            }
+            if (c->engage_t >= c->engage_T) {
+                c->sub = SUB_SEQ;
+                c->seq_u = 0.0f;
+                c->seq_rate = 0.0f;
+            }
+        } else {
+            seq_step(c, dt);
+            if (c->seq_u >= brody_sequence_duration()) {
+                c->pose = brody_pose_standing();
+                c->pose_T = 0.0f;
+                to_standing(c);
+                moving = 0;
+            }
+        }
+        break;
+
+    case BRODY_STATE_STANDING:
+        pose_step(c, dt);
+        neutral_feet(feet);
+        hold_pose_goals(c, feet);
+        moving = c->pose_T > 0.0f;
+        if (!moving) {
+            c->idle_t += dt;
+            if (c->idle_t >= c->idle_timeout_s) {   /* standing still for too long (D3) */
+                report(c, BRODY_REPORT_IDLE_TIMEOUT);
+                begin_sit(c, 0);
+            }
+        }
+        break;
+
+    case BRODY_STATE_WALKING: {
+        pose_step(c, dt);
+        int settled = gait_feet(c, dt, feet);
+        hold_pose_goals(c, feet);
+        moving = 1;
+        if (c->pending_sit && settled)
+            begin_sit(c, 0);
+        break;
+    }
+
+    case BRODY_STATE_SITTING_DOWN:
+        moving = 1;
+        if (c->sub == SUB_LEVEL) {
+            pose_step(c, dt);
+            neutral_feet(feet);
+            hold_pose_goals(c, feet);
+            if (c->pose_T == 0.0f) {
+                c->sub = SUB_SEQ;
+                c->seq_u = brody_sequence_duration();
+                c->seq_rate = 0.0f;
+            }
+        } else {
+            seq_step(c, dt);
+            if (c->seq_u <= 0.0f) {   /* belly on the floor: torque off */
+                if (c->then_fault)
+                    to_fault(c);
+                else
+                    to_rest(c);
+                moving = 0;
+            }
+        }
+        break;
+
+    case BRODY_STATE_FAULT:
+        break;   /* torque off, goals held */
+    }
+
+    memcpy(out->goal_rad, c->goal, sizeof out->goal_rad);
+    out->torque = c->torque;
+    out->state = c->state;
+    out->moving = moving;
+    out->pose = c->pose;
+    if (c->state == BRODY_STATE_REST || (c->state == BRODY_STATE_STANDING_UP && c->sub == SUB_ENGAGE))
+        c->height_mm = BRODY_REST_FEMUR_AXIS_HEIGHT_MM;
+    else if (c->state == BRODY_STATE_STANDING_UP || (c->state == BRODY_STATE_SITTING_DOWN && c->sub == SUB_SEQ))
+        c->height_mm = brody_sequence_height(c->seq_u);
+    else if (c->state != BRODY_STATE_FAULT)
+        c->height_mm = c->pose.z_mm;   /* standing, walking, levelling; a fault holds the last height */
+    out->height_mm = c->height_mm;
+    out->pose.z_mm = c->height_mm;   /* in a sequence the pose is flat at the height of the sequence */
+    out->report = BRODY_REPORT_NONE;
+    if (c->n_reports > 0) {
+        out->report = (brody_report)c->reports[0];
+        c->n_reports--;
+        memmove(c->reports, c->reports + 1, (size_t)c->n_reports * sizeof c->reports[0]);
+    }
 }
