@@ -30,7 +30,7 @@ The first idea is the chat summarised in [the story of the idea](../../project.m
 | Six scanner sensors, each with its ESP32 | **A place and a connector for a payload** | A scanner is another project. The body must first walk. |
 | An inertial sensor on its own ESP32 | **One sensor on the same controller** | It is one chip on two wires. |
 | A LiPo pack that feeds the servos directly | **A protected Li-ion pack, checked against the servo's voltage** | The robot lives in a home; and a full 3S pack is at 12.6 V, which only one variant of the servo accepts ([D10](#d10-power)). |
-| 1,125 € in the estimate that the user accepted, about 1,150 € in the last summary | **About 1,110 €, at the ceiling** ([hardware page](../hardware.md#budget)) | The chat counted a servo at about 20 €; a shop in the EU sells it at 27.78 €. The board that was removed pays for the difference, and no more than that. |
+| 1,125 € in the estimate that the user accepted, about 1,150 € in the last summary | **About 1,116 €, at the ceiling** ([hardware page](../hardware.md#budget)) | The chat counted a servo at about 20 €; a shop in the EU sells it at 27.78 €. The board that was removed pays for the difference, and no more than that. |
 
 ## The user's words
 
@@ -54,6 +54,7 @@ Dated, in the user's words, as in bro.
 - 2026-12-21, to the session: "come sa se e' andato a sbattere? non lo sa, vero ?". It is right for the body: a leg that hits something shows it in the load of its servos, the body does not. Registered as finding F10; the fifth reflex of [D14](#d14-the-ground-reflexes-first-a-learned-gait-only-if-it-beats-them) is the software answer.
 - 2026-12-21, to the session, with the address of a seller's page: "futura stampante": a Bambu Lab A1 Combo. It answers the open half of [decision 1.5](tasks.md#phase-1-the-users-decisions): the bed is 256 mm, larger than the 180 mm the parts are designed for.
 - 2026-12-21, to the session, after hearing that networks are used where the ground is difficult: "ah ecco, beh, noi vogliamo addattarci al terreno", then, asked how far: "si certo piccoli gradini, non le scale di casa". Adapting to the ground of a home becomes goal 8 of the proposal and G17: [D14](#d14-the-ground-reflexes-first-a-learned-gait-only-if-it-beats-them), decision 1.17, tasks 2.20 to 2.22.
+- 2026-12-21, to the session, which had proposed it: "ok per la 1.18, sensore 8x8 subito e lidar 2D dopo". It answers [decision 1.18](tasks.md#phase-1-the-users-decisions): the forward distance sensor is the one with 8 x 8 zones (task 6.3, purchase 3), and a 2D scanning lidar with a map of the home is a phase of its own after the body walks and follows (phase 10 of the plan). A 3D lidar is not chosen.
 
 ## What runs where
 
@@ -450,7 +451,7 @@ A gate is a measurement that must pass before the next purchase. The numbers bel
 | R9 | The battery. | [Safety](#safety) and decision 1.6. |
 | R10 | The servo is one product of one maker. | The bus driver is one module of the firmware; the prices are in the hardware page with their date. |
 | R11 | A person cannot stop the robot by voice while it walks. | The switch, the `stop` of the protocol from any device on the network, and the measurement of task 7.3. |
-| R12 | The money is at the ceiling: about 1,110 € against 1,125 €, without shipping, and 175 € of it are estimates that nobody checked. | The servos are two thirds of the total. The ways down are in the [hardware page](../hardware.md#budget): no spare servos, the maker's own shop, six legs. The three purchases show the real prices one step at a time. |
+| R12 | The money is at the ceiling: about 1,116 € against 1,125 €, without shipping, and 175 € of it are estimates that nobody checked. | The servos are two thirds of the total. The ways down are in the [hardware page](../hardware.md#budget): no spare servos, the maker's own shop, six legs. The three purchases show the real prices one step at a time. |
 | R13 | The servo does not like the voltage of a full pack: one source gives 6 to 12.6 V for the 12 V variant, another 4 to 14 V, and a full 3S pack is at 12.6 V. | The bench supply is set to 12.0 V. Before the battery is chosen, the over-voltage setting of the servos that were bought is read with the bench tool (task 6.1). |
 
 | R14 | brody takes the wrong person for its own, or loses its person among others. | Goal G16; a wish to follow needs a confidence above a threshold; "stay" always wins. The choice of how a person is recognised is decision 1.11 and depends on bro. |
