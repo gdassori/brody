@@ -203,18 +203,18 @@ def test_walk_stand_and_sit_through_the_client(walk_server):
     c.close()
 
 
-def test_brodyctl_exit_codes(server, capsys):
-    assert brodyctl(["--url", server.url, "--token", "emu", "stand"]) == 0
+def test_brodyctl_exit_codes(walk_server, capsys):
+    assert brodyctl(["--url", walk_server.url, "--token", "emu", "stand"]) == 0
     out = capsys.readouterr().out
     assert "state=standing" in out and "brodyctl: stand: done" in out
-    assert brodyctl(["--url", server.url, "--token", "emu", "walk", "0.05", "0", "0", "--for", "2"]) == 0
-    assert brodyctl(["--url", server.url, "--token", "emu", "stop"]) == 0
-    assert brodyctl(["--url", server.url, "--token", "emu", "pose", "0.06", "0", "0.05", "0"]) == 0
-    assert brodyctl(["--url", server.url, "--token", "emu", "walk", "5", "0", "0", "--for", "1"]) == 1   # out of range: the body says no
-    assert brodyctl(["--url", server.url, "--token", "emu", "sit"]) == 0
-    assert brodyctl(["--url", server.url, "--token", "wrong", "stand"]) == 3
+    assert brodyctl(["--url", walk_server.url, "--token", "emu", "walk", "0.05", "0", "0", "--for", "2"]) == 0
+    assert brodyctl(["--url", walk_server.url, "--token", "emu", "stop"]) == 0
+    assert brodyctl(["--url", walk_server.url, "--token", "emu", "pose", "0.06", "0", "0.05", "0"]) == 0
+    assert brodyctl(["--url", walk_server.url, "--token", "emu", "walk", "5", "0", "0", "--for", "1"]) == 1   # out of range: the body says no
+    assert brodyctl(["--url", walk_server.url, "--token", "emu", "sit"]) == 0
+    assert brodyctl(["--url", walk_server.url, "--token", "wrong", "stand"]) == 3
     assert brodyctl(["--url", "ws://127.0.0.1:1", "stand"]) == 3
-    assert brodyctl(["--url", server.url, "--token", "emu", "watch", "--for", "1"]) == 0
+    assert brodyctl(["--url", walk_server.url, "--token", "emu", "watch", "--for", "1"]) == 0
 
 
 def test_brodyctl_emu_starts_its_own_body():

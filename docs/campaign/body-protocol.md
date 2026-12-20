@@ -19,10 +19,10 @@ The text of every message is read and written by one piece of C, [`body/src/code
 
 1. The client connects. The body sends nothing yet.
 2. The client sends `hello`. The first message on a connection must be a `hello`; any other is answered with the error `no_session` (a `stop` too: send the `hello` first, it costs one frame).
-3. The body answers with a `hello` of its own, which says the role given and the name of the body. If the body has already reported its state, a `state` follows.
+3. The body answers with a `hello` of its own, which says the role given, the name of the body and its clock. If the body has already reported its state, a `state` follows.
 4. From then on, while a commander is there, the body sends `state` at every change and `telemetry` ten times a second, to every client that has said `hello`.
 
-**Who may command.** One client at a time is the commander; the others may only read. A `hello` asks for the role `"command"` (the default) or `"watch"`. The first to ask for `"command"` gets it and keeps it until its connection closes. A second `hello` asking for `"command"` while it is held is not refused: the answer says `"role":"watch"`, and the client reads. A client with the role `watch` that sends `stand`, `sit`, `twist`, `pose` or `stop` gets the error `not_commander` and the message is dropped (it is never queued: the body does not see it). A `hello` sent again on the same connection is the keep-alive (below), and does not change the role. When the commander's connection closes, the next `hello` that asks for `"command"` is given it; a client that is already watching sends a new `hello` to ask again.
+**Who may command.** One client at a time is the commander; the others may only read. A `hello` asks for the role `"command"` (the default) or `"watch"`. The first to ask for `"command"` gets it and keeps it until its connection closes. A second `hello` asking for `"command"` while it is held is not refused: the answer says `"role":"watch"`, and the client reads. A client with the role `watch` that sends `stand`, `sit`, `twist`, `pose` or `stop` gets the error `not_commander` and the message is dropped (it is never queued: the body does not see it). A `hello` sent again on the same connection is the keep-alive (below); it does not take the command from the client that holds it, and it is how a client that watches asks again. When the commander's connection closes, the next `hello` that asks for `"command"` is given it; a client that is already watching sends a new `hello` to ask again.
 
 **What the commander's `hello` does to the body.** It opens the body's session. A session is what makes the body take messages and send telemetry: without one the body sends no telemetry and drops commands (so a client that only watches sees nothing until a commander has said `hello`: this is how `link.c` works). The session ends after 5 s without any message of the commander (see [the timing](#timing)); a new `hello` opens it again.
 
@@ -79,14 +79,17 @@ Every message of the body also carries `"t"` and `"v"`.
 
 ### `hello`, the answer to a `hello`
 
+Every `hello` is answered, the keep-alive too.
+
 | Member | Meaning |
 |---|---|
+| `time_us` | The clock of the body when it answered. Messages of the body come in the order of their time, so a client that has sent something and then a `hello`, and reads on until a message with a later time than the answer, has seen everything that the body made of what it sent before. |
 | `role` | `"command"` or `"watch"`: what the client has been given. |
 | `body` | The name of this body: `"emu"` for the emulated one. |
 
 <!-- example: out hello -->
 ```json
-{"t":"hello","v":1,"role":"watch","body":"emu"}
+{"t":"hello","v":1,"time_us":2500000,"role":"watch","body":"emu"}
 ```
 
 ### `state`

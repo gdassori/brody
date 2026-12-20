@@ -56,7 +56,7 @@ def _load():
         lib.brody_codec_encode_error.restype = sz
         lib.brody_codec_encode_error.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p, sz]
         lib.brody_codec_encode_hello.restype = sz
-        lib.brody_codec_encode_hello.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_char_p, sz]
+        lib.brody_codec_encode_hello.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint64, ctypes.c_char_p, sz]
         _lib = lib
     return _lib
 
@@ -90,7 +90,7 @@ def encode_error(code, field=None):
     return buf.raw[:n].decode("ascii")
 
 
-def encode_hello(watch, body="emu"):
+def encode_hello(watch, body="emu", time_us=0):
     buf = ctypes.create_string_buffer(256)
-    n = _load().brody_codec_encode_hello(1 if watch else 0, body.encode("ascii"), buf, 256)
+    n = _load().brody_codec_encode_hello(1 if watch else 0, body.encode("ascii"), time_us, buf, 256)
     return buf.raw[:n].decode("ascii")

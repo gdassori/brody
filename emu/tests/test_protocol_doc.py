@@ -92,7 +92,7 @@ def test_example(kind, body):
         assert list(json.loads(text)) == list(obj), "the members are not in the order of the codec"
     elif words == ["out", "hello"]:
         obj = json.loads(body)
-        assert json.loads(codec.encode_hello(obj["role"] == "watch", obj["body"])) == obj
+        assert json.loads(codec.encode_hello(obj["role"] == "watch", obj["body"], obj["time_us"])) == obj
     elif words == ["out", "error"]:
         obj = json.loads(body)
         assert json.loads(codec.encode_error(obj["code"], obj.get("field"))) == obj

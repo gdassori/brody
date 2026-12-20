@@ -340,7 +340,7 @@ static void test_buffer(void)
         r = brody_codec_encode_error(BRODY_CODEC_BAD_VALUE, "vx", tight, cap);
         CHECK(r == 0 || r < cap);
         CHECK((unsigned char)tight[cap] == 0x5A);
-        r = brody_codec_encode_hello(1, "emu", tight, cap);
+        r = brody_codec_encode_hello(1, "emu", UINT64_MAX, tight, cap);
         CHECK(r == 0 || r < cap);
         CHECK((unsigned char)tight[cap] == 0x5A);
     }
@@ -358,10 +358,10 @@ static void test_aux(void)
     CHECK(strstr(buf, "\"field\":\"a_b_c\"") != NULL);
     brody_codec_encode_error(99, "", buf, sizeof buf);
     CHECK(strstr(buf, "\"code\":\"unknown\"") != NULL);
-    brody_codec_encode_hello(0, "emu", buf, sizeof buf);
-    CHECK(strcmp(buf, "{\"t\":\"hello\",\"v\":1,\"role\":\"command\",\"body\":\"emu\"}") == 0);
-    brody_codec_encode_hello(1, "a\"b", buf, sizeof buf);
-    CHECK(strcmp(buf, "{\"t\":\"hello\",\"v\":1,\"role\":\"watch\",\"body\":\"a_b\"}") == 0);
+    brody_codec_encode_hello(0, "emu", 12345, buf, sizeof buf);
+    CHECK(strcmp(buf, "{\"t\":\"hello\",\"v\":1,\"time_us\":12345,\"role\":\"command\",\"body\":\"emu\"}") == 0);
+    brody_codec_encode_hello(1, "a\"b", 0, buf, sizeof buf);
+    CHECK(strcmp(buf, "{\"t\":\"hello\",\"v\":1,\"time_us\":0,\"role\":\"watch\",\"body\":\"a_b\"}") == 0);
     CHECK(strcmp(brody_codec_code_name(BRODY_CODEC_QUEUE_FULL), "queue_full") == 0);
     CHECK(strcmp(brody_codec_code_name(-1), "unknown") == 0);
     CHECK(strcmp(brody_codec_code_name(BRODY_CODEC_CODE_COUNT), "unknown") == 0);

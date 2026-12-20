@@ -860,7 +860,7 @@ size_t brody_codec_encode_error(int code, const char *field, char *buf, size_t c
     return finish(&o);
 }
 
-size_t brody_codec_encode_hello(int watch, const char *body, char *buf, size_t cap)
+size_t brody_codec_encode_hello(int watch, const char *body, uint64_t time_us, char *buf, size_t cap)
 {
     out o;
     size_t i;
@@ -872,6 +872,8 @@ size_t brody_codec_encode_hello(int watch, const char *body, char *buf, size_t c
         return 0;
     }
     head(&o, "hello");
+    put_s(&o, ",\"time_us\":");
+    put_u(&o, time_us);
     put_s(&o, ",\"role\":");
     put_str(&o, watch ? "watch" : "command");
     put_s(&o, ",\"body\":\"");

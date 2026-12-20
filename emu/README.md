@@ -170,6 +170,6 @@ python emu/bodyserver.py [--port 8765] [--speed 1] [--token emu] [--no-floor] [-
 | What this layer does | The roles (one commander, the others read), the token, the order (a `hello` first), the codes `no_session`, `queue_full`, `not_commander`, `bad_token`, at most four clients and a frame of at most 4096 bytes. The rest is the C body. |
 | Token | The fixed word `emu` (or `--token`): it is there to test the flow, it is not a secret. The real body takes its token from its own settings. |
 
-`bodyserver.ThreadedServer` runs it in a thread of the same process (`with ThreadedServer(speed=40, floor=False) as s: s.url`), which is what `client/tests` do; the speed there is chosen so that the seconds of the body (a stand-up takes 5) pass in a fraction of a second. A server left running for hours grows in memory (the series that the run folders use are kept): the live emulator of task 2.16 will cut them.
+`bodyserver.ThreadedServer` runs it in a thread of the same process (`with ThreadedServer(speed=10, floor=False) as s: s.url`), which is what `client/tests` do; the speed there is chosen so that the seconds of the body (a stand-up takes 5) pass in a fraction of a second. A server left running for hours grows in memory (the series that the run folders use are kept): the live emulator of task 2.16 will cut them.
 
 Tests: `tests/test_protocol_doc.py` (the examples and the tables of the contract page against the codec and the names of the body) and `client/tests/` (the protocol over the socket, and `brodyctl`).

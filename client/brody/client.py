@@ -38,6 +38,9 @@ class BodyClient:
         self.events = []            # every event seen
         self.time_us = 0            # the clock of the body, from the last message that carries it
         self._last_hello_us = None
+        self._hellos_sent = 0       # every hello is answered with a hello: the count tells which answer is which
+        self._hellos_answered = 0
+        self._hello_time_us = 0     # the clock of the body in the last answer
         self._last_twist_us = None
         self._ws = None
 
@@ -55,6 +58,8 @@ class BodyClient:
             self.close()
             raise ProtocolError("unexpected_answer", msg.get("t"))
         self.role = msg["role"]
+        self._hellos_sent = self._hellos_answered = 1
+        self._hello_time_us = msg.get("time_us", 0)
         return self
 
     def close(self):
@@ -96,6 +101,8 @@ class BodyClient:
             self.events.append(msg)
         elif t == "hello":
             self.role = msg["role"]
+            self._hellos_answered += 1
+            self._hello_time_us = msg.get("time_us", self._hello_time_us)
 
     # --- commands -----------------------------------------------------------------------------
     def send(self, kind, **fields):
@@ -103,6 +110,7 @@ class BodyClient:
         self._send({"t": kind, "v": PROTOCOL_VERSION, **fields})
         if kind == "hello":
             self._last_hello_us = self.time_us
+            self._hellos_sent += 1
         if kind == "twist":
             self._last_twist_us = self.time_us
 
@@ -172,12 +180,20 @@ class BodyClient:
                 break
         return seen
 
-    def sync(self, seconds=3.0):
-        """Learn the state of the body: read until a state or a telemetry message has come."""
-        end = self.time_us + seconds * 1e6
-        for _ in self.messages():
-            if self.state is not None or self.time_us >= end:
-                break
+    def barrier(self, settle_s=0.1):
+        """Say hello and read on until the body has answered it and a message later than the answer by `settle_s` has
+        come: everything that the body made of what was sent before is then in `state`, `events` and the rest. (The
+        messages that were already on their way when we sent are older than the answer, and are read on the way.)"""
+        self.hello()
+        want = self._hellos_sent
+        for _ in self.messages(keep_alive=False):
+            if self._hellos_answered >= want and self.time_us >= self._hello_time_us + settle_s * 1e6:
+                return True
+        return False
+
+    def sync(self):
+        """Learn the state of the body now."""
+        self.barrier()
         return self.state
 
     # --- what brodyctl does, as methods -------------------------------------------------------
@@ -206,26 +222,38 @@ class BodyClient:
         (it was seen in the state `walking`; a walk of zeros need not) and is standing again at the end."""
         if not self.do_stand():
             return False
-        walking = False
-        end = self.time_us + seconds * 1e6
+        moving = vx != 0 or vy != 0 or wz != 0
+        began = None               # the time of the body when it was first seen walking: the walk is counted from there
+        waited = 0                 # messages read while it did not walk yet (ten a second): about 15 s of the body's time
         self.twist(vx, vy, wz)
         for _ in self.messages(twist=(vx, vy, wz)):
-            walking = walking or self.state == "walking"
-            if self.time_us >= end:
-                break
             if self.state in ("fault", "sitting down", "rest"):
                 return False
+            if began is None:
+                waited += 1
+                if self.state == "walking":
+                    began = self.time_us
+                elif waited > (150 if moving else seconds * 10):   # (a walk of zeros never shows `walking`: it lasts the time asked)
+                    break
+            if began is not None and self.time_us >= began + seconds * 1e6:
+                break
         self.twist(0.0, 0.0, 0.0)
         ok = self.wait_state("standing", 15.0)
-        return ok and (walking or (vx == 0 and vy == 0 and wz == 0))
+        return ok and (began is not None or not moving)
 
-    def do_pose(self, z, roll, pitch, yaw, settle_s=1.5):
-        """Stand if needed, give the pose and watch `settle_s` of the body's time: True if no `pose_refused` came and
-        the body still stands."""
+    def do_pose(self, z, roll, pitch, yaw, settle_s=10.0):
+        """Stand if needed, give the pose and wait for the body to settle in it (standing, not moving: a body that has
+        just stopped walking first brings its feet back): True if no `pose_refused` came and it settled."""
         if not self.do_stand():
             return False
         before = len(self.events)
         self.pose(z, roll, pitch, yaw)
-        self.run_for(settle_s)
+        self.barrier()              # the body has taken it: `moving` is on, or the refusal is here
+        end = self.time_us + settle_s * 1e6
+        for _ in self.messages():
+            if any(e["event"] == "pose_refused" for e in self.events[before:]):
+                return False
+            if (self.state == "standing" and not self.moving) or self.time_us >= end:
+                break
         refused = [e for e in self.events[before:] if e["event"] == "pose_refused"]
-        return not refused and self.state == "standing"
+        return not refused and self.state == "standing" and not self.moving

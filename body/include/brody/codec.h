@@ -70,7 +70,9 @@ size_t brody_codec_encode(const brody_msg_out *msg, char *buf, size_t cap);
 /* An error message for the server; `field` may be null. */
 size_t brody_codec_encode_error(int code, const char *field, char *buf, size_t cap);
 
-/* The answer to a hello: the role that was given (watch = 1 may only read) and the name of this body. */
-size_t brody_codec_encode_hello(int watch, const char *body, char *buf, size_t cap);
+/* The answer to a hello: the role that was given (watch = 1 may only read), the name of this body and the clock of the
+ * body when it was made (`time_us`): a client that reads on until a message with a later time knows that the body has taken
+ * everything it sent before the hello. */
+size_t brody_codec_encode_hello(int watch, const char *body, uint64_t time_us, char *buf, size_t cap);
 
 #endif

@@ -172,12 +172,10 @@ class BodyServer:
     def _on_hello(self, c, d):
         if not hmac.compare_digest(d.token.encode(), self.token.encode()):
             return self._error(c, "bad_token", "token")
-        was = (c.hello, self.commander is c)
         c.hello = True
         if self.commander is None and not d.watch:
             self.commander = c
-        if was != (True, self.commander is c):   # the first hello, and a hello that changes the role: a keep-alive is not answered
-            self._reply(c, codec.encode_hello(self.commander is not c, "emu"))
+        self._reply(c, codec.encode_hello(self.commander is not c, "emu", self.world.clock.now))   # every hello is answered, with the time
         if self.commander is c:
             self._to_body(c, d)
 

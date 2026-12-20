@@ -60,7 +60,9 @@ def show(msg, state):
     elif t == "event":
         print("%s event=%s servo=%s bus=%s state=%s" % (stamp, msg["event"], msg["servo"], msg["bus"], msg["state"]), flush=True)
     elif t == "hello":
-        print("         hello role=%s body=%s" % (msg["role"], msg["body"]), flush=True)
+        if not state.get("hello_shown"):   # every hello is answered: the keep-alive is not worth a line
+            state["hello_shown"] = True
+            print("%8.2fs hello role=%s body=%s" % (msg.get("time_us", 0) / 1e6, msg["role"], msg["body"]), flush=True)
     elif t == "error":
         print("         error code=%s field=%s" % (msg["code"], msg.get("field")), flush=True)
     else:

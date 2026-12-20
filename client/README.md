@@ -12,7 +12,7 @@ client/brodyctl [--url ws://HOST:PORT | --emu] [--token T] [--speed N] [--no-flo
 | `sit` | lie down | the body is at rest |
 | `stop` | stop walking now | the body is not walking (standing or at rest) |
 | `walk VX VY WZ --for SECONDS` | stand up if needed, walk for that many seconds of the body's time at VX, VY (m/s) and WZ (rad/s), and stop | it was seen walking and is standing at the end |
-| `pose Z ROLL PITCH YAW` | stand up if needed, give the height (m) and the tilt (rad) | the body still stands and sent no `pose_refused` in 1.5 s |
+| `pose Z ROLL PITCH YAW` | stand up if needed, give the height (m) and the tilt (rad) | no `pose_refused` came and the body settled in the pose (standing, not moving) |
 | `watch [--for SECONDS] [--read-only]` | print the states, the events and the telemetry | the time is up (with `--for`) |
 
 Exit status: 0 the body did what was asked, 1 it did not (or an error of the protocol came), 2 a wrong command line, 3 the body could not be reached or refused the session. Every state, event and error is printed; the telemetry once in `--telemetry-every` seconds of the body's time (default 1; 0 prints all of it, -1 none).

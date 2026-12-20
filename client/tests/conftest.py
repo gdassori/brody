@@ -11,7 +11,7 @@ import bodyserver  # noqa: E402
 
 # Fast enough that the seconds of the body (a stand takes 5, the lost link 5) take a fraction of a second on the wall; the
 # tests wait on messages and on the time the body puts in them, never on the wall clock.
-SPEED = 40.0
+SPEED = 10.0
 # A velocity is valid for 0.5 s of the body's time and a client renews it every 0.1 s: the message takes some wall time to
 # come and go, and the faster the body runs the more body time that is. Walking tests run it slowly enough that a delay of
 # 100 ms of wall time on a loaded machine does not matter.
