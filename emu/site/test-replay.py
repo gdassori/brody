@@ -930,6 +930,8 @@ def main():
         if sensed_id:
             br.problems.clear()
             senses_tests(br, base, site, sensed_id, next((r["id"] for r in index if not load(site, r["id"]).has_senses), None))
+            br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
+            br.goto(base + "run/%s.html" % sensed_id)
             label_tests(br, sensed_id, load(site, sensed_id).duration, 8)
             table_tests(br, base, sensed_id)
             check(not br.problems, "[%s] the page with senses loads and replays without error" % sensed_id, "; ".join(br.problems[:2]))
