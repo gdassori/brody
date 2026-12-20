@@ -41,4 +41,6 @@ Four points are not in that table:
 
 On the same day, to the session that was writing the plan: "brody deve sviluppare affetto, seguirmi" (brody must develop affection, follow me). The plan answers with [the bond](docs/campaign/design.md#the-bond): a number for each person that grows with the time spent together, a list of what the body does at each level, the limits that keep a robot that follows you from getting under your feet, and a phase of the plan to build it.
 
+Later on the same day, with the plan in hand, the user asked for a place to work before the hardware exists: "ok, aggiungiamo un emulatore su cui lavorare, con rendering 2d in diversi piani di prospettiva e replay run da CI tipo 'bro'", then "voglio che iniziamo a lavorare anche senza hardware" and "se necessario usiamo anche 2 o piu' ESP32". The plan answers with [the emulator](docs/campaign/design.md#the-emulator): fake servos, fake buses and a fake floor under the real code, every run drawn in three flat views and replayed in the browser, as bro does with its camera. One controller stays the starting point, and a second one is added if a measurement asks for it.
+
 See also: [The idea](docs/campaign/proposal.md) · [The design](docs/campaign/design.md) · [The plan](docs/campaign/tasks.md) · [`idea.txt`](idea.txt)

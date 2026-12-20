@@ -1,0 +1,174 @@
+# brody: the one place where lengths, limits and layout are written (design D7).
+#
+# Every value here is a STARTING VALUE chosen for the design drawing of 2026-12-20.
+# None is measured. Gate A tunes the leg, task 3.2 decides the body, task 3.3 the limits.
+# Units: millimetres, degrees, grams. Frame: x forward, y left, z up, origin at the
+# centre of the body on the floor.
+
+[meta]
+schema = 1
+status = "starting values, not measured"
+date = "2026-12-20"
+
+[body]
+length = 180.0            # x; the largest part must fit a 180 x 180 mm print bed (decision 1.5)
+width = 150.0             # y
+plate_thickness = 3.0
+plate_gap = 40.0          # room between the two plates: a servo is 35 high
+underside_standing = 60.0 # height of the lower plate above the floor when standing
+underside_rest = 0.0      # at rest the belly is on the floor
+
+[leg]
+coxa = 45.0               # coxa axis to femur axis (design, "Torque")
+femur = 75.0              # femur axis to tibia axis
+tibia = 115.0             # tibia axis to the foot
+femur_axis_height = 80.0  # above the floor, standing
+foot_reach = 135.0        # coxa axis to the foot, horizontal, standing: 45 + the 90 mm lever of the design
+foot_lift = 30.0          # height of a foot in the air during a step
+step_length = 50.0        # length of a step at the foot
+rest_femur_axis_height = 20.0  # at rest, with the belly on the floor
+rest_foot_reach = 150.0   # at rest: coxa axis to the foot, horizontal; chosen inside the travel of the joints
+
+[limits]                  # travel of each joint, to be checked against collisions (task 3.3)
+coxa = [-35.0, 35.0]      # 0 = along the mount direction, + towards the front
+femur = [-60.0, 90.0]     # 0 = horizontal, + up
+tibia = [-150.0, -20.0]   # angle of the tibia from the line of the femur, - = folded down
+
+[servo]                   # Feetech STS3215, 12 V variant (docs/hardware.md)
+model = "STS3215 12 V"
+size = [45.2, 24.7, 35.0]
+mass = 70.0
+steps_per_turn = 4096
+
+[head]                    # the larger of the two candidate cameras (docs/hardware.md)
+diameter = 74.0
+height = 119.0
+x = 30.0                  # centre of the head, forward of the centre of the body
+mass = 300.0
+
+# Legs: L = left, R = right, 1 = front, 4 = rear. Number of a servo = 10 x leg + joint
+# (1 coxa, 2 femur, 3 tibia): servo 52 is the femur of leg 5.
+# mount = place of the coxa axis; angle = direction of the leg in the horizontal plane,
+# measured from the sideways axis towards the front.
+# Buses: the four legs that stand together in the gait with four feet down share a bus.
+
+[[legs]]
+name = "L1"
+number = 1
+mount = [67.5, 75.0]
+angle = 50.0
+bus = "A"
+
+[[legs]]
+name = "R1"
+number = 2
+mount = [67.5, -75.0]
+angle = 50.0
+bus = "B"
+
+[[legs]]
+name = "L2"
+number = 3
+mount = [22.5, 75.0]
+angle = 15.0
+bus = "B"
+
+[[legs]]
+name = "R2"
+number = 4
+mount = [22.5, -75.0]
+angle = 15.0
+bus = "A"
+
+[[legs]]
+name = "L3"
+number = 5
+mount = [-22.5, 75.0]
+angle = -15.0
+bus = "A"
+
+[[legs]]
+name = "R3"
+number = 6
+mount = [-22.5, -75.0]
+angle = -15.0
+bus = "B"
+
+[[legs]]
+name = "L4"
+number = 7
+mount = [-67.5, 75.0]
+angle = -50.0
+bus = "B"
+
+[[legs]]
+name = "R4"
+number = 8
+mount = [-67.5, -75.0]
+angle = -50.0
+bus = "A"
+
+# Components: a STARTING LAYOUT for the drawing, decided by task 3.2.
+# at = centre in the body frame (x, y); level = "between" the two plates or "top" of the upper plate.
+# size = [along x, along y, height]. size_from says where the size comes from: a size that
+# is not from a source is a placeholder and the drawing must say so.
+
+[[components]]
+key = "head"
+name = "Head: bro's camera"
+level = "top"
+at = [30.0, 0.0]
+size = [74.0, 74.0, 119.0]
+shape = "cylinder"
+size_from = "maker's wiki, the larger of the two candidate cameras (docs/hardware.md)"
+note = "Not modified. It gets 5 V on a USB cable and a plate to sit on."
+
+[[components]]
+key = "battery"
+name = "Battery, 3S"
+level = "between"
+at = [0.0, 0.0]
+size = [160.0, 45.0, 23.0]
+shape = "box"
+size_from = "placeholder: the size of a 3S 5 Ah pack in a shop listing; the pack is chosen at phase 6"
+note = "The heaviest single part: low and in the middle."
+
+[[components]]
+key = "hub"
+name = "Leg hub"
+level = "top"
+at = [-50.0, 0.0]
+size = [70.0, 90.0, 15.0]
+shape = "box"
+size_from = "placeholder: the board is hand-wired in task 5.3"
+note = "Main fuse 20 A, main switch, the switch of the servos' power, eight leg ports with a fuse of about 5 A each, two 5 V converters."
+
+[[components]]
+key = "controller"
+name = "Controller: ESP32-S3"
+level = "top"
+at = [30.0, 56.0]
+size = [70.0, 28.0, 12.0]
+shape = "box"
+size_from = "placeholder: the size of the board was not read in the sources"
+note = "Runs the legs and talks to the home server over Wi-Fi. A second one is allowed if a measurement asks for it."
+
+[[components]]
+key = "adapter_a"
+name = "Bus adapter A"
+level = "top"
+at = [53.0, -56.0]
+size = [42.0, 33.0, 12.0]
+shape = "box"
+size_from = "placeholder: the size of the board was not read in the sources"
+note = "Data only, between a serial port of the controller and bus A: legs L1, R2, L3, R4."
+
+[[components]]
+key = "adapter_b"
+name = "Bus adapter B"
+level = "top"
+at = [8.0, -56.0]
+size = [42.0, 33.0, 12.0]
+shape = "box"
+size_from = "placeholder: the size of the board was not read in the sources"
+note = "Data only, between a serial port of the controller and bus B: legs R1, L2, R3, L4."

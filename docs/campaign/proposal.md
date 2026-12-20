@@ -32,7 +32,7 @@ Each goal has a number and a check in the [design](design.md#measurable-goals).
 
 - **One controller, not thirty-two.** The servos have their own control loop and share a serial bus. One microcontroller drives all of them.
 - **No custom board.** Only parts that can be bought ready, plus one small hand-wired board that distributes power to the legs.
-- **Simulation before hardware.** The code that walks in the simulator is the code that walks on the robot. The simulator says how much torque each joint needs before any servo is bought.
+- **An emulator before hardware.** The work starts without hardware: fake servos, fake buses and a fake floor carry the real code, every run can be replayed in the browser in three flat views, and the runs of CI are kept, as in bro. The code that walks in the emulator is the code that walks on the robot, and the emulator says how much torque each joint needs before any servo is bought ([design](design.md#the-emulator)).
 - **Affection is a mechanism that can be read and tested.** It is a number, the bond, that grows with the time spent together and fades slowly with absence, and a list of what the body does at each level. It is not a claim about feelings, and it is not left to the mood of an LLM ([design](design.md#the-bond)).
 - **Money in steps.** One leg on the bench (about 160 €) comes before the other seven. Each step has a measured gate: if the gate fails, the plan changes before the money is spent.
 - **Every number has a source or a measurement.** As in bro, what is not measured says so.

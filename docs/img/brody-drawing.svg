@@ -1,0 +1,907 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1090" width="1280" height="1090" role="img" aria-labelledby="t d">
+<title id="t">brody: general arrangement</title>
+<desc id="d">Three orthographic views of the robot standing, with dimensions in millimetres, the 24 joints, the components and the two buses. Design drawing of 2026-12-20, starting values.</desc>
+<style>svg{--bg:#ffffff;--bodyf:#eef1f4;--compf:#e3e9f0;--coxa:#c2410c;--dim:#1f5fbf;--faint:#d9dee5;--femur:#0f766e;--hl:#fff3bf;--ink:#1c2530;--line:#d3d9e0;--mu:#657080;--panel:#f5f7f9;--tibia:#6d28d9}
+@media (prefers-color-scheme: dark){svg{--bg:#11151a;--bodyf:#1b2129;--compf:#27303b;--coxa:#fb923c;--dim:#7fb2ff;--faint:#2a323c;--femur:#2dd4bf;--hl:#4a3f12;--ink:#e6e9ed;--line:#323b46;--mu:#9aa5b2;--panel:#181d24;--tibia:#b4a0ff}}
+svg{font-family:system-ui,sans-serif}
+.d-bg{fill:var(--bg)}
+.d-ink{fill:none;stroke:var(--ink);stroke-width:1.1}
+.d-fine{fill:none;stroke:var(--mu);stroke-width:.7}
+.d-bodyf{fill:var(--bodyf);stroke:var(--mu);stroke-width:.8;stroke-dasharray:2 2.5}
+.d-plate{fill:var(--ink);stroke:var(--ink);stroke-width:.6}
+.d-cl{fill:none;stroke:var(--mu);stroke-width:.7;stroke-dasharray:14 3 2 3}
+.d-floor{stroke:var(--ink);stroke-width:1.7}
+.d-hatch{stroke:var(--mu);stroke-width:.8}
+.d-dim{fill:none;stroke:var(--dim);stroke-width:.8}
+.d-dimf{fill:var(--dim)}
+.d-dt{fill:var(--dim);font-size:12.5px;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;text-anchor:middle}
+.d-tx{fill:var(--ink);font-size:12.5px;font-variant-numeric:tabular-nums}
+.d-tm{fill:var(--mu);font-size:12px;font-variant-numeric:tabular-nums}
+.d-tb{fill:var(--ink);font-size:13.5px;font-weight:600}
+.d-th{fill:var(--ink);font-size:17px;font-weight:600}
+.d-tn{font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums;paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round;text-anchor:middle}
+.d-tn.kc{fill:var(--coxa)}.d-tn.kf{fill:var(--femur)}.d-tn.kt{fill:var(--tibia)}
+.d-leg{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.d-legB{stroke-dasharray:7 3.5}
+.d-hit{fill:none;stroke:transparent;stroke-width:11;pointer-events:stroke}
+.far .d-leg,.d-leg.far{stroke-opacity:.42}
+.d-foot{fill:var(--ink)}
+.far .d-foot{fill-opacity:.42}
+.d-comp{fill:var(--compf);stroke:var(--ink);stroke-width:1}
+.d-ph{stroke-dasharray:3 2.5}
+.d-bal{fill:var(--bg);stroke:var(--ink);stroke-width:1.2}
+.d-lead{fill:none;stroke:var(--ink);stroke-width:.8}
+.d-dot{fill:var(--ink)}
+.d-tag{fill:var(--bg);stroke:var(--ink);stroke-width:.9}
+.d-sector{fill:var(--coxa);fill-opacity:.12;stroke:var(--coxa);stroke-width:.9;stroke-dasharray:4 3}
+.d-arc{fill:none;stroke-width:1.5}
+.d-arc.kf{stroke:var(--femur)}.d-arc.kt{stroke:var(--tibia)}.d-arc.kc{stroke:var(--coxa)}
+.d-ghost{fill:none;stroke:var(--mu);stroke-width:1.6;stroke-dasharray:6 4;stroke-linecap:round;stroke-linejoin:round}
+.d-servo{fill:none;stroke:var(--mu);stroke-width:.9}
+.mk{fill:var(--bg);stroke-width:1.8}
+.mk.kc,.mkd.kc{stroke:var(--coxa)}.mk.kf,.mkd.kf{stroke:var(--femur)}.mk.kt,.mkd.kt{stroke:var(--tibia)}
+.mkd{stroke-width:0}.mkd.kc{fill:var(--coxa)}
+.far .mk{stroke-opacity:.5}.far .mkd{fill-opacity:.5}
+.halo{fill:none;stroke:var(--dim);stroke-width:2;opacity:0}
+.d-node{fill:var(--panel);stroke:var(--ink);stroke-width:1.2}
+.d-node.ctl{stroke-dasharray:5 3}
+.d-w12{fill:none;stroke:var(--ink);stroke-width:2.6}
+.d-w5{fill:none;stroke:var(--ink);stroke-width:1.3}
+.d-wd{fill:none;stroke:var(--dim);stroke-width:2;stroke-dasharray:1.5 3.5;stroke-linecap:round}
+.d-ww{fill:none;stroke:var(--mu);stroke-width:1.4;stroke-dasharray:7 4}
+.d-wc{fill:none;stroke:var(--ink);stroke-width:1.2;stroke-dasharray:9 3 2 3}
+.d-ah{fill:var(--ink)}.d-ahd{fill:var(--dim)}.d-ahm{fill:var(--mu)}
+</style>
+<rect x="0" y="0" width="1280" height="1090" class="d-bg"/>
+<text x="20" y="34" class="d-th">General arrangement</text>
+<text x="20" y="52" class="d-tm">Standing pose, all eight feet on the floor, each 135 mm from its coxa axis. Plan: from above, forward to the right. Side: seen from the right. Front: seen from the front.</text>
+<text x="20" y="84" class="d-tb">PLAN</text>
+<text x="20" y="646" class="d-tb">SIDE</text>
+<text x="640" y="646" class="d-tb">FRONT</text>
+<line x1="98.5" y1="330" x2="561.5" y2="330" class="d-cl"/>
+<line x1="330" y1="66.7" x2="330" y2="593.3" class="d-cl"/>
+<g data-ref="coxa L1">
+<polygon points="411,240 572.4,225.9 571.5,217.7 570.1,209.6 568.4,201.5 566.2,193.5 563.6,185.7 560.7,178 557.3,170.5 553.6,163.1 549.5,156 545,149 540.2,142.3 535.1,135.9 529.6,129.7 523.9,123.8 517.8,118.2 511.5,112.9 504.9,108 498,103.4 491,99.1 483.7,95.2 476.2,91.7 468.6,88.6 460.8,85.9 452.9,83.5" class="d-sector"/>
+</g>
+<g data-ref="coxa R4">
+<polygon points="249,420 87.6,434.1 88.5,442.3 89.9,450.4 91.6,458.5 93.8,466.5 96.4,474.3 99.3,482 102.7,489.5 106.4,496.9 110.5,504 115,511 119.8,517.7 124.9,524.1 130.4,530.3 136.1,536.2 142.2,541.8 148.5,547.1 155.1,552 162,556.6 169,560.9 176.3,564.8 183.8,568.3 191.4,571.4 199.2,574.1 207.1,576.5" class="d-sector"/>
+</g>
+<rect x="222" y="240" width="216" height="180" class="d-ink"/>
+<rect x="234" y="303" width="192" height="54" class="d-comp d-ph" data-ref="battery"/>
+<circle cx="366" cy="330" r="44.4" class="d-comp" data-ref="head"/>
+<rect x="228" y="276" width="84" height="108" class="d-comp d-ph" data-ref="hub"/>
+<rect x="324" y="246" width="84" height="33.6" class="d-comp d-ph" data-ref="controller"/>
+<rect x="368.4" y="377.4" width="50.4" height="39.6" class="d-comp d-ph" data-ref="adapter_a"/>
+<rect x="314.4" y="377.4" width="50.4" height="39.6" class="d-comp d-ph" data-ref="adapter_b"/>
+<line x1="400" y1="240" x2="422" y2="240" class="d-cl"/>
+<line x1="411" y1="229" x2="411" y2="251" class="d-cl"/>
+<line x1="346" y1="240" x2="368" y2="240" class="d-cl"/>
+<line x1="357" y1="229" x2="357" y2="251" class="d-cl"/>
+<line x1="292" y1="240" x2="314" y2="240" class="d-cl"/>
+<line x1="303" y1="229" x2="303" y2="251" class="d-cl"/>
+<line x1="238" y1="240" x2="260" y2="240" class="d-cl"/>
+<line x1="249" y1="229" x2="249" y2="251" class="d-cl"/>
+<line x1="400" y1="420" x2="422" y2="420" class="d-cl"/>
+<line x1="411" y1="409" x2="411" y2="431" class="d-cl"/>
+<line x1="346" y1="420" x2="368" y2="420" class="d-cl"/>
+<line x1="357" y1="409" x2="357" y2="431" class="d-cl"/>
+<line x1="292" y1="420" x2="314" y2="420" class="d-cl"/>
+<line x1="303" y1="409" x2="303" y2="431" class="d-cl"/>
+<line x1="238" y1="420" x2="260" y2="420" class="d-cl"/>
+<line x1="249" y1="409" x2="249" y2="431" class="d-cl"/>
+<g data-ref="L1 busA" data-tab="">
+<polyline points="411,240 452.4,205.3 514.4,153.3 535.1,135.9" class="d-hit"/>
+<polyline points="411,240 452.4,205.3 514.4,153.3 535.1,135.9" class="d-leg"/>
+<circle cx="535.1" cy="135.9" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="L2 busB" data-tab="">
+<polyline points="357,240 371,187.8 391.9,109.6 398.9,83.5" class="d-hit"/>
+<polyline points="357,240 371,187.8 391.9,109.6 398.9,83.5" class="d-leg d-legB"/>
+<circle cx="398.9" cy="83.5" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="L3 busA" data-tab="">
+<polyline points="303,240 289,187.8 268.1,109.6 261.1,83.5" class="d-hit"/>
+<polyline points="303,240 289,187.8 268.1,109.6 261.1,83.5" class="d-leg"/>
+<circle cx="261.1" cy="83.5" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="L4 busB" data-tab="">
+<polyline points="249,240 207.6,205.3 145.6,153.3 124.9,135.9" class="d-hit"/>
+<polyline points="249,240 207.6,205.3 145.6,153.3 124.9,135.9" class="d-leg d-legB"/>
+<circle cx="124.9" cy="135.9" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R1 busB" data-tab="">
+<polyline points="411,420 452.4,454.7 514.4,506.7 535.1,524.1" class="d-hit"/>
+<polyline points="411,420 452.4,454.7 514.4,506.7 535.1,524.1" class="d-leg d-legB"/>
+<circle cx="535.1" cy="524.1" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R2 busA" data-tab="">
+<polyline points="357,420 371,472.2 391.9,550.4 398.9,576.5" class="d-hit"/>
+<polyline points="357,420 371,472.2 391.9,550.4 398.9,576.5" class="d-leg"/>
+<circle cx="398.9" cy="576.5" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R3 busB" data-tab="">
+<polyline points="303,420 289,472.2 268.1,550.4 261.1,576.5" class="d-hit"/>
+<polyline points="303,420 289,472.2 268.1,550.4 261.1,576.5" class="d-leg d-legB"/>
+<circle cx="261.1" cy="576.5" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R4 busA" data-tab="">
+<polyline points="249,420 207.6,454.7 145.6,506.7 124.9,524.1" class="d-hit"/>
+<polyline points="249,420 207.6,454.7 145.6,506.7 124.9,524.1" class="d-leg"/>
+<circle cx="124.9" cy="524.1" r="3.2" class="d-foot"/>
+</g>
+<g class="jt" data-ref="j11 L1 busA coxa" data-tab="">
+<circle cx="411" cy="240" r="11" class="halo"/>
+<circle cx="411" cy="240" r="5.6" class="mk kc"/>
+<circle cx="411" cy="240" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j12 L1 busA femur" data-tab="">
+<circle cx="452.4" cy="205.3" r="11" class="halo"/>
+<rect x="447.8" y="200.7" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j13 L1 busA tibia" data-tab="">
+<circle cx="514.4" cy="153.3" r="11" class="halo"/>
+<polygon points="514.4,146.9 520.8,153.3 514.4,159.7 508,153.3" class="mk kt"/>
+</g>
+<text x="402.6" y="233.2" class="d-tn kc">11</text>
+<text x="444" y="198.5" class="d-tn kf">12</text>
+<text x="506" y="146.5" class="d-tn kt">13</text>
+<g class="jt" data-ref="j31 L2 busB coxa" data-tab="">
+<circle cx="357" cy="240" r="11" class="halo"/>
+<circle cx="357" cy="240" r="5.6" class="mk kc"/>
+<circle cx="357" cy="240" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j32 L2 busB femur" data-tab="">
+<circle cx="371" cy="187.8" r="11" class="halo"/>
+<rect x="366.4" y="183.2" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j33 L2 busB tibia" data-tab="">
+<circle cx="391.9" cy="109.6" r="11" class="halo"/>
+<polygon points="391.9,103.2 398.3,109.6 391.9,116 385.5,109.6" class="mk kt"/>
+</g>
+<text x="344.4" y="239.8" class="d-tn kc">31</text>
+<text x="358.4" y="187.7" class="d-tn kf">32</text>
+<text x="379.4" y="109.5" class="d-tn kt">33</text>
+<g class="jt" data-ref="j51 L3 busA coxa" data-tab="">
+<circle cx="303" cy="240" r="11" class="halo"/>
+<circle cx="303" cy="240" r="5.6" class="mk kc"/>
+<circle cx="303" cy="240" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j52 L3 busA femur" data-tab="">
+<circle cx="289" cy="187.8" r="11" class="halo"/>
+<rect x="284.4" y="183.2" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j53 L3 busA tibia" data-tab="">
+<circle cx="268.1" cy="109.6" r="11" class="halo"/>
+<polygon points="268.1,103.2 274.5,109.6 268.1,116 261.7,109.6" class="mk kt"/>
+</g>
+<text x="290.4" y="246.6" class="d-tn kc">51</text>
+<text x="276.5" y="194.4" class="d-tn kf">52</text>
+<text x="255.5" y="116.2" class="d-tn kt">53</text>
+<g class="jt" data-ref="j71 L4 busB coxa" data-tab="">
+<circle cx="249" cy="240" r="11" class="halo"/>
+<circle cx="249" cy="240" r="5.6" class="mk kc"/>
+<circle cx="249" cy="240" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j72 L4 busB femur" data-tab="">
+<circle cx="207.6" cy="205.3" r="11" class="halo"/>
+<rect x="203" y="200.7" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j73 L4 busB tibia" data-tab="">
+<circle cx="145.6" cy="153.3" r="11" class="halo"/>
+<polygon points="145.6,146.9 152,153.3 145.6,159.7 139.2,153.3" class="mk kt"/>
+</g>
+<text x="240.6" y="253.2" class="d-tn kc">71</text>
+<text x="199.3" y="218.4" class="d-tn kf">72</text>
+<text x="137.3" y="166.4" class="d-tn kt">73</text>
+<g class="jt" data-ref="j21 R1 busB coxa" data-tab="">
+<circle cx="411" cy="420" r="11" class="halo"/>
+<circle cx="411" cy="420" r="5.6" class="mk kc"/>
+<circle cx="411" cy="420" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j22 R1 busB femur" data-tab="">
+<circle cx="452.4" cy="454.7" r="11" class="halo"/>
+<rect x="447.8" y="450.1" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j23 R1 busB tibia" data-tab="">
+<circle cx="514.4" cy="506.7" r="11" class="halo"/>
+<polygon points="514.4,500.3 520.8,506.7 514.4,513.1 508,506.7" class="mk kt"/>
+</g>
+<text x="402.6" y="433.2" class="d-tn kc">21</text>
+<text x="444" y="467.9" class="d-tn kf">22</text>
+<text x="506" y="519.9" class="d-tn kt">23</text>
+<g class="jt" data-ref="j41 R2 busA coxa" data-tab="">
+<circle cx="357" cy="420" r="11" class="halo"/>
+<circle cx="357" cy="420" r="5.6" class="mk kc"/>
+<circle cx="357" cy="420" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j42 R2 busA femur" data-tab="">
+<circle cx="371" cy="472.2" r="11" class="halo"/>
+<rect x="366.4" y="467.6" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j43 R2 busA tibia" data-tab="">
+<circle cx="391.9" cy="550.4" r="11" class="halo"/>
+<polygon points="391.9,544 398.3,550.4 391.9,556.8 385.5,550.4" class="mk kt"/>
+</g>
+<text x="344.4" y="426.6" class="d-tn kc">41</text>
+<text x="358.4" y="478.7" class="d-tn kf">42</text>
+<text x="379.4" y="556.9" class="d-tn kt">43</text>
+<g class="jt" data-ref="j61 R3 busB coxa" data-tab="">
+<circle cx="303" cy="420" r="11" class="halo"/>
+<circle cx="303" cy="420" r="5.6" class="mk kc"/>
+<circle cx="303" cy="420" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j62 R3 busB femur" data-tab="">
+<circle cx="289" cy="472.2" r="11" class="halo"/>
+<rect x="284.4" y="467.6" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j63 R3 busB tibia" data-tab="">
+<circle cx="268.1" cy="550.4" r="11" class="halo"/>
+<polygon points="268.1,544 274.5,550.4 268.1,556.8 261.7,550.4" class="mk kt"/>
+</g>
+<text x="290.4" y="419.8" class="d-tn kc">61</text>
+<text x="276.5" y="472" class="d-tn kf">62</text>
+<text x="255.5" y="550.2" class="d-tn kt">63</text>
+<g class="jt" data-ref="j81 R4 busA coxa" data-tab="">
+<circle cx="249" cy="420" r="11" class="halo"/>
+<circle cx="249" cy="420" r="5.6" class="mk kc"/>
+<circle cx="249" cy="420" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j82 R4 busA femur" data-tab="">
+<circle cx="207.6" cy="454.7" r="11" class="halo"/>
+<rect x="203" y="450.1" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j83 R4 busA tibia" data-tab="">
+<circle cx="145.6" cy="506.7" r="11" class="halo"/>
+<polygon points="145.6,500.3 152,506.7 145.6,513.1 139.2,506.7" class="mk kt"/>
+</g>
+<text x="240.6" y="413.2" class="d-tn kc">81</text>
+<text x="199.3" y="448" class="d-tn kf">82</text>
+<text x="137.3" y="500" class="d-tn kt">83</text>
+<g data-ref="L1 busA" data-tab="">
+<text x="546.1" y="128.9" class="d-tb" text-anchor="start">L1</text>
+</g>
+<g data-ref="busA" data-tab="">
+<rect x="565.1" y="118.4" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="572.1" y="129.7" class="d-tx" text-anchor="middle" style="font-weight:600">A</text>
+</g>
+<g data-ref="L2 busB" data-tab="">
+<text x="395.3" y="71.1" class="d-tb" text-anchor="middle">L2</text>
+</g>
+<g data-ref="busB" data-tab="">
+<rect x="409.3" y="60.6" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="416.3" y="71.9" class="d-tx" text-anchor="middle" style="font-weight:600">B</text>
+</g>
+<g data-ref="L3 busA" data-tab="">
+<text x="248.7" y="71.1" class="d-tb" text-anchor="middle">L3</text>
+</g>
+<g data-ref="busA" data-tab="">
+<rect x="262.7" y="60.6" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="269.7" y="71.9" class="d-tx" text-anchor="middle" style="font-weight:600">A</text>
+</g>
+<g data-ref="L4 busB" data-tab="">
+<text x="113.9" y="128.9" class="d-tb" text-anchor="end">L4</text>
+</g>
+<g data-ref="busB" data-tab="">
+<rect x="80.9" y="118.4" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="87.9" y="129.7" class="d-tx" text-anchor="middle" style="font-weight:600">B</text>
+</g>
+<g data-ref="R1 busB" data-tab="">
+<text x="546.1" y="539.1" class="d-tb" text-anchor="start">R1</text>
+</g>
+<g data-ref="busB" data-tab="">
+<rect x="565.1" y="528.6" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="572.1" y="539.9" class="d-tx" text-anchor="middle" style="font-weight:600">B</text>
+</g>
+<g data-ref="R2 busA" data-tab="">
+<text x="395.3" y="596.9" class="d-tb" text-anchor="middle">R2</text>
+</g>
+<g data-ref="busA" data-tab="">
+<rect x="409.3" y="586.4" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="416.3" y="597.7" class="d-tx" text-anchor="middle" style="font-weight:600">A</text>
+</g>
+<g data-ref="R3 busB" data-tab="">
+<text x="248.7" y="596.9" class="d-tb" text-anchor="middle">R3</text>
+</g>
+<g data-ref="busB" data-tab="">
+<rect x="262.7" y="586.4" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="269.7" y="597.7" class="d-tx" text-anchor="middle" style="font-weight:600">B</text>
+</g>
+<g data-ref="R4 busA" data-tab="">
+<text x="113.9" y="539.1" class="d-tb" text-anchor="end">R4</text>
+</g>
+<g data-ref="busA" data-tab="">
+<rect x="80.9" y="528.6" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="87.9" y="539.9" class="d-tx" text-anchor="middle" style="font-weight:600">A</text>
+</g>
+<text x="454.9" y="125.7" class="d-tm" text-anchor="middle" style="font-style:italic">coxa travel</text>
+<text x="454.9" y="137.7" class="d-tm" text-anchor="middle" style="font-style:italic">-35 to +35 deg</text>
+<g>
+<line x1="219.5" y1="240" x2="100" y2="240" class="d-dim"/>
+<line x1="219.5" y1="420" x2="100" y2="420" class="d-dim"/>
+<line x1="104" y1="240" x2="104" y2="420" class="d-dim"/>
+<polygon points="104,240 101.6,247 106.4,247" class="d-dimf"/>
+<polygon points="104,420 101.6,413 106.4,413" class="d-dimf"/>
+<text transform="translate(104 330) rotate(90)" dy="3.8" class="d-dt">150</text>
+</g>
+<g>
+<line x1="258.6" y1="83.5" x2="70" y2="83.5" class="d-dim"/>
+<line x1="258.6" y1="576.5" x2="70" y2="576.5" class="d-dim"/>
+<line x1="74" y1="83.5" x2="74" y2="576.5" class="d-dim"/>
+<polygon points="74,83.5 71.6,90.5 76.4,90.5" class="d-dimf"/>
+<polygon points="74,576.5 71.6,569.5 76.4,569.5" class="d-dimf"/>
+<text transform="translate(74 330) rotate(90)" dy="3.8" class="d-dt">410.8</text>
+</g>
+<g>
+<line x1="222" y1="422.5" x2="222" y2="604" class="d-dim"/>
+<line x1="438" y1="422.5" x2="438" y2="604" class="d-dim"/>
+<line x1="222" y1="600" x2="438" y2="600" class="d-dim"/>
+<polygon points="222,600 229,602.4 229,597.6" class="d-dimf"/>
+<polygon points="438,600 431,602.4 431,597.6" class="d-dimf"/>
+<text transform="translate(330 600) rotate(0)" dy="3.8" class="d-dt">180</text>
+</g>
+<g>
+<line x1="124.9" y1="526.6" x2="124.9" y2="628" class="d-dim"/>
+<line x1="535.1" y1="526.6" x2="535.1" y2="628" class="d-dim"/>
+<line x1="124.9" y1="624" x2="535.1" y2="624" class="d-dim"/>
+<polygon points="124.9,624 131.9,626.4 131.9,621.6" class="d-dimf"/>
+<polygon points="535.1,624 528.1,626.4 528.1,621.6" class="d-dimf"/>
+<text transform="translate(330 624) rotate(0)" dy="3.8" class="d-dt">341.8</text>
+</g>
+<g>
+<line x1="247.4" y1="241.9" x2="227.1" y2="266" class="d-dim"/>
+<line x1="206" y1="207.2" x2="185.8" y2="231.3" class="d-dim"/>
+<line x1="229.7" y1="263" x2="188.3" y2="228.3" class="d-dim"/>
+<polygon points="229.7,263 225.9,256.6 222.8,260.3" class="d-dimf"/>
+<polygon points="188.3,228.3 195.3,230.9 192.2,234.6" class="d-dimf"/>
+<text transform="translate(209 245.6) rotate(40)" dy="3.8" class="d-dt">45</text>
+</g>
+<g>
+<line x1="206" y1="207.2" x2="185.8" y2="231.3" class="d-dim"/>
+<line x1="123.3" y1="137.8" x2="103" y2="161.9" class="d-dim"/>
+<line x1="188.3" y1="228.3" x2="105.6" y2="158.8" class="d-dim"/>
+<polygon points="188.3,228.3 184.5,221.9 181.4,225.6" class="d-dimf"/>
+<polygon points="105.6,158.8 112.5,161.5 109.4,165.2" class="d-dimf"/>
+<text transform="translate(147 193.6) rotate(40)" dy="3.8" class="d-dt">90</text>
+</g>
+<g>
+<line x1="247.4" y1="241.9" x2="210.4" y2="286" class="d-dim"/>
+<line x1="123.3" y1="137.8" x2="86.3" y2="181.8" class="d-dim"/>
+<line x1="213" y1="282.9" x2="88.9" y2="178.8" class="d-dim"/>
+<polygon points="213,282.9 209.2,276.6 206.1,280.2" class="d-dimf"/>
+<polygon points="88.9,178.8 95.8,181.4 92.7,185.1" class="d-dimf"/>
+<text transform="translate(151 230.8) rotate(40)" dy="3.8" class="d-dt">135</text>
+</g>
+<g data-ref="head" data-tab="">
+<line x1="465.3" y1="285.9" x2="406.6" y2="312" class="d-lead"/>
+<circle cx="406.6" cy="312" r="1.8" class="d-dot"/>
+<circle cx="474" cy="282" r="9.5" class="d-bal"/>
+<text x="474" y="285.8" class="d-tb" text-anchor="middle">1</text>
+</g>
+<g data-ref="battery" data-tab="">
+<line x1="500.5" y1="342" x2="426" y2="342" class="d-lead"/>
+<circle cx="426" cy="342" r="1.8" class="d-dot"/>
+<circle cx="510" cy="342" r="9.5" class="d-bal"/>
+<text x="510" y="345.8" class="d-tb" text-anchor="middle">2</text>
+</g>
+<g data-ref="hub" data-tab="">
+<line x1="183.5" y1="330" x2="228" y2="330" class="d-lead"/>
+<circle cx="228" cy="330" r="1.8" class="d-dot"/>
+<circle cx="174" cy="330" r="9.5" class="d-bal"/>
+<text x="174" y="333.8" class="d-tb" text-anchor="middle">3</text>
+</g>
+<g data-ref="controller" data-tab="">
+<line x1="330" y1="209.9" x2="330" y2="246" class="d-lead"/>
+<circle cx="330" cy="246" r="1.8" class="d-dot"/>
+<circle cx="330" cy="200.4" r="9.5" class="d-bal"/>
+<text x="330" y="204.2" class="d-tb" text-anchor="middle">4</text>
+</g>
+<g data-ref="adapter_a" data-tab="">
+<line x1="458.5" y1="392.4" x2="418.8" y2="392.4" class="d-lead"/>
+<circle cx="418.8" cy="392.4" r="1.8" class="d-dot"/>
+<circle cx="468" cy="392.4" r="9.5" class="d-bal"/>
+<text x="468" y="396.2" class="d-tb" text-anchor="middle">5</text>
+</g>
+<g data-ref="adapter_b" data-tab="">
+<line x1="331.6" y1="450.2" x2="337.2" y2="417" class="d-lead"/>
+<circle cx="337.2" cy="417" r="1.8" class="d-dot"/>
+<circle cx="330" cy="459.6" r="9.5" class="d-bal"/>
+<text x="330" y="463.4" class="d-tb" text-anchor="middle">6</text>
+</g>
+<line x1="100" y1="925" x2="1220" y2="925" class="d-floor"/>
+<path d="M110 925l-6.3 6.3M120 925l-6.3 6.3M130 925l-6.3 6.3M140 925l-6.3 6.3M150 925l-6.3 6.3M160 925l-6.3 6.3M170 925l-6.3 6.3M180 925l-6.3 6.3M190 925l-6.3 6.3M200 925l-6.3 6.3M210 925l-6.3 6.3M220 925l-6.3 6.3M230 925l-6.3 6.3M240 925l-6.3 6.3M250 925l-6.3 6.3M260 925l-6.3 6.3M270 925l-6.3 6.3M280 925l-6.3 6.3M290 925l-6.3 6.3M300 925l-6.3 6.3M310 925l-6.3 6.3M320 925l-6.3 6.3M330 925l-6.3 6.3M340 925l-6.3 6.3M350 925l-6.3 6.3M360 925l-6.3 6.3M370 925l-6.3 6.3M380 925l-6.3 6.3M390 925l-6.3 6.3M400 925l-6.3 6.3M410 925l-6.3 6.3M420 925l-6.3 6.3M430 925l-6.3 6.3M440 925l-6.3 6.3M450 925l-6.3 6.3M460 925l-6.3 6.3M470 925l-6.3 6.3M480 925l-6.3 6.3M490 925l-6.3 6.3M500 925l-6.3 6.3M510 925l-6.3 6.3M520 925l-6.3 6.3M530 925l-6.3 6.3M540 925l-6.3 6.3M550 925l-6.3 6.3M560 925l-6.3 6.3M570 925l-6.3 6.3M580 925l-6.3 6.3M590 925l-6.3 6.3M600 925l-6.3 6.3M610 925l-6.3 6.3M620 925l-6.3 6.3M630 925l-6.3 6.3M640 925l-6.3 6.3M650 925l-6.3 6.3M660 925l-6.3 6.3M670 925l-6.3 6.3M680 925l-6.3 6.3M690 925l-6.3 6.3M700 925l-6.3 6.3M710 925l-6.3 6.3M720 925l-6.3 6.3M730 925l-6.3 6.3M740 925l-6.3 6.3M750 925l-6.3 6.3M760 925l-6.3 6.3M770 925l-6.3 6.3M780 925l-6.3 6.3M790 925l-6.3 6.3M800 925l-6.3 6.3M810 925l-6.3 6.3M820 925l-6.3 6.3M830 925l-6.3 6.3M840 925l-6.3 6.3M850 925l-6.3 6.3M860 925l-6.3 6.3M870 925l-6.3 6.3M880 925l-6.3 6.3M890 925l-6.3 6.3M900 925l-6.3 6.3M910 925l-6.3 6.3M920 925l-6.3 6.3M930 925l-6.3 6.3M940 925l-6.3 6.3M950 925l-6.3 6.3M960 925l-6.3 6.3M970 925l-6.3 6.3M980 925l-6.3 6.3M990 925l-6.3 6.3M1000 925l-6.3 6.3M1010 925l-6.3 6.3M1020 925l-6.3 6.3M1030 925l-6.3 6.3M1040 925l-6.3 6.3M1050 925l-6.3 6.3M1060 925l-6.3 6.3M1070 925l-6.3 6.3M1080 925l-6.3 6.3M1090 925l-6.3 6.3M1100 925l-6.3 6.3M1110 925l-6.3 6.3M1120 925l-6.3 6.3M1130 925l-6.3 6.3M1140 925l-6.3 6.3M1150 925l-6.3 6.3M1160 925l-6.3 6.3M1170 925l-6.3 6.3M1180 925l-6.3 6.3M1190 925l-6.3 6.3M1200 925l-6.3 6.3M1210 925l-6.3 6.3M1220 925l-6.3 6.3" class="d-hatch"/>
+<text x="1220" y="918" class="d-tm" text-anchor="end">floor</text>
+<line x1="249" y1="877" x2="249" y2="778.6" class="d-cl"/>
+<line x1="303" y1="877" x2="303" y2="778.6" class="d-cl"/>
+<line x1="357" y1="877" x2="357" y2="778.6" class="d-cl"/>
+<line x1="411" y1="877" x2="411" y2="778.6" class="d-cl"/>
+<line x1="330" y1="929.8" x2="330" y2="639.4" class="d-cl"/>
+<g data-ref="L1 busA">
+<polyline points="411,829 452.4,829 514.4,789.7 535.1,925" class="d-hit"/>
+<polyline points="411,829 452.4,829 514.4,789.7 535.1,925" class="d-leg far"/>
+<circle cx="535.1" cy="925" r="3.2" class="d-foot far"/>
+</g>
+<g data-ref="L2 busB">
+<polyline points="357,829 371,829 391.9,789.7 398.9,925" class="d-hit"/>
+<polyline points="357,829 371,829 391.9,789.7 398.9,925" class="d-leg d-legB far"/>
+<circle cx="398.9" cy="925" r="3.2" class="d-foot far"/>
+</g>
+<g data-ref="L3 busA">
+<polyline points="303,829 289,829 268.1,789.7 261.1,925" class="d-hit"/>
+<polyline points="303,829 289,829 268.1,789.7 261.1,925" class="d-leg far"/>
+<circle cx="261.1" cy="925" r="3.2" class="d-foot far"/>
+</g>
+<g data-ref="L4 busB">
+<polyline points="249,829 207.6,829 145.6,789.7 124.9,925" class="d-hit"/>
+<polyline points="249,829 207.6,829 145.6,789.7 124.9,925" class="d-leg d-legB far"/>
+<circle cx="124.9" cy="925" r="3.2" class="d-foot far"/>
+</g>
+<rect x="222" y="797.8" width="216" height="55.2" class="d-bodyf"/>
+<rect x="222" y="849.4" width="216" height="3.6" class="d-plate"/>
+<rect x="222" y="797.8" width="216" height="3.6" class="d-plate"/>
+<rect x="234" y="821.8" width="192" height="27.6" class="d-comp d-ph" data-ref="battery"/>
+<rect x="321.6" y="655" width="88.8" height="142.8" class="d-comp" data-ref="head"/>
+<rect x="228" y="779.8" width="84" height="18" class="d-comp d-ph" data-ref="hub"/>
+<rect x="324" y="783.4" width="84" height="14.4" class="d-comp d-ph" data-ref="controller"/>
+<rect x="368.4" y="783.4" width="50.4" height="14.4" class="d-comp d-ph" data-ref="adapter_a"/>
+<rect x="314.4" y="783.4" width="50.4" height="14.4" class="d-comp d-ph" data-ref="adapter_b"/>
+<g class="jt far" data-ref="j11 L1 busA coxa">
+<circle cx="411" cy="829" r="11" class="halo"/>
+<circle cx="411" cy="829" r="5.6" class="mk kc"/>
+<circle cx="411" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt far" data-ref="j12 L1 busA femur">
+<circle cx="452.4" cy="829" r="11" class="halo"/>
+<rect x="447.8" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt far" data-ref="j13 L1 busA tibia">
+<circle cx="514.4" cy="789.7" r="11" class="halo"/>
+<polygon points="514.4,783.3 520.8,789.7 514.4,796.1 508,789.7" class="mk kt"/>
+</g>
+<g class="jt far" data-ref="j31 L2 busB coxa">
+<circle cx="357" cy="829" r="11" class="halo"/>
+<circle cx="357" cy="829" r="5.6" class="mk kc"/>
+<circle cx="357" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt far" data-ref="j32 L2 busB femur">
+<circle cx="371" cy="829" r="11" class="halo"/>
+<rect x="366.4" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt far" data-ref="j33 L2 busB tibia">
+<circle cx="391.9" cy="789.7" r="11" class="halo"/>
+<polygon points="391.9,783.3 398.3,789.7 391.9,796.1 385.5,789.7" class="mk kt"/>
+</g>
+<g class="jt far" data-ref="j51 L3 busA coxa">
+<circle cx="303" cy="829" r="11" class="halo"/>
+<circle cx="303" cy="829" r="5.6" class="mk kc"/>
+<circle cx="303" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt far" data-ref="j52 L3 busA femur">
+<circle cx="289" cy="829" r="11" class="halo"/>
+<rect x="284.4" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt far" data-ref="j53 L3 busA tibia">
+<circle cx="268.1" cy="789.7" r="11" class="halo"/>
+<polygon points="268.1,783.3 274.5,789.7 268.1,796.1 261.7,789.7" class="mk kt"/>
+</g>
+<g class="jt far" data-ref="j71 L4 busB coxa">
+<circle cx="249" cy="829" r="11" class="halo"/>
+<circle cx="249" cy="829" r="5.6" class="mk kc"/>
+<circle cx="249" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt far" data-ref="j72 L4 busB femur">
+<circle cx="207.6" cy="829" r="11" class="halo"/>
+<rect x="203" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt far" data-ref="j73 L4 busB tibia">
+<circle cx="145.6" cy="789.7" r="11" class="halo"/>
+<polygon points="145.6,783.3 152,789.7 145.6,796.1 139.2,789.7" class="mk kt"/>
+</g>
+<g data-ref="R1 busB">
+<polyline points="411,829 452.4,829 514.4,789.7 535.1,925" class="d-hit"/>
+<polyline points="411,829 452.4,829 514.4,789.7 535.1,925" class="d-leg d-legB"/>
+<circle cx="535.1" cy="925" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R2 busA">
+<polyline points="357,829 371,829 391.9,789.7 398.9,925" class="d-hit"/>
+<polyline points="357,829 371,829 391.9,789.7 398.9,925" class="d-leg"/>
+<circle cx="398.9" cy="925" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R3 busB">
+<polyline points="303,829 289,829 268.1,789.7 261.1,925" class="d-hit"/>
+<polyline points="303,829 289,829 268.1,789.7 261.1,925" class="d-leg d-legB"/>
+<circle cx="261.1" cy="925" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R4 busA">
+<polyline points="249,829 207.6,829 145.6,789.7 124.9,925" class="d-hit"/>
+<polyline points="249,829 207.6,829 145.6,789.7 124.9,925" class="d-leg"/>
+<circle cx="124.9" cy="925" r="3.2" class="d-foot"/>
+</g>
+<g class="jt" data-ref="j21 R1 busB coxa">
+<circle cx="411" cy="829" r="11" class="halo"/>
+<circle cx="411" cy="829" r="5.6" class="mk kc"/>
+<circle cx="411" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j22 R1 busB femur">
+<circle cx="452.4" cy="829" r="11" class="halo"/>
+<rect x="447.8" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j23 R1 busB tibia">
+<circle cx="514.4" cy="789.7" r="11" class="halo"/>
+<polygon points="514.4,783.3 520.8,789.7 514.4,796.1 508,789.7" class="mk kt"/>
+</g>
+<g class="jt" data-ref="j41 R2 busA coxa">
+<circle cx="357" cy="829" r="11" class="halo"/>
+<circle cx="357" cy="829" r="5.6" class="mk kc"/>
+<circle cx="357" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j42 R2 busA femur">
+<circle cx="371" cy="829" r="11" class="halo"/>
+<rect x="366.4" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j43 R2 busA tibia">
+<circle cx="391.9" cy="789.7" r="11" class="halo"/>
+<polygon points="391.9,783.3 398.3,789.7 391.9,796.1 385.5,789.7" class="mk kt"/>
+</g>
+<g class="jt" data-ref="j61 R3 busB coxa">
+<circle cx="303" cy="829" r="11" class="halo"/>
+<circle cx="303" cy="829" r="5.6" class="mk kc"/>
+<circle cx="303" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j62 R3 busB femur">
+<circle cx="289" cy="829" r="11" class="halo"/>
+<rect x="284.4" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j63 R3 busB tibia">
+<circle cx="268.1" cy="789.7" r="11" class="halo"/>
+<polygon points="268.1,783.3 274.5,789.7 268.1,796.1 261.7,789.7" class="mk kt"/>
+</g>
+<g class="jt" data-ref="j81 R4 busA coxa">
+<circle cx="249" cy="829" r="11" class="halo"/>
+<circle cx="249" cy="829" r="5.6" class="mk kc"/>
+<circle cx="249" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j82 R4 busA femur">
+<circle cx="207.6" cy="829" r="11" class="halo"/>
+<rect x="203" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j83 R4 busA tibia">
+<circle cx="145.6" cy="789.7" r="11" class="halo"/>
+<polygon points="145.6,783.3 152,789.7 145.6,796.1 139.2,789.7" class="mk kt"/>
+</g>
+<g>
+<line x1="122.4" y1="925" x2="100" y2="925" class="d-dim"/>
+<line x1="122.4" y1="853" x2="100" y2="853" class="d-dim"/>
+<line x1="104" y1="925" x2="104" y2="853" class="d-dim"/>
+<polygon points="104,925 106.4,918 101.6,918" class="d-dimf"/>
+<polygon points="104,853 106.4,860 101.6,860" class="d-dimf"/>
+<text transform="translate(104 889) rotate(90)" dy="3.8" class="d-dt">60</text>
+</g>
+<g>
+<line x1="246.5" y1="925" x2="72" y2="925" class="d-dim"/>
+<line x1="246.5" y1="829" x2="72" y2="829" class="d-dim"/>
+<line x1="76" y1="925" x2="76" y2="829" class="d-dim"/>
+<polygon points="76,925 78.4,918 73.6,918" class="d-dimf"/>
+<polygon points="76,829 78.4,836 73.6,836" class="d-dimf"/>
+<text transform="translate(76 877) rotate(90)" dy="3.8" class="d-dt">80</text>
+</g>
+<g>
+<line x1="319.1" y1="925" x2="44" y2="925" class="d-dim"/>
+<line x1="319.1" y1="655" x2="44" y2="655" class="d-dim"/>
+<line x1="48" y1="925" x2="48" y2="655" class="d-dim"/>
+<polygon points="48,925 50.4,918 45.6,918" class="d-dimf"/>
+<polygon points="48,655 50.4,662 45.6,662" class="d-dimf"/>
+<text transform="translate(48 790) rotate(90)" dy="3.8" class="d-dt">225</text>
+</g>
+<g>
+<line x1="440.5" y1="849.4" x2="524" y2="849.4" class="d-dim"/>
+<line x1="440.5" y1="801.4" x2="524" y2="801.4" class="d-dim"/>
+<line x1="520" y1="849.4" x2="520" y2="801.4" class="d-dim"/>
+<polygon points="520,849.4 522.4,842.4 517.6,842.4" class="d-dimf"/>
+<polygon points="520,801.4 522.4,808.4 517.6,808.4" class="d-dimf"/>
+<text transform="translate(520 825.4) rotate(90)" dy="3.8" class="d-dt">40</text>
+</g>
+<g>
+<line x1="412.9" y1="797.8" x2="524" y2="797.8" class="d-dim"/>
+<line x1="412.9" y1="655" x2="524" y2="655" class="d-dim"/>
+<line x1="520" y1="797.8" x2="520" y2="655" class="d-dim"/>
+<polygon points="520,797.8 522.4,790.8 517.6,790.8" class="d-dimf"/>
+<polygon points="520,655 522.4,662 517.6,662" class="d-dimf"/>
+<text transform="translate(520 726.4) rotate(90)" dy="3.8" class="d-dt">119</text>
+</g>
+<g data-ref="head">
+<line x1="462.1" y1="697" x2="410.4" y2="697" class="d-lead"/>
+<circle cx="410.4" cy="697" r="1.8" class="d-dot"/>
+<circle cx="471.6" cy="697" r="9.5" class="d-bal"/>
+<text x="471.6" y="700.8" class="d-tb" text-anchor="middle">1</text>
+</g>
+<g data-ref="hub">
+<line x1="270" y1="720.9" x2="270" y2="779.8" class="d-lead"/>
+<circle cx="270" cy="779.8" r="1.8" class="d-dot"/>
+<circle cx="270" cy="711.4" r="9.5" class="d-bal"/>
+<text x="270" y="715.2" class="d-tb" text-anchor="middle">3</text>
+</g>
+<line x1="850" y1="877" x2="850" y2="778.6" class="d-cl"/>
+<line x1="1030" y1="877" x2="1030" y2="778.6" class="d-cl"/>
+<line x1="940" y1="929.8" x2="940" y2="610.6" class="d-cl"/>
+<g data-ref="L3 busA">
+<polyline points="1030,829 1082.2,829 1160.4,789.7 1186.5,925" class="d-hit"/>
+<polyline points="1030,829 1082.2,829 1160.4,789.7 1186.5,925" class="d-leg far"/>
+<circle cx="1186.5" cy="925" r="3.2" class="d-foot far"/>
+</g>
+<g data-ref="L4 busB">
+<polyline points="1030,829 1064.7,829 1116.7,789.7 1134.1,925" class="d-hit"/>
+<polyline points="1030,829 1064.7,829 1116.7,789.7 1134.1,925" class="d-leg d-legB far"/>
+<circle cx="1134.1" cy="925" r="3.2" class="d-foot far"/>
+</g>
+<g data-ref="R3 busB">
+<polyline points="850,829 797.8,829 719.6,789.7 693.5,925" class="d-hit"/>
+<polyline points="850,829 797.8,829 719.6,789.7 693.5,925" class="d-leg d-legB far"/>
+<circle cx="693.5" cy="925" r="3.2" class="d-foot far"/>
+</g>
+<g data-ref="R4 busA">
+<polyline points="850,829 815.3,829 763.3,789.7 745.9,925" class="d-hit"/>
+<polyline points="850,829 815.3,829 763.3,789.7 745.9,925" class="d-leg far"/>
+<circle cx="745.9" cy="925" r="3.2" class="d-foot far"/>
+</g>
+<rect x="850" y="797.8" width="180" height="55.2" class="d-bodyf"/>
+<rect x="850" y="849.4" width="180" height="3.6" class="d-plate"/>
+<rect x="850" y="797.8" width="180" height="3.6" class="d-plate"/>
+<rect x="913" y="821.8" width="54" height="27.6" class="d-comp d-ph" data-ref="battery"/>
+<rect x="895.6" y="655" width="88.8" height="142.8" class="d-comp" data-ref="head"/>
+<rect x="886" y="779.8" width="108" height="18" class="d-comp d-ph" data-ref="hub"/>
+<rect x="990.4" y="783.4" width="33.6" height="14.4" class="d-comp d-ph" data-ref="controller"/>
+<rect x="853" y="783.4" width="39.6" height="14.4" class="d-comp d-ph" data-ref="adapter_a"/>
+<rect x="853" y="783.4" width="39.6" height="14.4" class="d-comp d-ph" data-ref="adapter_b"/>
+<g class="jt far" data-ref="j51 L3 busA coxa">
+<circle cx="1030" cy="829" r="11" class="halo"/>
+<circle cx="1030" cy="829" r="5.6" class="mk kc"/>
+<circle cx="1030" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt far" data-ref="j52 L3 busA femur">
+<circle cx="1082.2" cy="829" r="11" class="halo"/>
+<rect x="1077.6" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt far" data-ref="j53 L3 busA tibia">
+<circle cx="1160.4" cy="789.7" r="11" class="halo"/>
+<polygon points="1160.4,783.3 1166.8,789.7 1160.4,796.1 1154,789.7" class="mk kt"/>
+</g>
+<g class="jt far" data-ref="j71 L4 busB coxa">
+<circle cx="1030" cy="829" r="11" class="halo"/>
+<circle cx="1030" cy="829" r="5.6" class="mk kc"/>
+<circle cx="1030" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt far" data-ref="j72 L4 busB femur">
+<circle cx="1064.7" cy="829" r="11" class="halo"/>
+<rect x="1060.1" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt far" data-ref="j73 L4 busB tibia">
+<circle cx="1116.7" cy="789.7" r="11" class="halo"/>
+<polygon points="1116.7,783.3 1123.1,789.7 1116.7,796.1 1110.3,789.7" class="mk kt"/>
+</g>
+<g class="jt far" data-ref="j61 R3 busB coxa">
+<circle cx="850" cy="829" r="11" class="halo"/>
+<circle cx="850" cy="829" r="5.6" class="mk kc"/>
+<circle cx="850" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt far" data-ref="j62 R3 busB femur">
+<circle cx="797.8" cy="829" r="11" class="halo"/>
+<rect x="793.2" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt far" data-ref="j63 R3 busB tibia">
+<circle cx="719.6" cy="789.7" r="11" class="halo"/>
+<polygon points="719.6,783.3 726,789.7 719.6,796.1 713.2,789.7" class="mk kt"/>
+</g>
+<g class="jt far" data-ref="j81 R4 busA coxa">
+<circle cx="850" cy="829" r="11" class="halo"/>
+<circle cx="850" cy="829" r="5.6" class="mk kc"/>
+<circle cx="850" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt far" data-ref="j82 R4 busA femur">
+<circle cx="815.3" cy="829" r="11" class="halo"/>
+<rect x="810.7" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt far" data-ref="j83 R4 busA tibia">
+<circle cx="763.3" cy="789.7" r="11" class="halo"/>
+<polygon points="763.3,783.3 769.7,789.7 763.3,796.1 756.9,789.7" class="mk kt"/>
+</g>
+<g data-ref="L1 busA">
+<polyline points="1030,829 1064.7,829 1116.7,789.7 1134.1,925" class="d-hit"/>
+<polyline points="1030,829 1064.7,829 1116.7,789.7 1134.1,925" class="d-leg"/>
+<circle cx="1134.1" cy="925" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="L2 busB">
+<polyline points="1030,829 1082.2,829 1160.4,789.7 1186.5,925" class="d-hit"/>
+<polyline points="1030,829 1082.2,829 1160.4,789.7 1186.5,925" class="d-leg d-legB"/>
+<circle cx="1186.5" cy="925" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R1 busB">
+<polyline points="850,829 815.3,829 763.3,789.7 745.9,925" class="d-hit"/>
+<polyline points="850,829 815.3,829 763.3,789.7 745.9,925" class="d-leg d-legB"/>
+<circle cx="745.9" cy="925" r="3.2" class="d-foot"/>
+</g>
+<g data-ref="R2 busA">
+<polyline points="850,829 797.8,829 719.6,789.7 693.5,925" class="d-hit"/>
+<polyline points="850,829 797.8,829 719.6,789.7 693.5,925" class="d-leg"/>
+<circle cx="693.5" cy="925" r="3.2" class="d-foot"/>
+</g>
+<g class="jt" data-ref="j11 L1 busA coxa">
+<circle cx="1030" cy="829" r="11" class="halo"/>
+<circle cx="1030" cy="829" r="5.6" class="mk kc"/>
+<circle cx="1030" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j12 L1 busA femur">
+<circle cx="1064.7" cy="829" r="11" class="halo"/>
+<rect x="1060.1" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j13 L1 busA tibia">
+<circle cx="1116.7" cy="789.7" r="11" class="halo"/>
+<polygon points="1116.7,783.3 1123.1,789.7 1116.7,796.1 1110.3,789.7" class="mk kt"/>
+</g>
+<g class="jt" data-ref="j31 L2 busB coxa">
+<circle cx="1030" cy="829" r="11" class="halo"/>
+<circle cx="1030" cy="829" r="5.6" class="mk kc"/>
+<circle cx="1030" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j32 L2 busB femur">
+<circle cx="1082.2" cy="829" r="11" class="halo"/>
+<rect x="1077.6" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j33 L2 busB tibia">
+<circle cx="1160.4" cy="789.7" r="11" class="halo"/>
+<polygon points="1160.4,783.3 1166.8,789.7 1160.4,796.1 1154,789.7" class="mk kt"/>
+</g>
+<g class="jt" data-ref="j21 R1 busB coxa">
+<circle cx="850" cy="829" r="11" class="halo"/>
+<circle cx="850" cy="829" r="5.6" class="mk kc"/>
+<circle cx="850" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j22 R1 busB femur">
+<circle cx="815.3" cy="829" r="11" class="halo"/>
+<rect x="810.7" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j23 R1 busB tibia">
+<circle cx="763.3" cy="789.7" r="11" class="halo"/>
+<polygon points="763.3,783.3 769.7,789.7 763.3,796.1 756.9,789.7" class="mk kt"/>
+</g>
+<g class="jt" data-ref="j41 R2 busA coxa">
+<circle cx="850" cy="829" r="11" class="halo"/>
+<circle cx="850" cy="829" r="5.6" class="mk kc"/>
+<circle cx="850" cy="829" r="1.9" class="mkd kc"/>
+</g>
+<g class="jt" data-ref="j42 R2 busA femur">
+<circle cx="797.8" cy="829" r="11" class="halo"/>
+<rect x="793.2" y="824.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<g class="jt" data-ref="j43 R2 busA tibia">
+<circle cx="719.6" cy="789.7" r="11" class="halo"/>
+<polygon points="719.6,783.3 726,789.7 719.6,796.1 713.2,789.7" class="mk kt"/>
+</g>
+<g>
+<line x1="693.5" y1="927.5" x2="693.5" y2="963" class="d-dim"/>
+<line x1="1186.5" y1="927.5" x2="1186.5" y2="963" class="d-dim"/>
+<line x1="693.5" y1="959" x2="1186.5" y2="959" class="d-dim"/>
+<polygon points="693.5,959 700.5,961.4 700.5,956.6" class="d-dimf"/>
+<polygon points="1186.5,959 1179.5,961.4 1179.5,956.6" class="d-dimf"/>
+<text transform="translate(940 959) rotate(0)" dy="3.8" class="d-dt">410.8</text>
+</g>
+<g>
+<line x1="850" y1="795.3" x2="850" y2="615" class="d-dim"/>
+<line x1="1030" y1="795.3" x2="1030" y2="615" class="d-dim"/>
+<line x1="850" y1="619" x2="1030" y2="619" class="d-dim"/>
+<polygon points="850,619 857,621.4 857,616.6" class="d-dimf"/>
+<polygon points="1030,619 1023,621.4 1023,616.6" class="d-dimf"/>
+<text transform="translate(940 619) rotate(0)" dy="3.8" class="d-dt">150</text>
+</g>
+<g>
+<line x1="895.6" y1="652.5" x2="895.6" y2="637" class="d-dim"/>
+<line x1="984.4" y1="652.5" x2="984.4" y2="637" class="d-dim"/>
+<line x1="895.6" y1="641" x2="984.4" y2="641" class="d-dim"/>
+<polygon points="895.6,641 902.6,643.4 902.6,638.6" class="d-dimf"/>
+<polygon points="984.4,641 977.4,643.4 977.4,638.6" class="d-dimf"/>
+<text transform="translate(940 641) rotate(0)" dy="3.8" class="d-dt">74</text>
+</g>
+<g data-ref="head">
+<line x1="835.5" y1="697" x2="895.6" y2="697" class="d-lead"/>
+<circle cx="895.6" cy="697" r="1.8" class="d-dot"/>
+<circle cx="826" cy="697" r="9.5" class="d-bal"/>
+<text x="826" y="700.8" class="d-tb" text-anchor="middle">1</text>
+</g>
+<g data-ref="battery">
+<line x1="940" y1="881.9" x2="940" y2="849.4" class="d-lead"/>
+<circle cx="940" cy="849.4" r="1.8" class="d-dot"/>
+<circle cx="940" cy="891.4" r="9.5" class="d-bal"/>
+<text x="940" y="895.2" class="d-tb" text-anchor="middle">2</text>
+</g>
+<text x="650" y="78" class="d-tb">Key</text>
+<g class="jt" data-ref="coxa">
+<circle cx="660" cy="96" r="11" class="halo"/>
+<circle cx="660" cy="96" r="5.6" class="mk kc"/>
+<circle cx="660" cy="96" r="1.9" class="mkd kc"/>
+</g>
+<text x="678" y="100" class="d-tx">coxa: vertical axis, seen end-on</text>
+<g class="jt" data-ref="femur">
+<circle cx="660" cy="122" r="11" class="halo"/>
+<rect x="655.4" y="117.4" width="9.2" height="9.2" class="mk kf"/>
+</g>
+<text x="678" y="126" class="d-tx">femur: horizontal axis</text>
+<g class="jt" data-ref="tibia">
+<circle cx="660" cy="148" r="11" class="halo"/>
+<polygon points="660,141.6 666.4,148 660,154.4 653.6,148" class="mk kt"/>
+</g>
+<text x="678" y="152" class="d-tx">tibia: horizontal axis</text>
+<text x="678" y="178" class="d-tx">number: servo = 10 x leg + joint (11 to 83)</text>
+<text x="650" y="178" class="d-tn kf" text-anchor="start">12</text>
+<g data-ref="busA">
+<polyline points="650,200 672,200" class="d-leg"/>
+<rect x="676" y="193" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="683" y="204" class="d-tx" text-anchor="middle" style="font-weight:600">A</text>
+</g>
+<text x="700" y="204" class="d-tx">bus A legs: L1, R2, L3, R4 (solid line)</text>
+<g data-ref="busB">
+<polyline points="650,226 672,226" class="d-leg d-legB"/>
+<rect x="676" y="219" width="14" height="14" rx="2.5" class="d-tag"/>
+<text x="683" y="230" class="d-tx" text-anchor="middle" style="font-weight:600">B</text>
+</g>
+<text x="700" y="230" class="d-tx">bus B legs: R1, L2, R3, L4 (dashed line)</text>
+<polyline points="650,252 672,252" class="d-leg far"/>
+<text x="678" y="256" class="d-tx">lighter: the legs on the far side of the view</text>
+<rect x="650" y="271" width="22" height="14" class="d-comp d-ph"/>
+<text x="678" y="282" class="d-tx">dashed: size not checked (placeholder)</text>
+<rect x="650" y="297" width="22" height="14" class="d-comp"/>
+<text x="678" y="308" class="d-tx">solid: size taken from a source</text>
+<polyline points="650,330 672,330" class="d-cl"/>
+<text x="678" y="334" class="d-tx">centre line: body axes and coxa axes</text>
+<polygon points="652,362 661,348 670,362" class="d-sector"/>
+<text x="678" y="360" class="d-tx">travel of the coxa (drawn for L1 and R4)</text>
+<line x1="650" y1="382" x2="672" y2="382" class="d-dim"/>
+<polygon points="650,382 657,379.6 657,384.4" class="d-dimf"/>
+<polygon points="672,382 665,379.6 665,384.4" class="d-dimf"/>
+<text x="678" y="386" class="d-tx">dimension, in millimetres</text>
+<text x="1000" y="78" class="d-tb">Components (as in table F)</text>
+<g data-ref="head">
+<circle cx="1010" cy="98" r="9.5" class="d-bal"/>
+<text x="1010" y="101.8" class="d-tb" text-anchor="middle">1</text>
+<text x="1028" y="102" class="d-tx">Head: bro's camera</text>
+</g>
+<g data-ref="battery">
+<circle cx="1010" cy="122" r="9.5" class="d-bal"/>
+<text x="1010" y="125.8" class="d-tb" text-anchor="middle">2</text>
+<text x="1028" y="126" class="d-tx">Battery, 3S (dashed)</text>
+</g>
+<g data-ref="hub">
+<circle cx="1010" cy="146" r="9.5" class="d-bal"/>
+<text x="1010" y="149.8" class="d-tb" text-anchor="middle">3</text>
+<text x="1028" y="150" class="d-tx">Leg hub (dashed)</text>
+</g>
+<g data-ref="controller">
+<circle cx="1010" cy="170" r="9.5" class="d-bal"/>
+<text x="1010" y="173.8" class="d-tb" text-anchor="middle">4</text>
+<text x="1028" y="174" class="d-tx">Controller: ESP32-S3 (dashed)</text>
+</g>
+<g data-ref="adapter_a">
+<circle cx="1010" cy="194" r="9.5" class="d-bal"/>
+<text x="1010" y="197.8" class="d-tb" text-anchor="middle">5</text>
+<text x="1028" y="198" class="d-tx">Bus adapter A (dashed)</text>
+</g>
+<g data-ref="adapter_b">
+<circle cx="1010" cy="218" r="9.5" class="d-bal"/>
+<text x="1010" y="221.8" class="d-tb" text-anchor="middle">6</text>
+<text x="1028" y="222" class="d-tx">Bus adapter B (dashed)</text>
+</g>
+<line x1="125" y1="1015" x2="245" y2="1015" class="d-ink"/>
+<line x1="125" y1="1011" x2="125" y2="1019" class="d-ink"/>
+<line x1="185" y1="1011" x2="185" y2="1019" class="d-ink"/>
+<line x1="245" y1="1011" x2="245" y2="1019" class="d-ink"/>
+<text x="125" y="1033" class="d-tm" text-anchor="middle">0</text>
+<text x="185" y="1033" class="d-tm" text-anchor="middle">50</text>
+<text x="245" y="1033" class="d-tm" text-anchor="middle">100 mm</text>
+<text x="275" y="1019" class="d-tm">Femur 75 and tibia 115 are true lengths only in the leg drawing (they are foreshortened here).</text>
+<rect x="905" y="1000" width="355" height="74" class="d-ink"/>
+<line x1="905" y1="1030" x2="1260" y2="1030" class="d-ink"/>
+<line x1="1150" y1="1030" x2="1150" y2="1074" class="d-ink"/>
+<text x="915" y="1021" class="d-tb">brody: general arrangement</text>
+<text x="915" y="1049" class="d-tx">All dimensions in mm</text>
+<text x="915" y="1065" class="d-tx">Starting values, not measured</text>
+<text x="1160" y="1049" class="d-tm">Date</text>
+<text x="1160" y="1065" class="d-tx">2026-12-20</text>
+</svg>

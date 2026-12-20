@@ -1,0 +1,374 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 860" width="1280" height="860" role="img" aria-labelledby="ti de">
+<title id="ti">Emulator replay views</title>
+<desc id="de">Four views of a walking robot with eight legs in one invented pose: from above, from the side, from the front and oblique, plus a strip of readings.</desc>
+<style>
+svg{--bg:#ffffff;--panel:#f6f7f9;--edge:#cfd5dd;--tx:#1d2530;--mu:#5b6573;--grid:#e1e5ea;
+--ac:#0b6bcb;--ne:#6b7280;--poly:rgba(11,107,203,.16);--bf:#e4e7ec;--bs:#5b6573;--floor:#eceff3}
+@media (prefers-color-scheme: dark){svg{--bg:#12151a;--panel:#1a1e25;--edge:#3a424d;--tx:#e6e8eb;--mu:#a0a9b5;
+--grid:#2a313a;--ac:#6cb0ff;--ne:#aab1bb;--poly:rgba(108,176,255,.22);--bf:#2b323b;--bs:#8c97a4;--floor:#20252c}}
+svg{font-family:system-ui,sans-serif}
+.bg{fill:var(--bg)}.panel{fill:var(--panel);stroke:var(--edge);stroke-width:1}
+.t{fill:var(--tx);font-size:11px}.mu{fill:var(--mu);font-size:10.5px}.ti{fill:var(--tx);font-size:15px;font-weight:600}
+.lbl{fill:var(--tx);font-size:10.5px;font-weight:600}.lblf{fill:var(--mu);font-size:10px}
+.grid{stroke:var(--grid);stroke-width:1;fill:none}.floor{stroke:var(--mu);stroke-width:1.2}.fl{fill:var(--floor)}
+.body{fill:var(--bf);stroke:var(--bs);stroke-width:1.2;fill-opacity:.92}
+.look{stroke:var(--bs);stroke-width:1.6;fill:none}
+.st{stroke:var(--ac);stroke-width:2.4;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.sw{stroke:var(--ne);stroke-width:2.4;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.far{opacity:.5;stroke-width:1.5}
+.jd{fill:var(--bg);stroke:var(--tx);stroke-width:1}
+.fs{fill:var(--ac);stroke:var(--ac);stroke-width:1.5}
+.fw{fill:var(--bg);stroke:var(--ne);stroke-width:2}
+.drop{stroke:var(--ne);stroke-width:1;stroke-dasharray:2 3;fill:none;opacity:.8}
+.sup{fill:var(--poly);stroke:var(--ac);stroke-width:1.2;stroke-dasharray:5 3}
+.com{fill:var(--bg);stroke:var(--tx);stroke-width:1.4}.comx{stroke:var(--tx);stroke-width:1.4}
+.mg{stroke:var(--tx);stroke-width:1;stroke-dasharray:3 2;fill:none}
+.sb{stroke:var(--tx);stroke-width:1.6;fill:none}
+.arr{stroke:var(--tx);stroke-width:2;fill:none}.arrf{fill:var(--tx)}
+.badge{fill:none;stroke:var(--mu);stroke-width:1.2;stroke-dasharray:4 3}
+.barbg{fill:var(--grid)}.barst{fill:var(--ac)}.barsw{fill:var(--ne)}
+</style>
+<rect x="0" y="0" width="1280" height="860" rx="0" class="bg"/>
+<text x="20" y="30" class="ti">Emulator replay views</text>
+<text x="190" y="30" class="mu">same pose, four planes of perspective</text>
+<rect x="20" y="50" width="490" height="385" rx="8" class="panel"/>
+<text x="36" y="75" class="ti">From above</text>
+<text x="36" y="90" class="mu">plane x-y, forward is up; grid every 100 mm</text>
+<line x1="440" y1="395" x2="90" y2="395" class="grid"/>
+<line x1="440" y1="325" x2="90" y2="325" class="grid"/>
+<line x1="440" y1="255" x2="90" y2="255" class="grid"/>
+<line x1="440" y1="185" x2="90" y2="185" class="grid"/>
+<line x1="440" y1="115" x2="90" y2="115" class="grid"/>
+<line x1="440" y1="395" x2="440" y2="115" class="grid"/>
+<line x1="370" y1="395" x2="370" y2="115" class="grid"/>
+<line x1="300" y1="395" x2="300" y2="115" class="grid"/>
+<line x1="230" y1="395" x2="230" y2="115" class="grid"/>
+<line x1="160" y1="395" x2="160" y2="115" class="grid"/>
+<line x1="90" y1="395" x2="90" y2="115" class="grid"/>
+<polygon points="378.2,374.6 408.8,214.8 151.8,135.4 121.2,295.2" class="sup"/>
+<rect x="212.5" y="192" width="105" height="126" rx="2" class="body"/>
+<rect x="212.5" y="192" width="105" height="126" rx="2" class="body"/>
+<polygon points="239.1,234 239.7,228.2 241.7,222.8 244.8,217.9 248.9,213.8 253.8,210.7 259.2,208.7 265,208.1 270.8,208.7 276.2,210.7 281.1,213.8 285.2,217.9 288.3,222.8 290.3,228.2 290.9,234 290.3,239.8 288.3,245.2 285.2,250.1 281.1,254.2 276.2,257.3 270.8,259.3 265,259.9 259.2,259.3 253.8,257.3 248.9,254.2 244.8,250.1 241.7,245.2 239.7,239.8" class="body"/>
+<polygon points="265,208.1 259.2,208.7 253.8,210.7 248.9,213.8 244.8,217.9 241.7,222.8 239.7,228.2 239.1,234 239.7,239.8 241.7,245.2 244.8,250.1 248.9,254.2 253.8,257.3 259.2,259.3 265,259.9 270.8,259.3 276.2,257.3 281.1,254.2 285.2,250.1 288.3,245.2 290.3,239.8 290.9,234 290.3,228.2 288.3,222.8 285.2,217.9 281.1,213.8 276.2,210.7 270.8,208.7" class="body"/>
+<line x1="265" y1="208.1" x2="265" y2="185.7" class="look"/>
+<polyline points="212.5,207.8 192.3,183.6 161.9,147.4 151.8,135.4" class="st"/>
+<circle cx="212.5" cy="207.8" r="2.4" class="jd"/>
+<circle cx="192.3" cy="183.6" r="2.4" class="jd"/>
+<circle cx="161.9" cy="147.4" r="2.4" class="jd"/>
+<polyline points="212.5,239.2 183.9,226.1 151.3,211.1 121.2,197.3" class="sw"/>
+<circle cx="212.5" cy="239.2" r="2.4" class="jd"/>
+<circle cx="183.9" cy="226.1" r="2.4" class="jd"/>
+<circle cx="151.3" cy="211.1" r="2.4" class="jd"/>
+<polyline points="212.5,270.8 182.1,278.9 136.5,291.1 121.2,295.2" class="st"/>
+<circle cx="212.5" cy="270.8" r="2.4" class="jd"/>
+<circle cx="182.1" cy="278.9" r="2.4" class="jd"/>
+<circle cx="136.5" cy="291.1" r="2.4" class="jd"/>
+<polyline points="212.5,302.2 189.1,323.4 166.7,343.6 151.8,357.1" class="sw"/>
+<circle cx="212.5" cy="302.2" r="2.4" class="jd"/>
+<circle cx="189.1" cy="323.4" r="2.4" class="jd"/>
+<circle cx="166.7" cy="343.6" r="2.4" class="jd"/>
+<polyline points="317.5,207.8 335.1,181.7 356.7,149.8 378.2,117.9" class="sw"/>
+<circle cx="317.5" cy="207.8" r="2.4" class="jd"/>
+<circle cx="335.1" cy="181.7" r="2.4" class="jd"/>
+<circle cx="356.7" cy="149.8" r="2.4" class="jd"/>
+<polyline points="317.5,239.2 347.9,231.1 393.5,218.9 408.8,214.8" class="st"/>
+<circle cx="317.5" cy="239.2" r="2.4" class="jd"/>
+<circle cx="347.9" cy="231.1" r="2.4" class="jd"/>
+<circle cx="393.5" cy="218.9" r="2.4" class="jd"/>
+<polyline points="317.5,270.8 348.9,273.1 381.8,275.7 408.8,277.7" class="sw"/>
+<circle cx="317.5" cy="270.8" r="2.4" class="jd"/>
+<circle cx="348.9" cy="273.1" r="2.4" class="jd"/>
+<circle cx="381.8" cy="275.7" r="2.4" class="jd"/>
+<polyline points="317.5,302.2 337.7,326.4 368.1,362.6 378.2,374.6" class="st"/>
+<circle cx="317.5" cy="302.2" r="2.4" class="jd"/>
+<circle cx="337.7" cy="326.4" r="2.4" class="jd"/>
+<circle cx="368.1" cy="362.6" r="2.4" class="jd"/>
+<circle cx="151.8" cy="135.4" r="4.5" class="fs"/>
+<text x="142.8" y="128.6" class="lbl" text-anchor="end">L1</text>
+<circle cx="121.2" cy="197.3" r="4.5" class="fw"/>
+<text x="108.5" y="195.4" class="lbl" text-anchor="end">L2</text>
+<circle cx="121.2" cy="295.2" r="4.5" class="fs"/>
+<text x="107.7" y="302.8" class="lbl" text-anchor="end">L3</text>
+<circle cx="151.8" cy="357.1" r="4.5" class="fw"/>
+<text x="141.4" y="370.5" class="lbl" text-anchor="end">L4</text>
+<circle cx="378.2" cy="117.9" r="4.5" class="fw"/>
+<text x="386.1" y="110.3" class="lbl">R1</text>
+<circle cx="408.8" cy="214.8" r="4.5" class="fs"/>
+<text x="422.3" y="215.2" class="lbl">R2</text>
+<circle cx="408.8" cy="277.7" r="4.5" class="fw"/>
+<text x="422.7" y="282.8" class="lbl">R3</text>
+<circle cx="378.2" cy="374.6" r="4.5" class="fs"/>
+<text x="387.2" y="389.4" class="lbl">R4</text>
+<line x1="265" y1="249.4" x2="287.3" y2="177.2" class="mg"/>
+<circle cx="265" cy="249.4" r="5" class="com"/>
+<line x1="260" y1="249.4" x2="270" y2="249.4" class="comx"/>
+<line x1="265" y1="244.4" x2="265" y2="254.4" class="comx"/>
+<text x="227" y="273.4" class="t">centre of mass</text>
+<text x="227" y="287.4" class="t">margin 107.9 mm</text>
+<line x1="60" y1="208" x2="60" y2="168" class="arr"/>
+<polyline points="55,177 60,168 65,177" class="arr"/>
+<text x="60" y="224" class="mu" text-anchor="middle">heading</text>
+<path d="M36 415V423M36 419H106M106 415V423" class="sb"/>
+<text x="114" y="423" class="mu">100 mm</text>
+<rect x="530" y="50" width="490" height="385" rx="8" class="panel"/>
+<text x="546" y="75" class="ti">From the side</text>
+<text x="546" y="90" class="mu">plane x-z, seen from the right, forward to the right</text>
+<rect x="531" y="325" width="488" height="109" rx="7" class="fl"/>
+<line x1="531" y1="325" x2="1019" y2="325" class="floor"/>
+<polyline points="839.1,249 871.9,249 921,217.9 937.4,325" class="st far"/>
+<circle cx="839.1" cy="249" r="2.4" class="jd" opacity=".6"/>
+<circle cx="871.9" cy="249" r="2.4" class="jd" opacity=".6"/>
+<circle cx="921" cy="217.9" r="2.4" class="jd" opacity=".6"/>
+<polyline points="796.4,249 814.2,249 834.5,196.9 853.3,296.5" class="sw far"/>
+<circle cx="796.4" cy="249" r="2.4" class="jd" opacity=".6"/>
+<circle cx="814.2" cy="249" r="2.4" class="jd" opacity=".6"/>
+<circle cx="834.5" cy="196.9" r="2.4" class="jd" opacity=".6"/>
+<line x1="853.3" y1="296.5" x2="853.3" y2="325" class="drop"/>
+<polyline points="753.6,249 742.6,249 726,217.9 720.4,325" class="st far"/>
+<circle cx="753.6" cy="249" r="2.4" class="jd" opacity=".6"/>
+<circle cx="742.6" cy="249" r="2.4" class="jd" opacity=".6"/>
+<circle cx="726" cy="217.9" r="2.4" class="jd" opacity=".6"/>
+<polyline points="710.9,249 682.2,249 654.7,190.7 636.4,296.5" class="sw far"/>
+<circle cx="710.9" cy="249" r="2.4" class="jd" opacity=".6"/>
+<circle cx="682.2" cy="249" r="2.4" class="jd" opacity=".6"/>
+<circle cx="654.7" cy="190.7" r="2.4" class="jd" opacity=".6"/>
+<line x1="636.4" y1="296.5" x2="636.4" y2="325" class="drop"/>
+<rect x="689.5" y="265.1" width="171" height="2.8" rx="2" class="body"/>
+<rect x="689.5" y="224.3" width="171" height="2.8" rx="2" class="body"/>
+<polygon points="768.4,111.2 838.6,111.2 838.6,224.3 768.4,224.3" class="body"/>
+<line x1="838.6" y1="156.5" x2="869" y2="156.5" class="look"/>
+<polyline points="839.1,249 874.5,249 917.8,200.6 961.1,296.5" class="sw"/>
+<circle cx="839.1" cy="249" r="2.4" class="jd"/>
+<circle cx="874.5" cy="249" r="2.4" class="jd"/>
+<circle cx="917.8" cy="200.6" r="2.4" class="jd"/>
+<line x1="961.1" y1="296.5" x2="961.1" y2="325" class="drop"/>
+<polyline points="796.4,249 807.4,249 824,217.9 829.6,325" class="st"/>
+<circle cx="796.4" cy="249" r="2.4" class="jd"/>
+<circle cx="807.4" cy="249" r="2.4" class="jd"/>
+<circle cx="824" cy="217.9" r="2.4" class="jd"/>
+<polyline points="753.6,249 750.4,249 747,193.6 744.2,296.5" class="sw"/>
+<circle cx="753.6" cy="249" r="2.4" class="jd"/>
+<circle cx="750.4" cy="249" r="2.4" class="jd"/>
+<circle cx="747" cy="193.6" r="2.4" class="jd"/>
+<line x1="744.2" y1="296.5" x2="744.2" y2="325" class="drop"/>
+<polyline points="710.9,249 678.1,249 629,217.9 612.6,325" class="st"/>
+<circle cx="710.9" cy="249" r="2.4" class="jd"/>
+<circle cx="678.1" cy="249" r="2.4" class="jd"/>
+<circle cx="629" cy="217.9" r="2.4" class="jd"/>
+<circle cx="937.4" cy="325" r="4.5" class="fs" opacity=".6"/>
+<circle cx="853.3" cy="296.5" r="4.5" class="fw" opacity=".6"/>
+<circle cx="720.4" cy="325" r="4.5" class="fs" opacity=".6"/>
+<circle cx="636.4" cy="296.5" r="4.5" class="fw" opacity=".6"/>
+<circle cx="961.1" cy="296.5" r="4.5" class="fw"/>
+<circle cx="829.6" cy="325" r="4.5" class="fs"/>
+<circle cx="744.2" cy="296.5" r="4.5" class="fw"/>
+<circle cx="612.6" cy="325" r="4.5" class="fs"/>
+<text x="624.5" y="343" class="lbl" text-anchor="middle">R4 L4</text>
+<text x="732.3" y="343" class="lbl" text-anchor="middle">L3 R3</text>
+<text x="841.4" y="343" class="lbl" text-anchor="middle">R2 L2</text>
+<text x="949.2" y="343" class="lbl" text-anchor="middle">L1 R1</text>
+<text x="1004" y="319" class="mu" text-anchor="end">floor</text>
+<path d="M546 415V423M546 419H641M641 415V423" class="sb"/>
+<text x="649" y="423" class="mu">100 mm</text>
+<rect x="20" y="445" width="490" height="385" rx="8" class="panel"/>
+<text x="36" y="470" class="ti">From the front</text>
+<text x="36" y="485" class="mu">plane y-z; the robot's left is on the right; rear legs lighter</text>
+<rect x="21" y="720" width="488" height="109" rx="7" class="fl"/>
+<line x1="21" y1="720" x2="509" y2="720" class="floor"/>
+<polyline points="336.2,644 377.5,644 439.4,612.9 460.1,720" class="st far"/>
+<circle cx="336.2" cy="644" r="2.4" class="jd" opacity=".6"/>
+<circle cx="377.5" cy="644" r="2.4" class="jd" opacity=".6"/>
+<circle cx="439.4" cy="612.9" r="2.4" class="jd" opacity=".6"/>
+<polyline points="336.2,644 368,644 398.4,585.7 418.7,691.5" class="sw far"/>
+<circle cx="336.2" cy="644" r="2.4" class="jd" opacity=".6"/>
+<circle cx="368" cy="644" r="2.4" class="jd" opacity=".6"/>
+<circle cx="398.4" cy="585.7" r="2.4" class="jd" opacity=".6"/>
+<line x1="418.7" y1="691.5" x2="418.7" y2="720" class="drop"/>
+<polyline points="193.8,644 151.1,644 106.5,588.6 69.9,691.5" class="sw far"/>
+<circle cx="193.8" cy="644" r="2.4" class="jd" opacity=".6"/>
+<circle cx="151.1" cy="644" r="2.4" class="jd" opacity=".6"/>
+<circle cx="106.5" cy="588.6" r="2.4" class="jd" opacity=".6"/>
+<line x1="69.9" y1="691.5" x2="69.9" y2="720" class="drop"/>
+<polyline points="193.8,644 166.3,644 125.1,612.9 111.3,720" class="st far"/>
+<circle cx="193.8" cy="644" r="2.4" class="jd" opacity=".6"/>
+<circle cx="166.3" cy="644" r="2.4" class="jd" opacity=".6"/>
+<circle cx="125.1" cy="612.9" r="2.4" class="jd" opacity=".6"/>
+<rect x="193.8" y="660.1" width="142.5" height="2.8" rx="2" class="body"/>
+<rect x="193.8" y="619.3" width="142.5" height="2.8" rx="2" class="body"/>
+<polygon points="229.8,506.2 300.1,506.2 300.1,619.3 229.8,619.3" class="body"/>
+<line x1="265" y1="551.5" x2="265" y2="551.5" class="look"/>
+<polyline points="336.2,644 363.7,644 404.9,612.9 418.7,720" class="st"/>
+<circle cx="336.2" cy="644" r="2.4" class="jd"/>
+<circle cx="363.7" cy="644" r="2.4" class="jd"/>
+<circle cx="404.9" cy="612.9" r="2.4" class="jd"/>
+<polyline points="336.2,644 375.1,644 419.3,591.9 460.1,691.5" class="sw"/>
+<circle cx="336.2" cy="644" r="2.4" class="jd"/>
+<circle cx="375.1" cy="644" r="2.4" class="jd"/>
+<circle cx="419.3" cy="591.9" r="2.4" class="jd"/>
+<line x1="460.1" y1="691.5" x2="460.1" y2="720" class="drop"/>
+<polyline points="193.8,644 169.8,644 140.6,595.6 111.3,691.5" class="sw"/>
+<circle cx="193.8" cy="644" r="2.4" class="jd"/>
+<circle cx="169.8" cy="644" r="2.4" class="jd"/>
+<circle cx="140.6" cy="595.6" r="2.4" class="jd"/>
+<line x1="111.3" y1="691.5" x2="111.3" y2="720" class="drop"/>
+<polyline points="193.8,644 152.5,644 90.6,612.9 69.9,720" class="st"/>
+<circle cx="193.8" cy="644" r="2.4" class="jd"/>
+<circle cx="152.5" cy="644" r="2.4" class="jd"/>
+<circle cx="90.6" cy="612.9" r="2.4" class="jd"/>
+<circle cx="418.7" cy="720" r="4.5" class="fs"/>
+<circle cx="460.1" cy="691.5" r="4.5" class="fw"/>
+<circle cx="460.1" cy="720" r="4.5" class="fs" opacity=".6"/>
+<circle cx="418.7" cy="691.5" r="4.5" class="fw" opacity=".6"/>
+<circle cx="111.3" cy="691.5" r="4.5" class="fw"/>
+<circle cx="69.9" cy="720" r="4.5" class="fs"/>
+<circle cx="69.9" cy="691.5" r="4.5" class="fw" opacity=".6"/>
+<circle cx="111.3" cy="720" r="4.5" class="fs" opacity=".6"/>
+<text x="69.9" y="738" class="lbl" text-anchor="middle">R2 R3</text>
+<text x="111.3" y="738" class="lbl" text-anchor="middle">R1 R4</text>
+<text x="418.7" y="738" class="lbl" text-anchor="middle">L1 L4</text>
+<text x="460.1" y="738" class="lbl" text-anchor="middle">L2 L3</text>
+<path d="M36 810V818M36 814H131M131 810V818" class="sb"/>
+<text x="139" y="818" class="mu">100 mm</text>
+<rect x="530" y="445" width="490" height="385" rx="8" class="panel"/>
+<text x="546" y="470" class="ti">Oblique</text>
+<text x="546" y="485" class="mu">axonometric, azimuth 35 deg, elevation 30 deg; far legs lighter</text>
+<line x1="719.2" y1="604.8" x2="973.1" y2="693.7" class="grid"/>
+<line x1="762.3" y1="601" x2="584.5" y2="727.9" class="grid"/>
+<line x1="683.6" y1="630.2" x2="937.5" y2="719.1" class="grid"/>
+<line x1="813.1" y1="618.7" x2="635.3" y2="745.7" class="grid"/>
+<line x1="648" y1="655.5" x2="902" y2="744.5" class="grid"/>
+<line x1="863.9" y1="636.5" x2="686.1" y2="763.5" class="grid"/>
+<line x1="612.5" y1="680.9" x2="866.4" y2="769.8" class="grid"/>
+<line x1="914.7" y1="654.3" x2="736.9" y2="781.3" class="grid"/>
+<line x1="576.9" y1="706.3" x2="830.8" y2="795.2" class="grid"/>
+<line x1="965.5" y1="672.1" x2="787.7" y2="799" class="grid"/>
+<polyline points="712.9,660.9 686.8,665.8 655,644.6 623.2,704.9" class="sw far"/>
+<circle cx="712.9" cy="660.9" r="2.4" class="jd" opacity=".6"/>
+<circle cx="686.8" cy="665.8" r="2.4" class="jd" opacity=".6"/>
+<circle cx="655" cy="644.6" r="2.4" class="jd" opacity=".6"/>
+<line x1="623.2" y1="704.9" x2="623.2" y2="721" class="drop"/>
+<polyline points="728.9,649.4 702.7,644.7 663.4,619.9 650.3,678.1" class="st far"/>
+<circle cx="728.9" cy="649.4" r="2.4" class="jd" opacity=".6"/>
+<circle cx="702.7" cy="644.7" r="2.4" class="jd" opacity=".6"/>
+<circle cx="663.4" cy="619.9" r="2.4" class="jd" opacity=".6"/>
+<polyline points="744.9,638 723.3,629.1 700.7,588.6 682.2,639.1" class="sw far"/>
+<circle cx="744.9" cy="638" r="2.4" class="jd" opacity=".6"/>
+<circle cx="723.3" cy="629.1" r="2.4" class="jd" opacity=".6"/>
+<circle cx="700.7" cy="588.6" r="2.4" class="jd" opacity=".6"/>
+<line x1="682.2" y1="639.1" x2="682.2" y2="655.2" class="drop"/>
+<polyline points="760.9,626.6 758.5,612.7 754.8,574.2 753.6,627.8" class="st far"/>
+<circle cx="760.9" cy="626.6" r="2.4" class="jd" opacity=".6"/>
+<circle cx="758.5" cy="612.7" r="2.4" class="jd" opacity=".6"/>
+<circle cx="754.8" cy="574.2" r="2.4" class="jd" opacity=".6"/>
+<polygon points="768.9,630 704.9,675.7 781.1,702.4 845.1,656.7" class="body"/>
+<polygon points="704.9,677.3 781.1,704 781.1,702.4 704.9,675.7" class="body"/>
+<polygon points="845.1,658.3 781.1,704 781.1,702.4 845.1,656.7" class="body"/>
+<polygon points="768.9,606.9 704.9,652.6 781.1,679.3 845.1,633.6" class="body"/>
+<polygon points="704.9,654.2 781.1,680.9 781.1,679.3 704.9,652.6" class="body"/>
+<polygon points="845.1,635.2 781.1,680.9 781.1,679.3 845.1,633.6" class="body"/>
+<polygon points="741.4,587.5 741.7,585 743.1,582.5 745.5,580.2 748.9,578.3 753.1,576.8 757.8,575.8 762.9,575.4 768,575.5 773,576.2 777.5,577.4 781.3,579.1 784.3,581.2 786.3,583.6 787.2,586.1 787.2,650 787,652.6 785.6,655 783.1,657.3 779.7,659.2 775.6,660.7 770.8,661.7 765.8,662.2 760.6,662 755.7,661.3 751.2,660.1 747.3,658.4 744.3,656.3 742.3,653.9 741.4,651.4" class="body"/>
+<polygon points="751.2,596.2 755.7,597.4 760.6,598.1 765.8,598.3 770.8,597.8 775.6,596.8 779.7,595.3 783.1,593.4 785.6,591.1 787,588.7 787.2,586.1 786.3,583.6 784.3,581.2 781.3,579.1 777.5,577.4 773,576.2 768,575.5 762.9,575.4 757.8,575.8 753.1,576.8 748.9,578.3 745.5,580.2 743.1,582.5 741.7,585 741.4,587.5 742.3,590.1 744.3,592.4 747.3,594.5" class="body"/>
+<line x1="751.2" y1="621.8" x2="739.8" y2="629.9" class="look"/>
+<polyline points="789.1,687.5 791.5,701.4 795.2,704.7 796.4,772.2" class="st"/>
+<circle cx="789.1" cy="687.5" r="2.4" class="jd"/>
+<circle cx="791.5" cy="701.4" r="2.4" class="jd"/>
+<circle cx="795.2" cy="704.7" r="2.4" class="jd"/>
+<polyline points="805.1,676.1 819.2,688.1 835.2,672.4 850,741.3" class="sw"/>
+<circle cx="805.1" cy="676.1" r="2.4" class="jd"/>
+<circle cx="819.2" cy="688.1" r="2.4" class="jd"/>
+<circle cx="835.2" cy="672.4" r="2.4" class="jd"/>
+<line x1="850" y1="741.3" x2="850" y2="757.5" class="drop"/>
+<polyline points="821.1,664.7 847.3,669.4 886.6,659 899.7,721.9" class="st"/>
+<circle cx="821.1" cy="664.7" r="2.4" class="jd"/>
+<circle cx="847.3" cy="669.4" r="2.4" class="jd"/>
+<circle cx="886.6" cy="659" r="2.4" class="jd"/>
+<polyline points="837.1,653.2 864.8,651.5 891.3,616.9 909.1,675.6" class="sw"/>
+<circle cx="837.1" cy="653.2" r="2.4" class="jd"/>
+<circle cx="864.8" cy="651.5" r="2.4" class="jd"/>
+<circle cx="891.3" cy="616.9" r="2.4" class="jd"/>
+<line x1="909.1" y1="675.6" x2="909.1" y2="691.7" class="drop"/>
+<circle cx="796.4" cy="772.2" r="4.5" class="fs"/>
+<text x="804.4" y="786.2" class="lbl">L1</text>
+<circle cx="850" cy="741.3" r="4.5" class="fw"/>
+<text x="858" y="755.3" class="lbl">L2</text>
+<circle cx="899.7" cy="721.9" r="4.5" class="fs"/>
+<text x="907.7" y="735.9" class="lbl">L3</text>
+<circle cx="909.1" cy="675.6" r="4.5" class="fw"/>
+<text x="917.1" y="689.6" class="lbl">L4</text>
+<circle cx="623.2" cy="704.9" r="4.5" class="fw" opacity=".6"/>
+<text x="615.2" y="718.9" class="lblf" text-anchor="end">R1</text>
+<circle cx="650.3" cy="678.1" r="4.5" class="fs" opacity=".6"/>
+<text x="642.3" y="692.1" class="lblf" text-anchor="end">R2</text>
+<circle cx="682.2" cy="639.1" r="4.5" class="fw" opacity=".6"/>
+<text x="674.2" y="653.1" class="lblf" text-anchor="end">R3</text>
+<circle cx="753.6" cy="627.8" r="4.5" class="fs" opacity=".6"/>
+<text x="745.6" y="641.8" class="lblf" text-anchor="end">R4</text>
+<path d="M546 814H554M550 814V760.3M546 760.3H554" class="sb"/>
+<text x="562" y="791.2" class="mu">100 mm (height); grid cells are 100 mm</text>
+<rect x="1040" y="50" width="220" height="780" rx="8" class="panel"/>
+<text x="1056" y="75" class="ti">Readings</text>
+<rect x="1056" y="88" width="120" height="20" rx="10" class="badge"/>
+<text x="1116" y="102" class="t" text-anchor="middle">invented values</text>
+<text x="1056" y="138" class="t">state: walking</text>
+<text x="1056" y="160" class="t">command: forward 5 cm/s</text>
+<text x="1056" y="182" class="t">clock: 12.4 s</text>
+<text x="1056" y="228" class="ti">load</text>
+<circle cx="1064" cy="251" r="4.5" class="fs"/>
+<text x="1078" y="255" class="lbl">L1</text>
+<rect x="1106" y="244" width="100" height="14" rx="3" class="barbg"/>
+<rect x="1106" y="244" width="72" height="14" rx="3" class="barst"/>
+<text x="1214" y="255" class="mu">72%</text>
+<circle cx="1064" cy="279" r="4.5" class="fw"/>
+<text x="1078" y="283" class="lbl">L2</text>
+<rect x="1106" y="272" width="100" height="14" rx="3" class="barbg"/>
+<rect x="1106" y="272" width="9" height="14" rx="3" class="barsw"/>
+<text x="1214" y="283" class="mu">9%</text>
+<circle cx="1064" cy="307" r="4.5" class="fs"/>
+<text x="1078" y="311" class="lbl">L3</text>
+<rect x="1106" y="300" width="100" height="14" rx="3" class="barbg"/>
+<rect x="1106" y="300" width="81" height="14" rx="3" class="barst"/>
+<text x="1214" y="311" class="mu">81%</text>
+<circle cx="1064" cy="335" r="4.5" class="fw"/>
+<text x="1078" y="339" class="lbl">L4</text>
+<rect x="1106" y="328" width="100" height="14" rx="3" class="barbg"/>
+<rect x="1106" y="328" width="14" height="14" rx="3" class="barsw"/>
+<text x="1214" y="339" class="mu">14%</text>
+<circle cx="1064" cy="363" r="4.5" class="fw"/>
+<text x="1078" y="367" class="lbl">R1</text>
+<rect x="1106" y="356" width="100" height="14" rx="3" class="barbg"/>
+<rect x="1106" y="356" width="11" height="14" rx="3" class="barsw"/>
+<text x="1214" y="367" class="mu">11%</text>
+<circle cx="1064" cy="391" r="4.5" class="fs"/>
+<text x="1078" y="395" class="lbl">R2</text>
+<rect x="1106" y="384" width="100" height="14" rx="3" class="barbg"/>
+<rect x="1106" y="384" width="68" height="14" rx="3" class="barst"/>
+<text x="1214" y="395" class="mu">68%</text>
+<circle cx="1064" cy="419" r="4.5" class="fw"/>
+<text x="1078" y="423" class="lbl">R3</text>
+<rect x="1106" y="412" width="100" height="14" rx="3" class="barbg"/>
+<rect x="1106" y="412" width="7" height="14" rx="3" class="barsw"/>
+<text x="1214" y="423" class="mu">7%</text>
+<circle cx="1064" cy="447" r="4.5" class="fs"/>
+<text x="1078" y="451" class="lbl">R4</text>
+<rect x="1106" y="440" width="100" height="14" rx="3" class="barbg"/>
+<rect x="1106" y="440" width="76" height="14" rx="3" class="barst"/>
+<text x="1214" y="451" class="mu">76%</text>
+<text x="1056" y="505" class="ti">Legend</text>
+<circle cx="1066" cy="529" r="4.5" class="fs"/>
+<text x="1080" y="533" class="t">foot on the floor (stance)</text>
+<circle cx="1066" cy="555" r="4.5" class="fw"/>
+<text x="1080" y="559" class="t">foot in the air (swing)</text>
+<line x1="1056" y1="581" x2="1076" y2="581" class="st"/>
+<text x="1080" y="585" class="t">stance leg</text>
+<line x1="1056" y1="603" x2="1076" y2="603" class="sw"/>
+<text x="1080" y="607" class="t">swing leg</text>
+<rect x="1056" y="617" width="20" height="14" rx="0" class="sup"/>
+<text x="1080" y="629" class="t">support polygon</text>
+<circle cx="1066" cy="651" r="5" class="com"/>
+<line x1="1061" y1="651" x2="1071" y2="651" class="comx"/>
+<line x1="1066" y1="646" x2="1066" y2="656" class="comx"/>
+<text x="1080" y="655" class="t">centre of mass</text>
+<text x="1056" y="681" class="mu">Lighter, thinner legs are</text>
+<text x="1056" y="695" class="mu">the far side of each view.</text>
+<text x="20" y="852" class="mu">Sketch of the replay views: one invented pose, not a run.</text>
+</svg>

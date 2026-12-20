@@ -1,0 +1,94 @@
+# The software that brody plans to use. Nothing is installed yet: versions are pinned
+# by the task that first needs each piece (task 2.1 onwards). The license is the one the
+# project publishes; it is checked again when the version is pinned.
+
+[[software]]
+name = "brody: core, bus, body"
+role = "Kinematics, gaits, states, safety, the driver of the servo bus, the control loop"
+where = "robot, PC"
+license = "MIT (decision 1.9)"
+status = "to be written"
+
+[[software]]
+name = "brody: emulator and report site"
+role = "Fake servos, buses and floor; scenarios; the replay"
+where = "PC, CI"
+license = "MIT (decision 1.9)"
+status = "to be written"
+
+[[software]]
+name = "ESP-IDF"
+role = "The controller's framework: serial ports, Wi-Fi, WebSocket, update over the air"
+where = "robot"
+license = "Apache-2.0"
+status = "planned"
+
+[[software]]
+name = "FreeRTOS kernel"
+role = "Tasks and timers on the controller; it comes with ESP-IDF"
+where = "robot"
+license = "MIT"
+status = "planned"
+
+[[software]]
+name = "cJSON"
+role = "Reading and writing the messages of the body protocol; it comes with ESP-IDF"
+where = "robot, PC"
+license = "MIT"
+status = "planned"
+
+[[software]]
+name = "FTServo_Python"
+role = "The maker's library for the servos, for the bench tools and as the judge of the fake servos"
+where = "PC"
+license = "MIT"
+status = "planned"
+
+[[software]]
+name = "NumPy"
+role = "The arithmetic of the fake floor"
+where = "PC, CI"
+license = "BSD-3-Clause"
+status = "planned"
+
+[[software]]
+name = "MuJoCo"
+role = "The physics engine of the emulator's second floor (gate A)"
+where = "PC, CI"
+license = "Apache-2.0"
+status = "planned"
+
+[[software]]
+name = "websockets"
+role = "The body protocol on the PC: the client and the live emulator"
+where = "PC, CI"
+license = "BSD-3-Clause"
+status = "planned"
+
+[[software]]
+name = "CadQuery"
+role = "The printed parts as code"
+where = "PC, CI"
+license = "Apache-2.0"
+status = "planned"
+
+[[software]]
+name = "pytest"
+role = "The tests in Python"
+where = "PC, CI"
+license = "MIT"
+status = "planned"
+
+[[software]]
+name = "QEMU, Espressif's version"
+role = "The real firmware image in the emulator, if the check of task 2.15 says that it can be done"
+where = "PC, CI"
+license = "GPL-2.0, a tool: not linked into brody"
+status = "to be checked"
+
+[[software]]
+name = "SCServo for Arduino"
+role = "The library that most projects use for these servos"
+where = "nowhere"
+license = "GPL-3.0"
+status = "not used: brody has its own driver (design D11)"

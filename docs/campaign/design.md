@@ -11,7 +11,7 @@ brody is a walking base with eight legs that carries [bro](https://github.com/gd
 3. **The home server says where to go**, over Wi-Fi. It never says how to move a leg.
 4. **bro's camera is the head.** It is not modified. The body gives it a plate to sit on and 5 V.
 5. **At rest the robot lies on its belly with the motors off.** It is silent and it uses almost nothing. It stands up only to move.
-6. **The same code runs in the simulator, on the bench and on the robot.** The simulator comes first and decides what is bought.
+6. **The same code runs in the emulator, on the bench and on the robot.** The emulator comes first: the work starts there, without hardware, every run can be replayed in the browser, and its numbers decide what is bought.
 7. **brody attaches to one person.** A bond that grows with the time spent together decides how much it looks at them, greets them, follows them and stays close.
 
 ## What is kept and what is dropped
@@ -41,6 +41,11 @@ Dated, in the user's words, as in bro.
 - 2026-12-20, in the chat: "no. 1125 euro va bene. e possiamo mettere in testa al ragno una camera come github.com/gdassori/bro". 1,125 € is taken as the ceiling of the budget, and bro's camera is the head.
 - 2026-12-20, to the session: "ok, fai un progetto sensato per brody: bro-s body". This plan is the answer.
 - 2026-12-20, to the session, while the plan was being written: "brody deve sviluppare affetto, seguirmi". Following one person and growing attached to them became goals of the proposal, [The bond](#the-bond) below, decisions 1.11 and 1.12 and phase 8 of the plan.
+- 2026-12-20, to the session, in answer to the twelve decisions of phase 1 listed with their recommended answers: "ok, aggiungiamo un emulatore su cui lavorare, con rendering 2d in diversi piani di prospettiva e replay run da CI tipo 'bro'". The "ok" is read as the recommended answer to each of the twelve decisions; two questions inside them stay open (which printer, 1.5; the quiet hours, 1.12). The rest of the sentence became [The emulator](#the-emulator), [D12](#d12-the-emulator-comes-first) and tasks 2.9 to 2.16.
+- 2026-12-20, to the session: "voglio che iniziamo a lavorare anche senza hardware". Phases 2 and 3 start now. What could have waited for the hardware and does not need it (the bus driver, the protections, the firmware) is developed in the emulator first.
+- 2026-12-20, to the session: "se necessario usiamo anche 2 o piu' ESP32". One controller stays the starting point; a second one is added when a measurement asks for it, and the emulator can run more than one ([D1](#d1-one-controller)).
+- 2026-12-20, to the session, when the first code was about to start: "prima di fare il codice facciamo il design". No code task starts before the design of the emulator ([emulation page](../emulation.md)) and the drawing of the robot have been read by the user ([decision 1.13](tasks.md#phase-1-the-users-decisions)).
+- 2026-12-20, to the session: "voglio un bell'SVG in page con dimensioni, highlight giunture, componenti, SBOM, etc.". It became the [drawing page](../drawing/index.html) (task 2.17): the robot in three aligned views with its dimensions, the 24 joints, the components, the bill of materials and the list of the software, generated from the parameter file and from the hardware page.
 
 ## What runs where
 
@@ -116,6 +121,40 @@ The user asked that brody "develop affection" and follow them. In this design af
 
 **The measurement.** A scripted fortnight, in the spirit of bro's fake day: the heart is fed two weeks of events of two people, one who lives with brody and one who visits twice, and the test checks the level that each reaches and what brody does for each ([task 8.2](tasks.md#phase-8-the-bond-brody-follows-its-person-and-grows-attached)). Then the real robot, in the demonstration of task 8.7.
 
+## The emulator
+
+The place where the work is done before the hardware exists, and after. The user asked for it: "un emulatore su cui lavorare, con rendering 2d in diversi piani di prospettiva e replay run da CI tipo 'bro'". The pattern is the one of [bro's emulation](https://github.com/gdassori/bro/blob/main/docs/emulation.md): a fake world around the real code, a written format for a run, a static site that replays it.
+
+This section is the overview. The design in detail, piece by piece, is the [emulation page](../emulation.md).
+
+**What is real and what is fake.**
+
+| Piece | In the emulator |
+|---|---|
+| The core: kinematics, gaits, posture, states, safety | Real: the same C files, built for the PC |
+| The driver of the servo bus | Real: the same C file; its serial port is the fake bus |
+| The body protocol | Real: the emulated body answers on a WebSocket as the robot will |
+| The servos | Fake: the memory table and the packets of the real ones; speed, load, current, voltage and temperature are computed from the parameter file |
+| The buses | Fake: one wire, half-duplex, with the time of each byte at 1 Mbit/s counted on a virtual clock |
+| The floor | Fake, in two versions (below) |
+| The controller | The PC at first; later the real firmware image in QEMU, if the check of [task 2.15](tasks.md#phase-2-core-and-emulator-no-hardware-no-money) says that it can be done. As many controllers as the parameter file says |
+| The server, the head, the person | Scripted by the scenario: commands, a person who walks in the room, a link that drops |
+| Faults | Scripted: a silent servo, a leg without power, a noisy line, a low battery |
+
+**The program of the robot, without the machine under it.** The control loop, the handling of the protocol messages and the watchdogs are a third library in portable C, `body/`, next to the core and the driver. It asks five things of the machine it runs on (bytes out, bytes in, the time, the servos' power, the messages); the firmware answers them with the chip, the emulator with its fakes ([the line between real and fake](../emulation.md#the-line-between-real-and-fake)).
+
+**Two floors.** The first is quasi-static: the feet that carry weight do not slip, the body's pose follows from them, the weight is shared among the feet on the floor, and the torque of each joint follows from the statics. It is fast, it needs no display, and the same seed gives the same bytes, so it is the one that runs on every change. It does not know inertia, impacts or slipping: a body that tips and feet that fight each other are reported as events, not simulated. The second floor is a physics engine (MuJoCo) behind the same interface, for what the first cannot know; gate A is measured on it ([task 2.6](tasks.md#phase-2-core-and-emulator-no-hardware-no-money)). Where the older parts of this plan say "the simulator" they mean the emulator on the second floor, and "the simulated body" is the emulated one.
+
+**A run.** A scenario is a script with a clock: commands from the server, events of the world, faults, and checks. A run leaves a folder with `run.json` (who, when, which commit, the checks with their outcome, the timeline, the series over time) and `trace.json` (at a fixed rate: the pose of the body, the position of every joint and foot, which feet carry weight, the centre of mass and the support polygon). The format is a written contract ([task 2.9](tasks.md#phase-2-core-and-emulator-no-hardware-no-money)), as in bro, so that the emulator and the site can change independently.
+
+**Views on flat planes.** The site draws the run on three planes, from the positions in the trace and with no 3D engine. **From above**: the feet and which ones carry weight, the support polygon and the centre of mass inside it, the path walked, and the person with the distance of 0.8 m when there is one. **From the side** and **from the front**: the height of the body, the lift of each foot, roll and pitch. A fourth, oblique view shows the same points on a tilted plane. Next to the views: the state, the command in force, the load and the temperature of each servo, the errors on the bus, the power. One clock moves everything, and the controls are those of bro's replay: play and pause, five speeds, a slider, previous and next event, the keyboard. The replay never starts by itself, and without JavaScript the page shows the first instant and all the numbers.
+
+**Replay of the runs of CI.** Every pull request runs the scenarios. The run folder and the built site are kept as artifacts, and `make replay RUN=<number>` brings one to the PC and opens it. On the main branch the site keeps the history of the runs. A scenario that fails in CI is looked at, not guessed from a log ([task 2.14](tasks.md#phase-2-core-and-emulator-no-hardware-no-money)).
+
+**Live.** The same emulator runs in real time with the same three views in the browser, and `brodyctl --emu` drives it as it will drive the robot ([task 2.16](tasks.md#phase-2-core-and-emulator-no-hardware-no-money)).
+
+**What the emulator cannot tell.** Whether the plastic bends, how much play the gears have, how hot a real servo gets (its thermal model is an estimate until gate B), how the Wi-Fi behaves, how loud the legs are. The gates exist for these.
+
 ## The decisions
 
 ### D1. One controller
@@ -126,13 +165,15 @@ The user asked that brody "develop affection" and follow them. In this design af
 
 **The claim and its measurement.** The claim is that one cycle of the bus fits many times in a control loop of 50 Hz (20 ms). The estimate is in [The robot in numbers](#the-robot-in-numbers); the measurement is [task 5.2](tasks.md#phase-5-the-body-walks-on-a-cable-second-purchase-blocked-until-gate-b-and-the-go-of-18) on the real bus. The arithmetic of the legs is no load at all: 24 inverse kinematics are a few hundred trigonometric functions for each cycle.
 
+**More than one, if a measurement asks for it.** The user allows two or more controllers ("se necessario usiamo anche 2 o piu' ESP32", 2026-12-20). The starting point stays one. A second controller is added when a number says so: the time on the bus counted byte by byte in the emulator ([task 2.11](tasks.md#phase-2-core-and-emulator-no-hardware-no-money)), the processor time measured on the real chip (task 5.2), or pins and serial ports that run out when the sensors arrive (phase 6). The first split to try is by job and not by leg: one controller keeps the two buses and the gait, the other keeps the Wi-Fi, the protocol and the sensors, with a serial link between them, so that the gait never runs on two clocks. Which controller owns what is written in the parameter file, and the emulator runs as many controllers as the file says: a split can be tried before it is soldered.
+
 ### D2. One core in C, three places where it runs
 
-**Choice.** Kinematics, gaits, posture, the state machine and the safety rules are a library in portable C with no input and no output (`core/`). It is linked in three programs: the simulator, a program on the PC that drives real servos through a USB adapter, and the firmware.
+**Choice.** Kinematics, gaits, posture, the state machine and the safety rules are a library in portable C with no input and no output (`core/`). It is linked in three programs: the emulator, a program on the PC that drives real servos through a USB adapter, and the firmware.
 
-**Rejected.** A Raspberry Pi on the robot with everything in Python: faster to write, and the simulator would share the code for free, but it adds a boot of half a minute, a memory card that does not like power cuts and a second computer to keep updated. The gait on the home server: a late Wi-Fi packet would be a stumble and a lost one a fall. Two implementations, Python for the simulator and C for the robot: the simulator would then prove nothing about the robot.
+**Rejected.** A Raspberry Pi on the robot with everything in Python: faster to write, and the emulator would share the code for free, but it adds a boot of half a minute, a memory card that does not like power cuts and a second computer to keep updated. The gait on the home server: a late Wi-Fi packet would be a stumble and a lost one a fall. Two implementations, Python for the emulator and C for the robot: the emulator would then prove nothing about the robot.
 
-**The claim and its measurement.** The claim is that what passes in the simulator behaves the same on the robot. It is checked twice: the tests of the core are the same files on the host and in the firmware build ([task 5.1](tasks.md#phase-5-the-body-walks-on-a-cable-second-purchase-blocked-until-gate-b-and-the-go-of-18)), and the gates B and C put the real run next to the simulated one.
+**The claim and its measurement.** The claim is that what passes in the emulator behaves the same on the robot. It is checked twice: the tests of the core are the same files on the host and in the firmware build ([task 5.1](tasks.md#phase-5-the-body-walks-on-a-cable-second-purchase-blocked-until-gate-b-and-the-go-of-18)), and the gates B and C put the real run next to the emulated one.
 
 ### D3. Rest is the normal state
 
@@ -170,7 +211,7 @@ The user asked that brody "develop affection" and follow them. In this design af
 
 **Choice.** Leg lengths, joint limits, mounting angles and masses are written once, in `params/robot.toml`. The C header of the core, the model of the simulator and the printed parts are generated from it.
 
-**Why.** The usual way such a robot goes wrong is a leg that is 80 mm in the code and 85 mm in the plastic. A command checks that the three agree ([task 2.2](tasks.md#phase-2-core-and-simulation-no-hardware-no-money)).
+**Why.** The usual way such a robot goes wrong is a leg that is 80 mm in the code and 85 mm in the plastic. A command checks that the three agree ([task 2.2](tasks.md#phase-2-core-and-emulator-no-hardware-no-money)).
 
 ### D8. The floor is felt through the servos
 
@@ -196,7 +237,15 @@ The user asked that brody "develop affection" and follow them. In this design af
 
 **Rejected.** The Arduino library that everybody uses for these servos: it is under the GPL-3.0, and linking it would decide the license of the whole firmware before the user has decided it ([decision 1.9](tasks.md#phase-1-the-users-decisions)).
 
-**The measurement.** The driver is tested against a fake bus on the host, and on the real bus by the count of failed packets of [task 5.2](tasks.md#phase-5-the-body-walks-on-a-cable-second-purchase-blocked-until-gate-b-and-the-go-of-18).
+**The measurement.** The driver is a library in portable C with the serial port behind a few functions, so that the same file is tested against the fake servos of the emulator on the PC ([task 2.11](tasks.md#phase-2-core-and-emulator-no-hardware-no-money)), and on the real bus by the count of failed packets of [task 5.2](tasks.md#phase-5-the-body-walks-on-a-cable-second-purchase-blocked-until-gate-b-and-the-go-of-18).
+
+### D12. The emulator comes first
+
+**Choice.** The body exists first as an emulator: fake servos on fake buses, a fake floor, and the real code on top of them ([The emulator](#the-emulator)). Every run leaves a folder in a written format; a static site draws it in three views and replays it; the runs of CI are kept and can be replayed the same way. This is how bro works on its camera, and the site is built on the same pattern.
+
+**Rejected.** Only a physics simulator: it answers the question of the torque, but it does not exercise the bus driver, the faults or the protocol, which is where most bugs of a firmware live. A 3D viewer: it needs a display or a graphics card in CI, it shows less than three flat views with numbers on them, and the picture of a run would no longer be something that a test can check. Waiting for the hardware to write the firmware: the user asked for the opposite ("voglio che iniziamo a lavorare anche senza hardware").
+
+**The claim and its measurement.** The claim is that a run in the emulator predicts the real one. It is checked where the hardware arrives: gate B compares the current and the temperature of one real leg with the emulated ones, gate C puts the real walk next to the emulated one, and what differs goes back into the emulator's parameters (task 4.5). Until then every number that comes out of the emulator is an estimate, and the pages say so.
 
 ## The robot in numbers
 
@@ -261,7 +310,8 @@ One bus has 12 servos and runs at 1 Mbit/s. Writing the target position, time an
 |---|---|---|---|---|
 | Body protocol | home server ↔ body controller | JSON messages over a WebSocket, versioned | [draft below](#the-body-protocol), then `body-protocol.md` (task 2.8) | brody |
 | Servo bus | body controller ↔ servos | the maker's serial protocol and memory table | [hardware page](../hardware.md#the-servo) | the maker |
-| Parameters | `params/robot.toml` → core, simulator, printed parts | generated files, checked by a command | task 2.2 | brody |
+| Parameters | `params/robot.toml` → core, emulator, printed parts | generated files, checked by a command | task 2.2 | brody |
+| Run format | emulator → report site and CI | `run.json` and `trace.json`, with a schema number | `run-json.md` (task 2.9) | brody |
 | Head mount | body ↔ camera | an adapter plate for each camera model, 5 V on a USB cable | tasks 3.2 and 7.1 | brody |
 | Spoken commands | bro's orchestrator → body driver | a fixed list of commands ([decision 1.7](tasks.md#phase-1-the-users-decisions)) | bro's plan | bro |
 | Following | bro's pan/tilt control → body driver | the head's pan angle and the person's size become a velocity | bro's plan (task 7.4 here) | bro |
@@ -367,6 +417,9 @@ A gate is a measurement that must pass before the next purchase. The numbers bel
 
 | R14 | brody takes the wrong person for its own, or loses its person among others. | Goal G16; a wish to follow needs a confidence above a threshold; "stay" always wins. The choice of how a person is recognised is decision 1.11 and depends on bro. |
 | R15 | The affection annoys: noise, a robot that stands up when nobody wants it to. | Quiet hours, the limits of the bond, and decision 1.12 on how much initiative it may take. Most of it is shown with the head, at rest. |
+| R16 | The emulator is believed more than it deserves: a green run is taken for a robot that walks. | Its limits are written ([The emulator](#the-emulator)); its numbers are called estimates until gates B and C have compared them with the real parts; what differs goes back into its parameters. |
+| R17 | The two floors of the emulator disagree, and nobody knows which one is right. | A generated page puts them side by side on the same scenarios (task 2.6). Gate A is read on the physics engine; the daily work runs on the quasi-static floor. |
+| R18 | The emulator becomes the project: weeks on the replay, no robot. | The site follows bro's pattern instead of inventing one; the tasks of the emulator have done-checks like the others; the first purchase needs only gate A. |
 
 ## Checks against the sources
 
@@ -404,6 +457,7 @@ One round, on 2026-12-20. The addresses of the sources and the date of each read
 - Any report, good or bad, of this servo overheating in a walking robot. One forum post tells of three of them destroyed in a robot arm by repeated stalls: it is one more reason for gate B and for the torque limits.
 - The leg lengths of comparable robots. The starting geometry is a guess.
 - The measured power of either camera, and the input voltage of one of the two.
+- Added on 2026-12-20 with the emulator, and not read yet: whether Espressif's version of QEMU runs an image for the ESP32-S3 with its serial ports connected to a program on the PC. Task 2.15 starts with this check.
 
 ## Structure of the repository
 
@@ -412,17 +466,26 @@ One round, on 2026-12-20. The addresses of the sources and the date of each read
 ├── README.md                  the home page
 ├── project.md                 the story of the idea
 ├── idea.txt                   the chat where the idea was born
+├── .github/workflows/         the checks and the emulator's runs in CI
 ├── docs/
 │   ├── hardware.md            the parts, the masses, the budget, the three purchases
+│   ├── emulation.md           the design of the emulator
+│   ├── drawing/               the drawing page of the robot and its generator (task 2.17)
+│   ├── img/                   the generated figures
 │   ├── measurements/          the pages generated by the gates
 │   └── campaign/
 │       ├── proposal.md        the idea
 │       ├── design.md          this page
 │       ├── tasks.md           the plan and its status
-│       └── body-protocol.md   the contract with the server (task 2.8)
+│       ├── body-protocol.md   the contract with the server (task 2.8)
+│       └── run-json.md        the format of a run of the emulator (task 2.9)
 ├── params/robot.toml          lengths, limits, masses: written once
 ├── core/                      C library: kinematics, gaits, posture, states, safety
-├── sim/                       the simulator and the simulated body
+├── bus/                       C library: the driver of the servo bus
+├── body/                      C library: the control loop, the protocol, the watchdogs
+├── emu/                       the emulator: fake servos, buses and floor, scenarios, runs
+│   └── site/                  the report site and the replay
+├── sim/                       the second floor of the emulator: the MuJoCo model
 ├── client/                    Python package and the command brodyctl
 ├── heart/                     the bond: events in, wishes out
 ├── mech/                      the printed parts as CadQuery code
@@ -430,6 +493,6 @@ One round, on 2026-12-20. The addresses of the sources and the date of each read
 └── firmware/                  the ESP-IDF project of the body controller
 ```
 
-Only the documents exist today. Each folder is created by its task.
+Each folder is created by its task. Today the documents, the first values of the parameter file and the drawing exist.
 
 See also: [The idea](proposal.md) · [The plan](tasks.md) · [Hardware](../hardware.md)

@@ -2,12 +2,18 @@
 
 A walking base with eight legs that carries the camera of [bro](https://github.com/gdassori/bro), a voice and video assistant on a hacked Wi-Fi camera. The camera stays the head and is not modified; brody gives it legs, 5 V and a place to sit, so that bro can come when it is called, follow its person and grow attached to them.
 
-**Status as of 2026-12-20:** only the plan exists. There is no code, no simulation, no hardware, and nothing has been bought. Twelve decisions wait for the user ([phase 1 of the plan](docs/campaign/tasks.md#phase-1-the-users-decisions)).
+**Status as of 2026-12-20:** the plan is written and the design comes before the code. The first twelve decisions are answered; three more, opened by the design of the emulator, wait for the user ([phase 1 of the plan](docs/campaign/tasks.md#phase-1-the-users-decisions)). The work will start without hardware, in an [emulator](docs/emulation.md) whose runs can be replayed in the browser. There is no code of the robot yet, no hardware, and nothing has been bought.
+
+![brody: the general arrangement, with dimensions, joints and components](docs/img/brody-drawing.svg)
+
+*Starting values, not measured. The page with the joints, the components and the bills of materials is [`docs/drawing/index.html`](docs/drawing/index.html).*
 
 ## Start here
 
 - **Understand the idea:** [`docs/campaign/proposal.md`](docs/campaign/proposal.md)
 - **See how it is made:** [`docs/campaign/design.md`](docs/campaign/design.md)
+- **See the body drawn:** [`docs/drawing/index.html`](docs/drawing/index.html), with dimensions, joints, components and bills of materials (open it in a browser)
+- **See how the emulator is designed:** [`docs/emulation.md`](docs/emulation.md)
 - **Know where we are:** [`docs/campaign/tasks.md`](docs/campaign/tasks.md)
 
 ## The robot in one table
@@ -20,7 +26,7 @@ Every value is the plan's choice, not a measurement. Where the user has not answ
 | Servos | 24 smart serial servos that report position, load, temperature and voltage; the recommended one is the Feetech STS3215, 12 V variant ([decision 1.2](docs/campaign/tasks.md#phase-1-the-users-decisions)) |
 | Controller | One ESP32-S3 on the robot, with the servos on two serial buses |
 | Head | bro's camera, not modified, on an adapter plate, powered at 5 V by the body |
-| Where the gait runs | On the controller, in a C core that the simulator shares ([decision 1.3](docs/campaign/tasks.md#phase-1-the-users-decisions)) |
+| Where the gait runs | On the controller, in a C core that the emulator shares ([decision 1.3](docs/campaign/tasks.md#phase-1-the-users-decisions)) |
 | Normal state at rest | Lying on its belly with the motors off; it stands up only to move |
 | Link to the server | The server connects to the controller over Wi-Fi: JSON over a WebSocket, with a velocity valid for half a second |
 | The bond | A number for each person that grows with the time spent together and fades slowly with absence; it decides how much brody looks at them, greets them, follows them and stays close ([design](docs/campaign/design.md#the-bond)) |
@@ -31,7 +37,9 @@ Every value is the plan's choice, not a measurement. Where the user has not answ
 |---|---|
 | [The idea](docs/campaign/proposal.md) | Goal, what "sensible" means here, non-goals. |
 | [The design](docs/campaign/design.md) | The bond, the decisions and what was rejected, the robot in numbers, the seams, the body protocol, the gates, measurable goals, safety, risks, checks against the sources. |
-| [The plan](docs/campaign/tasks.md) | The phases and tasks, each with a done-check, and the twelve decisions of the user. |
+| [The plan](docs/campaign/tasks.md) | The phases and tasks, each with a done-check, and the decisions of the user. |
+| [Emulation](docs/emulation.md) | The design of the emulator: what is real and what is fake, the clock, the fake servos, the two floors, a run, the views, the replay of the runs of CI. |
+| [The drawing](docs/drawing/index.html) | The robot in three views with dimensions, the 24 joints, the components, power and data, the bill of materials, the software and its licenses. Generated from [`params/robot.toml`](params/robot.toml). |
 | [Hardware](docs/hardware.md) | The parts with their sources, the mass budget, the budget and the three purchases. |
 | [The story of the idea](project.md) | The chat where the idea was born, and what the check corrected. |
 | [`idea.txt`](idea.txt) | The chat itself, as it was saved. |
