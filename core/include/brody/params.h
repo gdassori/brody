@@ -9,6 +9,7 @@
 #define BRODY_SERVO_COUNT 24
 #define BRODY_BUS_COUNT 2
 #define BRODY_SERVO_STEPS_PER_TURN 4096
+#define BRODY_SERVO_ZERO_STEP 2048
 #define BRODY_BUS_BAUD 1000000
 #define BRODY_CONTROL_PERIOD_MS 20.0f
 
@@ -20,6 +21,7 @@ enum { BRODY_BUS_A, BRODY_BUS_B };
 #define BRODY_LEG_FEMUR_MM 75.0f
 #define BRODY_LEG_TIBIA_MM 115.0f
 #define BRODY_FEMUR_AXIS_HEIGHT_MM 80.0f
+#define BRODY_FOOT_REACH_MM 135.0f
 #define BRODY_FOOT_LIFT_MM 30.0f
 #define BRODY_STEP_LENGTH_MM 50.0f
 #define BRODY_REST_FEMUR_AXIS_HEIGHT_MM 20.0f
@@ -58,6 +60,18 @@ static const brody_leg_params brody_legs[BRODY_LEG_COUNT] = {
     { "R3", 6, -22.5f, -75.0f, -0.261799388f, 1, { 61, 62, 63 } },
     { "L4", 7, -67.5f, 75.0f, -0.872664626f, 1, { 71, 72, 73 } },
     { "R4", 8, -67.5f, -75.0f, -0.872664626f, 0, { 81, 82, 83 } },
+};
+
+/* Direction of each servo, +1 or -1, in the order of brody_legs: coxa, femur, tibia. */
+static const int brody_servo_sign[BRODY_LEG_COUNT][3] = {
+    { 1, 1, 1 }, /* L1 */
+    { 1, 1, 1 }, /* R1 */
+    { 1, 1, 1 }, /* L2 */
+    { 1, 1, 1 }, /* R2 */
+    { 1, 1, 1 }, /* L3 */
+    { 1, 1, 1 }, /* R3 */
+    { 1, 1, 1 }, /* L4 */
+    { 1, 1, 1 }, /* R4 */
 };
 
 #endif

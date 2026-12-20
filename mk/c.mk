@@ -27,7 +27,7 @@ $(OBJ_DIR)/%.o: src/%.c $(wildcard include/brody/*.h)
 # Tests are built with the sanitizers, from the sources, and run at once.
 $(BUILD)/test/$(NAME)_%: test/%.c $(SRCS) $(wildcard include/brody/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS_STD) $(SAN) -Iinclude $< $(SRCS) -o $@
+	$(CC) $(CFLAGS_STD) $(SAN) -Iinclude $< $(SRCS) -o $@ -lm
 
 test: $(TESTS)
 	@for t in $(TESTS); do $$t || exit 1; done

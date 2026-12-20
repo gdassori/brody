@@ -89,6 +89,9 @@ def validate(p):
         raise ParamError("servo.overload_fraction: must be in (0, 1], found %s" % p["servo"]["overload_fraction"])
     if int(p["servo"]["steps_per_turn"]) != p["servo"]["steps_per_turn"]:
         raise ParamError("servo.steps_per_turn: must be a whole number")
+    zs = _num(p, ("servo", "zero_step"), nonneg=True)
+    if zs != int(zs) or zs >= p["servo"]["steps_per_turn"]:
+        raise ParamError("servo.zero_step: must be a whole number below steps_per_turn, found %s" % zs)
     _num(p, ("bus", "baud"), positive=True)
     _num(p, ("bus", "bits_per_byte"), positive=True)
     names = _get(p, ("bus", "names"))
@@ -121,6 +124,10 @@ def validate(p):
         _pair(leg["mount"], where + ".mount")
         if not isinstance(leg["angle"], (int, float)) or isinstance(leg["angle"], bool) or not math.isfinite(leg["angle"]):
             raise ParamError("%s.angle: not a number: %r" % (where, leg["angle"]))
+        sg = leg.get("servo_sign")
+        if (not isinstance(sg, list) or len(sg) != 3
+                or any(isinstance(x, bool) or not isinstance(x, int) or x not in (-1, 1) for x in sg)):
+            raise ParamError("%s.servo_sign: expected three values, each 1 or -1, found %r" % (where, sg))
         if leg["bus"] not in names:
             raise ParamError("%s.bus: unknown bus %r (bus.names is %s)" % (where, leg["bus"], names))
     for k in ("key", "name", "level", "at", "size"):
@@ -171,6 +178,7 @@ def header(p, legs):
     w("#define BRODY_SERVO_COUNT %d" % (3 * len(legs)))
     w("#define BRODY_BUS_COUNT %d" % len(p["bus"]["names"]))
     w("#define BRODY_SERVO_STEPS_PER_TURN %d" % p["servo"]["steps_per_turn"])
+    w("#define BRODY_SERVO_ZERO_STEP %d" % p["servo"]["zero_step"])
     w("#define BRODY_BUS_BAUD %d" % p["bus"]["baud"])
     w("#define BRODY_CONTROL_PERIOD_MS %s" % f(p["control"]["period_ms"]))
     w("")
@@ -181,6 +189,7 @@ def header(p, legs):
     for k in JOINTS:
         w("#define BRODY_LEG_%s_MM %s" % (k.upper(), f(p["leg"][k])))
     w("#define BRODY_FEMUR_AXIS_HEIGHT_MM %s" % f(p["leg"]["femur_axis_height"]))
+    w("#define BRODY_FOOT_REACH_MM %s" % f(p["leg"]["foot_reach"]))
     w("#define BRODY_FOOT_LIFT_MM %s" % f(p["leg"]["foot_lift"]))
     w("#define BRODY_STEP_LENGTH_MM %s" % f(p["leg"]["step_length"]))
     w("#define BRODY_REST_FEMUR_AXIS_HEIGHT_MM %s" % f(p["leg"]["rest_femur_axis_height"]))
@@ -214,6 +223,12 @@ def header(p, legs):
         w('    { "%s", %d, %s, %s, %s, %d, { %d, %d, %d } },' % (
             l["name"], l["number"], f(l["mount"][0]), f(l["mount"][1]), rad(l["angle"]),
             l["bus_index"], *l["servos"]))
+    w("};")
+    w("")
+    w("/* Direction of each servo, +1 or -1, in the order of brody_legs: coxa, femur, tibia. */")
+    w("static const int brody_servo_sign[BRODY_LEG_COUNT][3] = {")
+    for l in legs:
+        w("    { %d, %d, %d }, /* %s */" % (*l["servo_sign"], l["name"]))
     w("};")
     w("")
     w("#endif")
