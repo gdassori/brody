@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes a synthetic schema-1 run folder, for testing the report site (docs/campaign/run-json.md).
 
-usage: make-fixture.py OUT_DIR --variant walk|walk-failed|empty [--seconds N] [--seed S]
+usage: make-fixture.py OUT_DIR --variant walk|walk-failed|empty|walk-senses [--seconds N] [--seed S]
                        [--started 2026-12-20T08:00:00Z]
 
   walk         the body stands up, walks forward about 2 m on an alternating gait (four feet down, four in
@@ -37,7 +37,7 @@ PARAMS = Path(__file__).resolve().parents[2] / "params" / "robot.toml"
 SERVO_EVERY = 10                # the servo series have a point every 10 frames (2 a second): 72 series stay small
 U = 10                          # units of length in a trace: tenths of a millimetre
 CD = 100                        # units of angle: hundredths of a degree
-VARIANTS = ("walk", "walk-failed", "empty")
+VARIANTS = ("walk", "walk-failed", "empty", "walk-senses")
 
 # the schedule of a walk, in seconds
 REST0, STAND, SIT, REST1 = 0.5, 2.0, 2.0, 0.5
@@ -412,6 +412,73 @@ def make_series(rb, w, frames, seed):
     return out
 
 
+SENSE_LEG = 2                   # the foot of walk-senses whose hose leaks
+LEAK_AT, LEAK_FOUND_S = 0.5, 0.4   # the leak begins at this fraction of the run and is found this long after
+FEET_RANGE, TOUCH_ON, TOUCH_OFF = 40.0, 1.5, 0.8
+
+
+def senses_overlay(rb, frames, duration):
+    """What the senses add to the walk: (columns for every frame, series, events, the `senses` block). The sensed touch is
+    the floor's, except for the foot with the leak: until the leak is found its pressure falls and its sensed touch drops
+    out (a disagreement), then its sensor is not trusted and its touch is the load of its servos (the floor's)."""
+    off_touch, off_legs = 1 + 6 + 12 + 3 + 96, 1 + 6 + 12 + 3
+    t_leak = round(duration * LEAK_AT * RATE) / RATE
+    t_found = t_leak + LEAK_FOUND_S
+    leg = rb.legs[SENSE_LEG]["name"]
+    names = [lg["name"] for lg in rb.legs]
+    cols, ser = [], {k: [] for k in ["pressure_" + n for n in names] + ["cop_x", "cop_y", "cop_valid", "cop_floor_x",
+                                                                         "cop_floor_y", "roll_sensed", "pitch_sensed"]}
+    for i, fr in enumerate(frames):
+        t = i / RATE
+        touch = fr[off_touch:off_touch + 8]
+        n = sum(touch)
+        p = [min(FEET_RANGE, 34.0 / n) if touch[k] else 0.0 for k in range(8)] if n else [0.0] * 8
+        if t >= t_leak:
+            p[SENSE_LEG] *= math.exp(-(t - t_leak) / 0.5)
+        found = t >= t_found
+        sensed = [1 if p[k] >= TOUCH_ON or (touch[k] and k != SENSE_LEG) else 0 for k in range(8)]
+        if found:
+            sensed[SENSE_LEG] = touch[SENSE_LEG]
+        trusted = [0 if (k == SENSE_LEG and found) else 1 for k in range(8)]
+        feet = [(fr[off_legs + k * 12 + 9] / U, fr[off_legs + k * 12 + 10] / U) for k in range(8)]
+        px, py = fr[1] / U, fr[2] / U
+        w8 = [(sensed[k] and p[k] > 0.0) or (found and touch[k] and k == SENSE_LEG) for k in range(8)]
+        ws = [max(p[k], 8.0) if w8[k] else 0.0 for k in range(8)]
+        wt = [1.0 if touch[k] else 0.0 for k in range(8)]
+        cop = None
+        if sum(ws) > 5.0:
+            cop = (sum(ws[k] * feet[k][0] for k in range(8)) / sum(ws), sum(ws[k] * feet[k][1] for k in range(8)) / sum(ws))
+        floor = None
+        if n:
+            floor = (sum(wt[k] * feet[k][0] for k in range(8)) / n, sum(wt[k] * feet[k][1] for k in range(8)) / n)
+        row = sensed + trusted + ([1, round(cop[0] * U), round(cop[1] * U)] if cop else [0, 0, 0])
+        row += [round(max(0.0, p[k]) * 100) for k in range(8)] + [1 if p[k] >= FEET_RANGE - 0.5 else 0 for k in range(8)]
+        cols.append(row)
+        if i % 2 == 0:
+            for k, nm in enumerate(names):
+                ser["pressure_" + nm].append([t, round(p[k] + 0.05 * math.sin(7.0 * t + k), 2)])
+            ser["cop_x"].append([t, round(cop[0] - px, 1) if cop else None])
+            ser["cop_y"].append([t, round(cop[1] - py, 1) if cop else None])
+            ser["cop_valid"].append([t, 1 if cop else 0])
+            ser["cop_floor_x"].append([t, round(floor[0] - px, 1) if floor else None])
+            ser["cop_floor_y"].append([t, round(floor[1] - py, 1) if floor else None])
+            ser["roll_sensed"].append([t, round(0.2 * math.sin(1.3 * t), 3)])
+            ser["pitch_sensed"].append([t, round(0.3 * math.sin(0.9 * t), 3)])
+    meta = {"cop_x": ("Centre of pressure as sensed, forward", "mm", "stability"),
+            "cop_y": ("Centre of pressure as sensed, to the left", "mm", "stability"),
+            "cop_valid": ("The centre of pressure as sensed is valid", "flag", "stability"),
+            "cop_floor_x": ("Centre of pressure of the floor, forward", "mm", "stability"),
+            "cop_floor_y": ("Centre of pressure of the floor, to the left", "mm", "stability"),
+            "roll_sensed": ("Roll as sensed", "deg", "body"), "pitch_sensed": ("Pitch as sensed", "deg", "body")}
+    series = {}
+    for k, pts in ser.items():
+        title, unit, part = meta.get(k, ("Pressure of foot %s over its zero" % k[9:], "kPa", "feet"))
+        series[k] = {"title": title, "unit": unit, "part": part, "points": pts}
+    events = [(t_leak, "env", "feet", "hose of foot %s leaks" % leg), (t_found, "body", "feet", "sensor of foot %s is not trusted" % leg)]
+    block = {"feet_range_kpa": FEET_RANGE, "touch_on_kpa": TOUCH_ON, "touch_off_kpa": TOUCH_OFF}
+    return cols, series, events, block
+
+
 def build(variant, seconds, seed, started):
     p, sha = load_params()
     rb = Robot(p)
@@ -515,6 +582,15 @@ def build(variant, seconds, seed, started):
         console = ["[%7.3f] %s %s" % (e["t"], e["actor"], e["what"]) for e in timeline]
 
     series = {} if variant == "empty" else make_series(rb, w, frames, seed)
+    senses = None
+    if variant == "walk-senses":
+        cols, extra, events, senses = senses_overlay(rb, frames, duration)
+        frames = [fr + c for fr, c in zip(frames, cols)]
+        series.update(extra)
+        for t, actor, part, what in events:
+            ev(t, actor, part, what)
+        timeline.sort(key=lambda e: e["t"])
+        console = ["[%7.3f] %s %s" % (e["t"], e["actor"], e["what"]) for e in timeline]
     tsec = started or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     run = {
         "schema": 1,
@@ -544,7 +620,9 @@ def build(variant, seconds, seed, started):
         "timeline": timeline,
         "series": series,
     }
-    return run, trace_text([lg["name"] for lg in rb.legs], frames), "".join(line + "\n" for line in console)
+    if senses is not None:
+        run["senses"] = senses
+    return run, trace_text([lg["name"] for lg in rb.legs], frames, senses is not None), "".join(line + "\n" for line in console)
 
 
 def make_run(out_dir, variant, seconds=None, seed=1, started=None):

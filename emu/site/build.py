@@ -20,7 +20,7 @@ import runmodel  # noqa: E402
 DRAWING = HERE.parent.parent / "docs" / "img" / "brody-drawing.svg"
 MARKS = {"pass": "\u2713", "fail": "\u2717", "skip": "\u2013"}
 WORDS = {"pass": "pass", "fail": "FAIL", "skip": "skip"}
-KNOWN = set(replay.SERIES_KEPT)
+KNOWN = set(replay.SERIES_KEPT) | {"cop_x", "cop_y", "cop_valid", "cop_floor_x", "cop_floor_y", "roll_sensed", "pitch_sensed"}
 NAV = (("index.html", "Latest run"), ("history.html", "History"), ("body.html", "The fake body"))
 
 
@@ -86,9 +86,9 @@ def charts_html(r):
     D = r.duration
     out, i = [], 0
 
-    def add(title, unit, lines):
+    def add(title, unit, lines, marks=()):
         nonlocal i
-        out.append(charts.series_chart(i, title, unit, lines, D))
+        out.append(charts.series_chart(i, title, unit, lines, D, marks))
         i += 1
     if "state" in s:
         add("State (0 rest, 1 standing up, 2 standing, 3 walking, 4 sitting down, 5 fault)", "state", [("state", s["state"]["points"])])
@@ -110,8 +110,18 @@ def charts_html(r):
     temps = [p[0] for k, v in s.items() if k.startswith("servo_") and k.endswith("_temperature") for p in v["points"]]
     if temps:
         add("Temperature of the hottest servo", "C", [("hottest of the servos", derived_max(r, "_temperature", sorted(set(temps))))])
+    if r.has_senses:
+        end = r.run["senses"]["feet_range_kpa"]
+        for side, word in (("L", "left"), ("R", "right")):
+            names = [n for n in r.trace["legs"] if n.startswith(side)]
+            add("Pressure of the feet on the %s side, over their zero" % word, "kPa",
+                [(n, s["pressure_" + n]["points"]) for n in names], [(end, "end of the scale %g kPa" % end)])
+        for ax, word in (("x", "forward"), ("y", "to the left")):
+            add("Centre of pressure, %s (body frame)" % word, "mm",
+                [("as sensed", s["cop_" + ax]["points"]), ("of the floor", s["cop_floor_" + ax]["points"])])
+        add("Roll and pitch as sensed", "deg", [("roll", s["roll_sensed"]["points"]), ("pitch", s["pitch_sensed"]["points"])])
     for k in sorted(s):
-        if k not in KNOWN and not k.startswith("servo_"):
+        if k not in KNOWN and not k.startswith(("servo_", "pressure_")):
             add(s[k].get("title") or k, s[k]["unit"], [(k, s[k]["points"])])
     return '<div class="charts">%s</div>' % "".join(out) if out else '<p class="muted">The run has no series.</p>'
 

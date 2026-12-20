@@ -6,6 +6,16 @@
 #define MAX_DT_S 0.1f
 #define NO_AGE UINT32_MAX
 
+/* The fall rule (finding F11): a foot that carries (core and servos) whose pressure, at every sample for FALL_TIME_S,
+ * is under FALL_RATIO of what it was FALL_WINDOW_S before (and that was at least FALL_MIN_KPA) has a leak. A hose
+ * that leaks falls to 0.82 of itself in 0.1 s (time constant 0.5 s) and goes on falling; a shift of the weight
+ * between feet is a step that is over in 0.05 s, so it is under the ratio for the window only, less than
+ * FALL_TIME_S; a slow change of the load stays near 1. Choices of this task, not of the parameter file. */
+#define FALL_WINDOW_S 0.1f
+#define FALL_RATIO 0.9f
+#define FALL_TIME_S 0.2f
+#define FALL_MIN_KPA 3.0f
+
 void brody_senses_init(brody_senses *s)
 {
     memset(s, 0, sizeof *s);
@@ -67,6 +77,25 @@ static void take_sample(brody_senses *s, const brody_sense *r, float sample_dt, 
             s->st.pressure_kpa[i] = 0.0f;
             s->touch_p[i] = 0;
         }
+        s->p_hist[i][s->hist_pos] = s->st.pressure_kpa[i];
+    }
+    /* the pressure falls steadily while the foot carries: the sign of a leak */
+    {
+        int back = (int)(FALL_WINDOW_S * BRODY_FEET_SAMPLE_HZ + 0.5f);
+        int old_pos = ((int)s->hist_pos + BRODY_SENSES_HIST - back) % BRODY_SENSES_HIST;
+        for (i = 0; i < BRODY_LEG_COUNT; i++) {
+            int carry = in->stance_expected && !((in->air_mask >> i) & 1u) && in->contact[i] && s->st.trusted[i] && s->zero_ok[i];
+            float old = s->p_hist[i][old_pos];
+            if (carry && (int)s->hist_n > back && old >= FALL_MIN_KPA && s->st.pressure_kpa[i] < FALL_RATIO * old) {
+                s->fall_s[i] += sample_dt;
+            } else {
+                s->fall_s[i] = 0.0f;
+            }
+        }
+    }
+    s->hist_pos = (uint8_t)((s->hist_pos + 1u) % BRODY_SENSES_HIST);
+    if (s->hist_n < BRODY_SENSES_HIST) {
+        s->hist_n++;
     }
 }
 
@@ -81,7 +110,12 @@ static void trust(brody_senses *s, float dt, const brody_senses_in *in)
             continue;
         }
         if (s->st.trusted[i]) {
-            if (carry && in->contact[i] && !s->touch_p[i]) {
+            if (carry && in->contact[i] && s->fall_s[i] >= FALL_TIME_S) {   /* the pressure falls steadily: a leak */
+                s->st.trusted[i] = 0;
+                s->seen_swing[i] = 0;
+                s->retrust_s[i] = 0.0f;
+                s->fall_s[i] = 0.0f;
+            } else if (carry && in->contact[i] && !s->touch_p[i]) {
                 s->suspect_s[i] += dt;
                 if (s->suspect_s[i] >= BRODY_FEET_DISTRUST_TIME_S) {
                     s->st.trusted[i] = 0;

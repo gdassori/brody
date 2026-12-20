@@ -204,6 +204,9 @@ FIXTURE_SHA = {
     "walk-failed": ("58005c7f0dddb3e8e7ef07212368784e3044bd2468265fc947e670c0b279ba66",
                     "3e95fb5c8fd57e85cb015223b0feea4556810631de558a0068da97e573a43fd4",
                     "00846444c951243a6f4ca1b259aa9168b752bf95351cfc37f2ba34220ccfc899"),
+    "walk-senses": ("95adcdacbd3fddac1baacf0bb023b2168bdb804b80ad4560b7f903f1037668e8",   # added with the senses (task 2.18, part b)
+                    "c260f6b3151a2416c4955ba7cf6efa420ca2b3ac6a816e07527ed11ae524286e",
+                    "0780189641ff15901ee8f31905ee714300b1b2d087f58207c4fb7900eda2f359"),
     "empty": ("c3f141073ae61ff4cb355d17364efde1c1a6951ea3dee8191a89aa4b129d126f",
               "5592ec6bd0dc7ea438b60b9b86f21639428af2b3b831fac56d2b59ad204eedee",
               "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
@@ -224,3 +227,27 @@ def test_the_encoder_is_one():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.trace_text is runfmt.trace_text and run_mod.runfmt is runfmt
+
+
+def test_hose_leak_records_the_senses_and_is_the_same_twice(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    for out in (a, b):
+        code, stdout, stderr = run_cli("hose_leak", out, "--check", "--started", STARTED)
+        assert code == 0, stdout + stderr
+    d = doc(a)
+    assert "senses" in d and "pressure_L2" in d["series"] and d["senses"]["feet_range_kpa"] == 40.0
+    assert {c["id"]: c["status"] for c in d["checks"]}["leak-found"] == "pass"
+    assert [e["what"] for e in d["timeline"] if "sensor of foot" in e["what"]] == ["sensor of foot L2 is not trusted"]
+    assert checker.check_run_dir(a) == []
+    r = subprocess.run([PY, str(EMU / "check-run-json.py"), "--same", str(a), str(b)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_a_foot_carries_what_the_body_senses_for_the_page():
+    import proj
+    sn = {"touch": [1, 1, 0], "trusted": [1, 0, 1], "kpa": [20.0, 40.0, -0.2], "full": [0, 1, 0], "range": 40.0}
+    a = proj.sensed_attrs(sn, 0, True)
+    assert a == {"data-sensed": "1", "data-trusted": "1", "data-dis": "0", "data-full": "0", "style": "--p:0.50"}
+    b = proj.sensed_attrs(sn, 1, False)
+    assert b["data-dis"] == "1" and b["data-full"] == "1" and b["data-trusted"] == "0" and b["style"] == "--p:1.00"
+    assert proj.sensed_attrs(sn, 2, False)["style"] == "--p:0.00"

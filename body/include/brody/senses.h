@@ -11,12 +11,16 @@
  *   - the touch of each foot, with two thresholds (on and off) over the zero;
  *   - the centre of pressure in the body frame, valid only when the pressures are enough;
  *   - the trust in each sensor: a foot that should carry (the core says stance), whose servos say that it
- *     does, and whose pressure stays below the touch threshold for `distrust_time` in all, is not trusted;
+ *     does, is not trusted if its pressure stays below the touch threshold for `distrust_time` in all, or if
+ *     its pressure falls steadily (a leak: each reading under 0.9 of the one 0.1 s before, for
+ *     0.2 s, with the servos carrying all the while: a weight that shifts is a step, not a steady fall);
  *     its touch is then taken from the load of its servos, until a swing after which its pressure behaves;
  *   - the roll and pitch of the inertial sensor, passed on, and the age of both senses.
  * Portable C11: no input or output, no heap, `float` only. */
 
 #include "brody/msg.h"
+
+#define BRODY_SENSES_HIST 16   /* samples of pressure kept for each foot: more than the window of the fall rule */
 
 typedef struct {
     brody_senses_status st;
@@ -34,6 +38,9 @@ typedef struct {
     float refused_s[BRODY_LEG_COUNT];     /* how long a reading far above the zero has been kept out of it */
     uint8_t touch_p[BRODY_LEG_COUNT];     /* the touch of the pressure alone */
     float suspect_s[BRODY_LEG_COUNT];
+    float p_hist[BRODY_LEG_COUNT][BRODY_SENSES_HIST];   /* the last pressures over the zero, one for each sample of the feet */
+    uint8_t hist_pos, hist_n;
+    float fall_s[BRODY_LEG_COUNT];        /* how long the pressure has fallen steadily while the servos carry */
     uint8_t seen_swing[BRODY_LEG_COUNT];  /* not trusted: a swing has passed since */
     float retrust_s[BRODY_LEG_COUNT];
 } brody_senses;

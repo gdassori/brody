@@ -48,6 +48,11 @@ class Run:
         return float(self.run["run"]["duration_s"])
 
     @property
+    def has_senses(self):
+        """The run records the senses (run-json.md, "The senses"); a run made before that has none and replays as it did."""
+        return "senses" in self.run
+
+    @property
     def counts(self):
         c = {"pass": 0, "fail": 0, "skip": 0}
         for ch in self.run["checks"]:
@@ -64,7 +69,8 @@ class Run:
         if self._frames is None:
             rows = checker.decode_frames(self.trace)
             sl = {n: (o, s) for n, o, s, _ in checker.layout_slices(self.trace["layout"])[0]}
-            self._frames = [frame_dict(r, sl, self.trace) for r in rows]
+            rng = self.run["senses"]["feet_range_kpa"] if self.has_senses else None
+            self._frames = [frame_dict(r, sl, self.trace, rng) for r in rows]
         return self._frames
 
     def frame_index(self, t):
@@ -91,7 +97,7 @@ class Run:
         return None
 
 
-def frame_dict(row, sl, trace):
+def frame_dict(row, sl, trace, feet_range=None):
     def f(name):
         o, s = sl[name]
         return row[o:o + s]
@@ -105,7 +111,15 @@ def frame_dict(row, sl, trace):
         pp, pl = f("people_present"), f("people")
         for k in range(mp):
             people.append((pp[k], pl[3 * k] / 10.0, pl[3 * k + 1] / 10.0, pl[3 * k + 2] / 100.0 * math.pi / 180.0))
+    sensed = None
+    if "touch_sensed" in sl:
+        cs = f("cop_sensed")
+        sensed = {"touch": list(f("touch_sensed")), "trusted": list(f("trusted")),
+                  "kpa": [v / 100.0 for v in f("pressure_sensed")], "full": list(f("at_end_of_scale")),
+                  "range": feet_range,
+                  "cop": (cs[1] / 10.0, cs[2] / 10.0) if cs[0] else None}
     return {
+        "sensed": sensed,
         "pos": (pose[0] / 10.0, pose[1] / 10.0, pose[2] / 10.0),
         "yaw": pose[3] / 100.0 * math.pi / 180.0,
         "corners": [tuple(v / 10.0 for v in f("corners")[3 * k:3 * k + 3]) for k in range(4)],

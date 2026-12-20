@@ -58,8 +58,13 @@
       pos: [pose[0] / 10, pose[1] / 10, pose[2] / 10], yaw: pose[3] / 100 * Math.PI / 180,
       corners: [], head: slice(row, "head").map(function (v) { return v / 10; }),
       legs: [], touch: slice(row, "touch"), com: slice(row, "com").map(function (v) { return v / 10; }),
-      support: [], people: []
+      support: [], people: [], sensed: null
     };
+    if (layout.touch_sensed) {
+      var cs = slice(row, "cop_sensed");
+      f.sensed = { touch: slice(row, "touch_sensed"), trusted: slice(row, "trusted"),
+                   kpa: slice(row, "pressure_sensed").map(function (v) { return v / 100; }), full: slice(row, "at_end_of_scale"), cop: cs[0] ? [cs[1] / 10, cs[2] / 10] : null };
+    }
     for (var k = 0; k < 4; k++) f.corners.push([co[3 * k] / 10, co[3 * k + 1] / 10, co[3 * k + 2] / 10]);
     for (var i = 0; i < D.names.length; i++) {
       var l = [];
@@ -133,8 +138,24 @@
       out["leg-" + nm] = { points: pts(p), "data-touch": t };
       for (var j = 0; j < 3; j++) out["j-" + nm + "-" + j] = { cx: fmt(p[j][0]), cy: fmt(p[j][1]) };
       out["foot-" + nm] = { cx: fmt(p[3][0]), cy: fmt(p[3][1]), "data-touch": t };
+      var sf = F.sensed;
+      if (sf) {
+        var pr = Math.max(0, Math.min(1, sf.kpa[n] / D.feet_range));
+        out["foot-" + nm]["data-sensed"] = sf.touch[n] ? "1" : "0";
+        out["foot-" + nm]["data-trusted"] = sf.trusted[n] ? "1" : "0";
+        out["foot-" + nm]["data-dis"] = (!!sf.touch[n]) !== (!!F.touch[n]) ? "1" : "0";
+        out["foot-" + nm]["data-full"] = sf.full[n] ? "1" : "0";
+        out["foot-" + nm].style = "--p:" + pr.toFixed(2);
+      }
       feet.push([p[0], p[3]]);
     });
+    var sn = F.sensed;
+    if (sn && view === "top") {
+      if (sn.cop) {
+        var q = v.xy([sn.cop[0], sn.cop[1], 0]);
+        out["cop-d"] = { d: "M" + fmt(q[0]) + " " + fmt(q[1] - 7) + "L" + fmt(q[0] + 7) + " " + fmt(q[1]) + "L" + fmt(q[0]) + " " + fmt(q[1] + 7) + "L" + fmt(q[0] - 7) + " " + fmt(q[1]) + "Z", display: "inline" };
+      } else out["cop-d"] = { d: "M0 0", display: "none" };
+    }
     var bp = F.corners.map(v.xy);
     if (view !== "top") names.forEach(function (nm, n) { bp.push(v.xy(F.legs[n][0])); });
     out.body = { points: pts(hull(bp)) };
@@ -283,7 +304,15 @@
       wd["ld-" + sid] = ld === null ? "0" : num(Math.max(0, Math.min(100, ld)), 0);
       tx["tp-" + sid] = tp === null ? "-" : num(tp, 1) + " C";
     }
-    D.names.forEach(function (nm, n) { tx["ft-" + nm] = frames[i].touch[n] ? "\u25cf on floor" : "\u25cb in the air"; });
+    D.names.forEach(function (nm, n) {
+      var sn = frames[i].sensed;
+      tx["ft-" + nm] = (frames[i].touch[n] ? "\u25cf on floor" : "\u25cb in the air") +
+        (sn ? "; sensed " + (sn.touch[n] ? "touch" : "none") + (sn.trusted[n] ? "" : ", not trusted") : "");
+      if (sn) {
+        tx["pr-" + nm] = num(Math.max(0, sn.kpa[n]), 1) + " kPa";
+        wd["pw-" + nm] = num(100 * Math.max(0, Math.min(1, sn.kpa[n] / D.feet_range)), 0);
+      }
+    });
     return { tx: tx, wd: wd };
   }
   var rcache = {};

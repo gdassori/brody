@@ -95,7 +95,9 @@ What it records, for the run writer: `w.timeline` (the messages in and out, the 
 - **The inertial sensor reads against true vertical** (`FloorState.att`), so on a ramp it reads the ramp. `w.stop_imu(at=t_us)` makes it give no new samples (the body is left with an old reading and its age grows); `w.start_imu()` brings it back.
 - **Reading what the body senses.** `w.body.senses()` is the status of the senses (touch as sensed, pressures, trust, centre of pressure, attitude); the telemetry in `w.timeline` carries the same, ten times a second.
 
-The numbers are `[feet]` and `[imu]` in `params/robot.toml`. The run format, the checks of the scenarios and the site do not carry them yet (task 2.18, part b).
+The numbers are `[feet]` and `[imu]` in `params/robot.toml`.
+
+**In the run (task 2.18, part b).** `senserec.py` keeps what the body senses next to what the floor says (a row every 5 ms, a frame every 50 ms); `run.py` writes it as the block `senses`, the series `pressure_*`, `cop_*`, `roll_sensed`, `pitch_sensed`, the trace fields `touch_sensed`, `trusted`, `cop_sensed`, `pressure_sensed`, `at_end_of_scale` and the events `sensor of foot X is not trusted` / `is trusted again` ([the contract](../docs/campaign/run-json.md#the-senses)). The checks `touch-sensed`, `cop-sensed` and `attitude-sensed` are in `scenarios/sensing.py` (`walk_2m` has them); the scenario `hose_leak` makes the hose of one foot leak and checks that the sensor is found within a second (`python emu/run.py --scenario hose_leak --check`). `Body.set_gait(wave)` in `brodylib.py` chooses the wave gait for a test (no message of the link does it yet).
 
 ## Running a scenario (task 2.12)
 
@@ -104,7 +106,7 @@ python emu/run.py --scenario stand_sit --check          # one line for each chec
 python emu/run.py --scenario servo_silent --seed 3 --out /tmp/r --started 2026-12-20T08:00:00Z
 python emu/run.py --scenario servo_silent --param servo=23 --check   # --param KEY=VALUE (a number, repeatable): the silent servo of servo_silent (default 22; 21, 23, 32 are tested)
 python emu/run.py --scenario leg_stuck --check          # the three servos of one leg silent: the margin is reported, not judged
-make -C emu runs                                        # all five scenarios into build/runs/ (the Makefile's `check` does this, then builds the site with them)
+make -C emu runs                                        # all six scenarios into build/runs/ (the Makefile's `check` does this, then builds the site with them)
 ```
 
 `run.py --scenario NAME [--seed N] [--out DIR] [--floor quasi-static] [--started ISO_TIME] [--id ID] [--url URL] [--commit SHA] [--branch NAME] [--check]` runs the C body in the world of `world.py` with `floor.py` under it, without a display, and writes the folder of [the contract](../docs/campaign/run-json.md) (default `build/runs/<run id>/`, the id being `local-<start time>-<scenario>`), then validates it with `check-run-json.py`. A `skip` is not a failure; with `--check` the exit status is 0 only if no check failed and the folder is valid (1 otherwise); `--floor mujoco` says that the second floor is task 2.6 and exits 2. The same scenario and seed give the same `trace.json` byte for byte, and the same `run.json` once `--started` is fixed. A run of 14 s of emulated time takes about 5 s. `--id`, `--url`, `--commit` and `--branch` are what CI gives to name its own run (`--id` replaces `local-<start time>-<scenario>`; `--url` fills `run.url`, `null` otherwise).

@@ -4,13 +4,13 @@
 
 It is the contract between the emulator ([task 2.12](tasks.md)), which writes a run, and the report site ([task 2.13](tasks.md)), which replays it. The log of the real robot will be written in the same format in phase 5, so that a real walk is replayed by the same site. It follows the pattern of [bro's contract](https://github.com/gdassori/bro/blob/main/docs/campaign/run-json.md) and keeps its names wherever the same thing is meant; [what differs](#where-it-differs-from-bros) is at the end. The reasons are in the [emulator design](../emulation.md#a-run).
 
-The writer may add fields; it may not rename the ones listed here or change their meaning. The reader ignores the fields it does not know. The validator is [`emu/check-run-json.py`](../../emu/check-run-json.py); a synthetic run for the tests of the site is written by [`emu/site/make-fixture.py`](../../emu/site/make-fixture.py).
+The writer may add fields; it may not rename the ones listed here or change their meaning. A run made before a field was added stays valid and is replayed as it was: the additions of [the senses](#the-senses) are all optional together. The reader ignores the fields it does not know. The validator is [`emu/check-run-json.py`](../../emu/check-run-json.py); a synthetic run for the tests of the site is written by [`emu/site/make-fixture.py`](../../emu/site/make-fixture.py).
 
 ## The folder of a run
 
 | File | Holds | Size |
 |---|---|---|
-| `run.json` | who ran what and what came out of it: the run, the robot, the checks, the timeline, the series | under 200 KB for a minute |
+| `run.json` | who ran what and what came out of it: the run, the robot, the checks, the timeline, the series | under 200 KB for a minute, under 350 KB with the [senses](#the-senses) |
 | `trace.json` | where the body and every joint were, 20 times a second | about 0.5 MB for a minute of walking; the limit is 1 MB |
 | `console.log` | what the body printed, as UTF-8 text; it may be empty but the file is there | |
 
@@ -94,6 +94,7 @@ A small complete example (it goes with the example of the trace below; a real ru
 | `timeline[].actor` | string | | `env` (the fake world acts: a person, the floor, an injected fault), `host` (the server or the scenario gives a command), `body` (the robot does something). |
 | `timeline[].part` | string | | The piece it belongs to. |
 | `timeline[].what` | string | | One line of text. |
+| `senses` | object | | Optional: present if the run records the [senses](#the-senses). `feet_range_kpa`, `touch_on_kpa`, `touch_off_kpa`: the end of the scale of the pressure sensors and the two thresholds of the touch, in kPa. |
 | `series` | object | | One entry for each series, by name. May be empty. |
 | `series.NAME.unit` | string | | Unit of the values (`mm`, `V`, `%`, `state`, ...). |
 | `series.NAME.part` | string | | The piece it belongs to. |
@@ -115,7 +116,7 @@ Names the emulator writes (a writer may add others; the site draws what it finds
 | `bus_a_failed`, `bus_b_failed` | count | Failed packets since the start. |
 | `voltage`, `power` | V, W | At the battery. |
 
-The design also lists the command in force, the pose, the scrub and the force on each foot: they are series with their own names, and a series may be missing.
+A run that records the senses has more: see [the senses](#the-senses). The design also lists the command in force, the pose, the scrub and the force on each foot: they are series with their own names, and a series may be missing.
 
 ### The `part` field
 
@@ -208,6 +209,26 @@ A complete example of two frames of a body lying on its belly (the first is abso
 }
 ```
 
+## The senses
+
+Task 2.18 gave the body eight pressure sensors (one under each foot) and an inertial sensor ([D13](design.md#d13-the-senses-are-in-the-software-before-they-are-in-the-hardware)). A run that records them has the block `senses` in `run.json` and, all together, the series and the trace fields below; a run with none of it is valid and the site draws it as before. The values are the ones the body computes from the readings of the fake sensors (the pressures over their zero, the touch, the centre of pressure, the attitude), next to what the floor says.
+
+| Where | Name | Unit | Meaning |
+|---|---|---|---|
+| series | `pressure_NAME` (one for each leg, `pressure_L1` to `pressure_R4`) | kPa | The pressure of the foot over its zero, as the body has it. Part `feet`. |
+| series | `cop_x`, `cop_y` | mm | The centre of pressure as sensed, in the body frame (x forward, y left); `null` where it is not valid. Part `stability`. |
+| series | `cop_valid` | flag | 1 where the centre of pressure as sensed is valid (the pressures are enough), else 0. |
+| series | `cop_floor_x`, `cop_floor_y` | mm | The centre of pressure of the floor itself, in the body frame: the places of the feet that bear weight, weighted by their forces; `null` where nothing bears weight. |
+| series | `roll_sensed`, `pitch_sensed` | deg | Roll and pitch as the inertial sensor gives them (the true ones are in `pose` of the trace). Part `body`. |
+| trace field | `touch_sensed` (8, not delta) | flag | The touch of each foot as the body senses it (the pressure, or the load of the servos where the sensor is not trusted): 0 or 1. |
+| trace field | `trusted` (8, not delta) | flag | 1 if the sensor of the foot is trusted, 0 if the body doubts it: 0 or 1. |
+| trace field | `cop_sensed` (3, not delta) | | `valid` (0 or 1), then `x, y` of the centre of pressure as sensed, in the room, in tenths of a millimetre (zeros where it is not valid). |
+| trace field | `pressure_sensed` (8, not delta) | 0.01 kPa | The pressure of each foot over its zero, as the body has it (the site colours the feet with it). Negative values are noise below the zero. |
+| trace field | `at_end_of_scale` (8, not delta) | flag | 1 if the reading of the sensor of the foot is at the end of its scale (the pressure is then at least `feet_range_kpa` less the zero and means "at least this much"). |
+| timeline | `sensor of foot NAME is not trusted`, `sensor of foot NAME is trusted again` | | Events of the body, part `feet`, at the instant the body stops trusting a sensor and the instant it trusts it again. The text is exact: the validator reads it. All the sensors are trusted at the start. |
+
+The five trace fields come after the others in `layout`, together or not at all. The series are sampled like the others (10 a second); the trace fields are in every frame.
+
 ## `console.log`
 
 Plain UTF-8 text: what the body printed, one line each, in order. It may be empty, and the file must exist. The site shows it as it is.
@@ -231,6 +252,7 @@ Plain UTF-8 text: what the body printed, one line each, in order. It may be empt
 - `trace.rate_hz` is 20; `frame_count` is the number of frames; every frame is an array of integers with exactly the length the layout declares; frame `i` has `t_ms` equal to `i * 50`.
 - Every touch flag and every `people_present` flag is 0 or 1; the number of vertices of the support polygon is between 0 and `max_support`.
 - The duration of the trace, `(frame_count - 1) / 20` seconds, equals `run.duration_s` within one frame (50 ms).
+- The senses, if the run records them: the block `senses` has its three positive numbers; the series of the table above are all there with their unit; the five trace fields are there together with their size, and only if `senses` is; their flags are 0 or 1; the events of trust name a leg of the robot and alternate for each foot (not trusted, then trusted again), and the last one of each foot agrees with the `trusted` flag of the last frame.
 
 The validator does not check the physics (that the legs are as long as they say, that a foot on the floor stands still): they are checks of the scenario, and the tests of the fixture check them for the fixture.
 
@@ -238,12 +260,13 @@ The validator does not check the physics (that the legs are as long as they say,
 
 ## The fixture
 
-`python emu/site/make-fixture.py OUT_DIR --variant walk|walk-failed|empty [--seconds N] [--seed S] [--started TIME]` writes a synthetic run, for the tests of the site. It is not the emulator: its geometry is its own (a leg is three segments in a vertical plane), it reads the lengths and the mounts from the parameter file, and it only has to look like a walk and be self-consistent.
+`python emu/site/make-fixture.py OUT_DIR --variant walk|walk-failed|empty|walk-senses [--seconds N] [--seed S] [--started TIME]` writes a synthetic run, for the tests of the site. It is not the emulator: its geometry is its own (a leg is three segments in a vertical plane), it reads the lengths and the mounts from the parameter file, and it only has to look like a walk and be self-consistent.
 
 | Variant | What it holds |
 |---|---|
 | `walk` | The body stands up, walks about 2 m on an alternating gait (four feet down, four in the air, with a moment of eight down at each change), sits down. All checks pass. A person crosses the room. |
 | `walk-failed` | The same, with a foot (R3) that slips 14 mm on the floor: the check `no-slip` fails, and the timeline has the event. |
+| `walk-senses` | The `walk`, with the senses: the hose of foot L2 leaks halfway; its sensed touch drops out for 0.4 s (the sensed touch and the floor's disagree), then its sensor is not trusted and its touch is the floor's again. |
 | `empty` | Three frames, no series, no event, one skipped check. Still valid. |
 
 The same arguments give the same bytes, except the volatile fields; `--started` fixes those too. A walk of one minute (`--seconds 60`) has a `trace.json` of about 0.5 MB.

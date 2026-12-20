@@ -119,6 +119,15 @@ def clusters(items, gap):
     return [(sum(x for x, _ in g) / len(g), " ".join(nm for _, nm in g)) for g in groups]
 
 
+def sensed_attrs(sn, i, true_touch):
+    """The attributes of a foot that carry what the body senses: the touch as sensed, the trust, a disagreement with the
+    floor, the end of the scale, and the pressure as a share of the scale (--p, 0 to 1) that style.css turns into a red."""
+    p = max(0.0, min(1.0, sn["kpa"][i] / sn["range"]))
+    return {"data-sensed": "1" if sn["touch"][i] else "0", "data-trusted": "1" if sn["trusted"][i] else "0",
+            "data-dis": "1" if bool(sn["touch"][i]) != bool(true_touch) else "0", "data-full": "1" if sn["full"][i] else "0",
+            "style": "--p:%.2f" % p}
+
+
 def scene(view, F, mode, room, trail, names):
     """The attributes of every element of a view at one instant: {key: {attribute: text}}.
     trail: the (x, y) of the body at the frames up to this one. names: the leg names in the order of the trace."""
@@ -133,7 +142,18 @@ def scene(view, F, mode, room, trail, names):
         for k in range(3):
             out["j-%s-%d" % (nm, k)] = {"cx": fmt(pts[k][0]), "cy": fmt(pts[k][1])}
         out["foot-" + nm] = {"cx": fmt(pts[3][0]), "cy": fmt(pts[3][1]), "data-touch": t}
+        sn = F.get("sensed")
+        if sn is not None:      # the senses: the foot is coloured by its sensed pressure (style.css, "the senses")
+            out["foot-" + nm].update(sensed_attrs(sn, i, F["touch"][i]))
         feet_px.append((pts[0], pts[3]))
+    sn = F.get("sensed")
+    if sn is not None and view == "top":     # the senses: the touch as sensed beside each foot, the centre of pressure as sensed
+        if sn["cop"]:
+            qx, qy = v.xy((sn["cop"][0], sn["cop"][1], 0))
+            out["cop-d"] = {"d": "M%s %sL%s %sL%s %sL%s %sZ" % (fmt(qx), fmt(qy - 7), fmt(qx + 7), fmt(qy), fmt(qx), fmt(qy + 7), fmt(qx - 7), fmt(qy)),
+                            "display": "inline"}
+        else:
+            out["cop-d"] = {"d": "M0 0", "display": "none"}
     # body: the belly, and in the other views the coxa points too (they hold the height of the plates)
     bp = [v.xy(p) for p in F["corners"]]
     if view != "top":
@@ -245,7 +265,7 @@ def esc(t):
     return t.replace("&", "&amp;").replace("<", "&lt;").replace('"', "&quot;")
 
 
-def elements(view, legs, max_people):
+def elements(view, legs, max_people, senses=False):
     """[(tag, class, key, static attributes)] of a view. legs: [(name, far)] in the order of the trace."""
     els = []
 
@@ -286,6 +306,8 @@ def elements(view, legs, max_people):
         els.append(("text", "lblf" if far else "lbl", "lab-%d" % k, {}))
     els.append(("circle", "com", "com-c", {"r": "5"}))
     els.append(("path", "comx", "com-x", {}))
+    if senses and view == "top":
+        els.append(("path", "cop", "cop-d", {}))
     if view == "top":
         els.append(("path", "arr", "heading", {}))
         for k in range(max_people):
@@ -307,7 +329,7 @@ def view_svg(view, F, mode, room, trail, names, far_of, max_people, aria, uid=""
          '<rect class="panel" width="%d" height="%d" rx="8"/>' % (W, H),
          '<g clip-path="url(#clip-%s%s)">' % (uid, view)]
     used = set()
-    for tag, cls, key, static in elements(view, legs, max_people):
+    for tag, cls, key, static in elements(view, legs, max_people, F.get("sensed") is not None):
         if key == "scale-bar":          # the bar and its words are one entry of the scene
             at = dict(static, d=sc["scale"]["d"])
             used.add("scale")

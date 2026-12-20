@@ -30,6 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import brodylib as bl  # noqa: E402
 import floor as floor_mod  # noqa: E402
+import senserec  # noqa: E402
 import world as world_mod  # noqa: E402
 
 FRAME_US = 50_000                # a frame of the trace every 50 ms (20 a second)
@@ -107,6 +108,7 @@ class Sim:
         self.ticks = []              # one row for each step of the floor, see _floor_step
         self.frames = []             # (t_us, FloorState, battery volts, total amps) every 50 ms
         self.floor_events = []       # (t_us, text, part)
+        self.sense = senserec.SenseLog(w)   # what the senses said, kept for the run (emu/senserec.py)
         self._step_floor(w.angles())  # the state at t = 0
         self.t_end_us = 0
         self.params = {}             # --param key=value of run.py, for a scenario that takes parameters
@@ -133,8 +135,10 @@ class Sim:
         self.ticks.append((t, lim, scrub, st.margin, amps))
         for text in st.events:
             self.floor_events.append((t, text, _event_part(text)))
+        self.sense.record_tick(t, st)
         if t % FRAME_US == 0:
             self.frames.append((t, st, self.battery_v, amps))
+            self.sense.record_frame(t, st)
         return st.joint_torque
 
     # --- the script ------------------------------------------------------------------------------------
@@ -241,6 +245,8 @@ def contract_timeline(sim):
             add(t, "body", "power", "power %s" % ("on" if e["on"] else "off"))
         elif what == "fault":
             add(t, "env", "servo" if "servo" in e["text"] else "system", e["text"])
+    for t, leg, trusted in sim.sense.trust_changes():
+        add(t, "body", "feet", "sensor of foot %s is %s" % (w.legs[leg]["name"], "trusted again" if trusted else "not trusted"))
     for t, text, part in sim.floor_events:
         if t:                        # what the floor says at t = 0 is the body being put down, not an event
             add(t, "env", part, text)
@@ -256,6 +262,7 @@ class Run:
         self.duration = sim.t_end_us / 1e6
         self.ticks = sim.ticks
         self.frames = sim.frames
+        self.sense = sim.sense
         s = sim.world.series
         self.t_series = [t / 1e6 for t in s["t_us"]]
         self.timeline = contract_timeline(sim)

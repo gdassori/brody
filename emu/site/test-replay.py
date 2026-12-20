@@ -368,8 +368,9 @@ def replay_tests(br, base, site, rid, person=True):
                 st = br.eval("""(function(){var svg=document.querySelector('svg[data-view=%s]'),o={};
                   %s.forEach(function(n){var e=svg.querySelector('[data-e="foot-'+n+'"]'),c=getComputedStyle(e);
                   o[n]=[e.getAttribute('data-touch'),c.fill,c.stroke];});return o;})()""" % (js_str(view), json.dumps(names)))
+                sensed_run = F.get("sensed") is not None   # then the fill is the pressure as sensed: senses_tests judges it
                 bad = [nm for k, nm in enumerate(names)
-                       if (st[nm][0] != ("1" if F["touch"][k] else "0")) or ((st[nm][1] == st[nm][2]) != bool(F["touch"][k]))]
+                       if (st[nm][0] != ("1" if F["touch"][k] else "0")) or (not sensed_run and (st[nm][1] == st[nm][2]) != bool(F["touch"][k]))]
                 check(not bad, "%s: touching feet are full discs, feet in the air are rings" % tag, "wrong: %s" % bad)
                 # the whole drawing equals the Python one
                 trail = [(f["pos"][0], f["pos"][1]) for f in frames[:i + 1:2]]
@@ -561,6 +562,125 @@ def nojs_tests(br, base, site, rid, failed):
         br.call("Emulation.setScriptExecutionDisabled", value=False)
 
 
+RGB = re.compile(r"-?\d+(?:\.\d+)?")
+
+
+def rgb(text):
+    """The three numbers of a computed colour, 0 to 255 (rgb(...) or color(srgb ...))."""
+    v = [float(x) for x in RGB.findall(text)[:3]]
+    return [x * 255 if "srgb" in text else x for x in v]
+
+
+def dist(a, b):
+    return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+
+def senses_tests(br, base, site, rid, plain=None):
+    """A run that records the senses: in every view a foot that touches as sensed is red, the redder the more pressure
+    it senses (one scale, 0 to the end of the sensor's), a foot that does not is a ring, a sensor that is not trusted is
+    dashed and not red, a disagreement with the floor has an orange outline; the legend, the table of the pressures, the
+    centre of pressure, the charts; the same without script; a run without senses has none of it."""
+    r = load(site, rid)
+    frames, names, room = r.frames(), r.trace["legs"], proj.room_fit(r.frames())
+    lost = [(e["t"], e["what"]) for e in r.run["timeline"] if e["what"].endswith("is not trusted")]
+    check(bool(lost), "[%s] the run with senses has an event of a sensor that stops being trusted" % rid)
+    t_lost = lost[0][0] if lost else r.duration / 2
+    leg = lost[0][1].split()[3] if lost else names[0]
+    dis = next((i / 20.0 for i, F in enumerate(frames) if any(bool(F["touch"][k]) != bool(F["sensed"]["touch"][k]) for k in range(8))), None)
+    check(dis is not None, "[%s] the run has an instant where the sensed touch and the floor's disagree" % rid)
+    walking = next((i / 20.0 for i, F in enumerate(frames) if sum(F["sensed"]["touch"]) == 4 and max(F["sensed"]["kpa"]) > 12), 1.0)
+    instants = [0.0, walking, round((t_lost + 1.0) * 20) / 20] + ([dis] if dis is not None else [])
+    br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
+    br.goto(base + "run/%s.html" % rid)
+    seen = {"red": 0, "ring": 0, "bad": 0, "dis": 0}
+    for t in instants:
+        i = r.frame_index(t)
+        F = frames[i]
+        trail = [(f["pos"][0], f["pos"][1]) for f in frames[:i + 1:2]]
+        for view in proj.VIEWS:
+            br.eval("brodyReplay.setMode('follow'); brodyReplay.seek(%r)" % t)
+            want = {k: v for k, v in proj.scene(view, F, "follow", room, trail, names).items() if k.startswith(("foot-", "cop-"))}
+            have = br.eval("brodyReplay.scene(%s, %r, 'follow')" % (js_str(view), t))
+            diffs = [k for k in want if k not in have or any(a not in have[k] or not numeric_close(str(want[k][a]), str(have[k][a])) for a in want[k])]
+            check(not diffs, "senses, view %s at %.2f s: the script computes the pressure, the trust and the marks that proj.py computes" % (view, t), "differs: %s" % diffs[:3])
+        dom = br.eval("""(function(){var o={},bg=getComputedStyle(document.body).backgroundColor;
+          Array.prototype.forEach.call(document.querySelectorAll('svg[data-view] .foot'),function(e){var c=getComputedStyle(e),v=e.closest('svg').getAttribute('data-view'),n=e.getAttribute('data-e').slice(5);
+          (o[v]=o[v]||{})[n]=[e.getAttribute('data-sensed'),e.getAttribute('data-trusted'),e.getAttribute('data-dis'),c.fill,c.stroke,c.strokeDasharray,e.getAttribute('data-touch')];});
+          return {feet:o,bg:bg,panel:getComputedStyle(document.querySelector('svg[data-view=top] .panel')).fill};})()""")
+        bgc = rgb(dom["bg"])
+        for view, feet in dom["feet"].items():
+            check(len(feet) == 8, "senses, view %s at %.2f s: eight feet" % (view, t))
+            ok_f = [(F["sensed"]["kpa"][k], rgb(feet[nm][3]), nm) for k, nm in enumerate(names)
+                    if feet[nm][0] == "1" and feet[nm][1] == "1" and feet[nm][2] == "0"]
+            for p, col, nm in ok_f:
+                check(dist(col, bgc) > 20 and col[0] > col[2] + 25 and col[0] >= col[1], "senses, view %s at %.2f s: foot %s with %.1f kPa is red" % (view, t, nm, p),
+                      "fill %s" % col)
+            ok_f.sort()
+            grows = all(dist(b[1], bgc) >= dist(a[1], bgc) - 2 for a, b in zip(ok_f, ok_f[1:]))
+            check(grows, "senses, view %s at %.2f s: the redness grows with the pressure (%s)" % (view, t, ", ".join("%.1f" % x[0] for x in ok_f)))
+            if len(ok_f) >= 2 and ok_f[-1][0] - ok_f[0][0] > 3.0:
+                check(dist(ok_f[-1][1], bgc) > dist(ok_f[0][1], bgc) + 8, "senses, view %s at %.2f s: %.1f kPa is redder than %.1f kPa" % (view, t, ok_f[-1][0], ok_f[0][0]))
+            seen["red"] += len(ok_f)
+            rings = [nm for nm in names if feet[nm][0] == "0" and feet[nm][1] == "1" and feet[nm][2] == "0"]
+            check(all(dist(rgb(feet[nm][3]), bgc) < 3 for nm in rings), "senses, view %s at %.2f s: a foot with no touch sensed is a ring (the fill of the page)" % (view, t))
+            seen["ring"] += len(rings)
+            untr = [nm for nm in names if feet[nm][1] == "0"]
+            check(all(feet[nm][5] != "none" and rgb(feet[nm][4])[0] < 200 or rgb(feet[nm][4])[2] > rgb(feet[nm][4])[0] for nm in untr),
+                  "senses, view %s at %.2f s: a sensor that is not trusted is dashed and not red" % (view, t), str([feet[nm][3:6] for nm in untr][:1]))
+            seen["bad"] += len(untr)
+            ds = [nm for nm in names if feet[nm][2] == "1"]
+            ordinary = next((nm for nm in names if feet[nm][0] == "1" and feet[nm][1] == "1" and feet[nm][2] == "0"), None)
+            check(all(ordinary is None or feet[nm][4] != feet[ordinary][4] for nm in ds), "senses, view %s at %.2f s: a disagreement with the floor has an outline of its own" % (view, t))
+            seen["dis"] += len(ds)
+    check(all(seen[k] > 0 for k in seen), "senses: the instants tested show red feet, rings, a sensor not trusted and a disagreement", str(seen))
+    br.eval("brodyReplay.seek(%r)" % instants[0])
+    top = br.eval("""(function(){var svg=document.querySelector('svg[data-view=top]');return {cop:getComputedStyle(svg.querySelector('.cop')).display,
+      legend:document.querySelectorAll('.legend').length,ticks:(document.querySelector('.lticks')||{}).textContent,
+      scale:getComputedStyle(document.querySelector('.lscale')).backgroundImage.indexOf('gradient')>=0,
+      head:Array.prototype.map.call(document.querySelectorAll('table.servos thead th'),function(h){return h.textContent;})};})()""")
+    end = r.run["senses"]["feet_range_kpa"]
+    check(top["legend"] == 1 and ("%g kPa" % end) in top["ticks"] and top["scale"], "senses: the legend with the scale 0 to %g kPa is there" % end, str(top["ticks"]))
+    check("Pressure" in top["head"], "senses: the table of the legs has a column of pressure")
+    for t in instants:
+        br.eval("brodyReplay.seek(%r)" % t)
+        txt = br.eval("(function(){var o={};Array.prototype.forEach.call(document.querySelectorAll('[data-r]'),function(e){o[e.getAttribute('data-r')]=e.textContent;});return o;})()")
+        bars = br.eval("(function(){var o={};Array.prototype.forEach.call(document.querySelectorAll('[data-w^=pw-]'),function(e){o[e.getAttribute('data-w')]=e.style.width;});return o;})()")
+        want_txt, want_w = replay.readings(r, t)
+        check(all(txt["pr-" + nm] == want_txt["pr-" + nm] and bars["pw-" + nm] == want_w["pw-" + nm] + "%" and txt["ft-" + nm] == want_txt["ft-" + nm] for nm in names),
+              "senses at %.2f s: the table gives each foot its pressure in kPa and a bar, as replay.py computes" % t, str(txt.get("pr-" + leg)))
+    br.eval("brodyReplay.seek(%r)" % instants[2])
+    check("not trusted" in br.eval("document.querySelector('[data-r=\"ft-%s\"]').textContent" % leg), "senses: the table says that the sensor of foot %s is not trusted" % leg)
+    ev = br.eval("Array.prototype.some.call(document.querySelectorAll('[data-ev] li'),function(l){return /is not trusted/.test(l.textContent);})")
+    check(ev, "senses: the timeline lists the event of a sensor that is not trusted")
+    ch = br.eval("""(function(){var f=Array.prototype.filter.call(document.querySelectorAll('.chart'),function(c){return /Pressure of the feet/.test(c.textContent);});
+      return {n:f.length,marks:f.filter(function(c){return c.querySelector('line.mark')&&/end of the scale/.test(c.textContent);}).length,
+      lines:f.map(function(c){return c.querySelectorAll('polyline.ln').length;})};})()""")
+    check(ch["n"] == 2 and ch["marks"] == 2 and all(n >= 4 for n in ch["lines"]), "senses: two charts hold the eight pressures with the end of the scale marked", str(ch))
+    # without scripts: the first instant has the same colours
+    br.call("Emulation.setScriptExecutionDisabled", value=True)
+    try:
+        br.goto(base + "run/%s.html" % rid, ready=None)
+        info = br.eval("""(function(){var o={},bg=getComputedStyle(document.body).backgroundColor;
+          Array.prototype.forEach.call(document.querySelectorAll('[data-views] svg[data-view]'),function(s){o[s.getAttribute('data-view')]=
+          Array.prototype.map.call(s.querySelectorAll('.foot'),function(e){return [e.getAttribute('data-sensed'),getComputedStyle(e).fill];});});
+          return {feet:o,bg:bg,legend:document.querySelectorAll('.legend').length,cop:document.querySelectorAll('[data-views] .cop').length,
+          pr:document.querySelectorAll('[data-r^=pr-]').length,marks:document.querySelectorAll('.chart line.mark').length};})()""")
+        F0 = frames[0]
+        check(all(len(v) == 8 for v in info["feet"].values()) and len(info["feet"]) == 4 and info["legend"] == 1 and info["cop"] == 1 and info["pr"] == 8 and info["marks"] >= 2,
+              "[%s] without JavaScript: the eight feet in four views, the legend, the pressures and the end of the scale are there" % rid, str(info["legend"]))
+        want = [("1" if F0["sensed"]["touch"][k] else "0") for k in range(8)]
+        check(all([x[0] for x in v] == want for v in info["feet"].values()), "[%s] without JavaScript: the feet carry the sensed touch of the first instant" % rid)
+        redp = [x for v in info["feet"].values() for x in v if x[0] == "1"]
+        check(all(dist(rgb(x[1]), rgb(info["bg"])) > 20 for x in redp), "[%s] without JavaScript: a foot that touches as sensed is coloured" % rid)
+    finally:
+        br.call("Emulation.setScriptExecutionDisabled", value=False)
+    if plain:
+        br.goto(base + "run/%s.html" % plain)
+        n = br.eval("document.querySelectorAll('[data-sensed],.legend,.cop,[data-r^=pr-]').length")
+        check(n == 0 and "sensed" not in br.eval("document.querySelector('[data-r^=\"ft-\"]').textContent"),
+              "[%s] a run without senses draws and says nothing of them" % plain, str(n))
+
+
 def theme_tests(br, base, rid):
     out = {}
     for scheme in ("light", "dark"):
@@ -678,6 +798,14 @@ def main():
             br.drain(0.3)
             check(not br.problems, "[%s] the page loads and replays without error" % rid, "; ".join(br.problems[:2]))
             nojs_tests(br, base, site, rid, run.first_failure_time() is not None)
+        sensed_id = next((r["id"] for r in index if load(site, r["id"]).has_senses and any(
+            e["what"].endswith("is not trusted") for e in load(site, r["id"]).run["timeline"])), None)
+        if sensed_id:
+            br.problems.clear()
+            senses_tests(br, base, site, sensed_id, next((r["id"] for r in index if not load(site, r["id"]).has_senses), None))
+            check(not br.problems, "[%s] the page with senses loads and replays without error" % sensed_id, "; ".join(br.problems[:2]))
+        else:
+            print("note  no run with a sensor that is not trusted in the site: the senses are not tested in the browser")
         theme_tests(br, base, walk)
         phone_tests(br, base, walk)
         br.problems.clear()
