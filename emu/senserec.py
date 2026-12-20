@@ -38,16 +38,19 @@ class SenseLog:
 
     def record_tick(self, t_us, st):
         s = self._status()
+        # the attitude the floor gives against true vertical (on a ramp, not the pose of the plate), else the pose
+        att = getattr(st, "att", None)
+        roll_t, pitch_t = (float(att[0]), float(att[1])) if att is not None else (float(st.pose[5]), float(st.pose[4]))
         true_mask = sum(1 << i for i in range(N_FEET) if st.touch_feet[i])
         cs = self.world.body.status()
         contact = sum(1 << i for i in range(N_FEET) if cs.contact[i])
         if s is None:
-            self.ticks.append((t_us, true_mask, 0, 0xFF, 0.0, 0.0, float(st.pose[5]), float(st.pose[4]), contact))
+            self.ticks.append((t_us, true_mask, 0, 0xFF, 0.0, 0.0, roll_t, pitch_t, contact))
             return
         touch = sum(1 << i for i in range(N_FEET) if s.touch[i])
         trusted = sum(1 << i for i in range(N_FEET) if s.trusted[i])
         self.ticks.append((t_us, true_mask, touch, trusted, s.roll_rad if s.have & 2 else 0.0,
-                           s.pitch_rad if s.have & 2 else 0.0, float(st.pose[5]), float(st.pose[4]), contact))
+                           s.pitch_rad if s.have & 2 else 0.0, roll_t, pitch_t, contact))
 
     def record_frame(self, t_us, st):
         s = self._status()

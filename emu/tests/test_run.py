@@ -204,7 +204,7 @@ FIXTURE_SHA = {
     "walk-failed": ("58005c7f0dddb3e8e7ef07212368784e3044bd2468265fc947e670c0b279ba66",
                     "3e95fb5c8fd57e85cb015223b0feea4556810631de558a0068da97e573a43fd4",
                     "00846444c951243a6f4ca1b259aa9168b752bf95351cfc37f2ba34220ccfc899"),
-    "walk-senses": ("9121adf0300bbf77acd1a7449e51d7d1ed1301a4037cd0fa37e419d1fbb1a4e9",   # added with the senses (task 2.18, part b)
+    "walk-senses": ("95adcdacbd3fddac1baacf0bb023b2168bdb804b80ad4560b7f903f1037668e8",   # added with the senses (task 2.18, part b)
                     "c260f6b3151a2416c4955ba7cf6efa420ca2b3ac6a816e07527ed11ae524286e",
                     "0780189641ff15901ee8f31905ee714300b1b2d087f58207c4fb7900eda2f359"),
     "empty": ("c3f141073ae61ff4cb355d17364efde1c1a6951ea3dee8191a89aa4b129d126f",
