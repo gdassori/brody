@@ -298,6 +298,7 @@ Not in the plan. Each would be a new decision of phase 1.
 - Touch: feeling a caress or a pat from the load on the legs or from the inertial sensor, as one more thing that makes the bond grow.
 - A place where the robot charges by itself.
 - A map of the home and "go to the kitchen".
+- Small hops. The user, 2026-12-21: "riusciremo a fare piccoli salti ?", "servirebbero dei pistoncini ?". By a hand estimate, not checked, the servos are too slow more than too weak: leaving the floor by 1 cm asks about 0.45 m/s at the feet, near what a leg gives with no load. First step, with no hardware: a scenario `hop` on the second floor (task 2.6), which reads how far the body leaves the floor and what the landing does to the servos. If real hops are wanted: springs in the legs, loaded slowly by the servos and released by a latch, rather than pistons, which need compressed air on board.
 - Six legs as a lighter second body.
 - The cluster of 32 ESP32, as a project of its own.
 
