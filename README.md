@@ -48,7 +48,6 @@ Every value is the plan's choice, not a measurement. Where the user has not answ
 | [The drawing](docs/drawing/index.html) | The robot in three views with dimensions, the 24 joints, the components, power and data, the bill of materials, the software and its licenses. Generated from [`params/robot.toml`](params/robot.toml). |
 | [Hardware](docs/hardware.md) | The parts with their sources, the mass budget, the budget and the three purchases. |
 | [The story of the idea](project.md) | The chat where the idea was born, and what the check corrected. |
-| [`idea.txt`](idea.txt) | The chat itself, as it was saved. |
 
 ## brody and bro
 

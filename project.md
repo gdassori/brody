@@ -2,7 +2,7 @@
 
 # The story of the idea
 
-This page has three parts. The first summarises the chat in [`idea.txt`](idea.txt) as it was, on 2026-12-20. The second says what the check of the plan corrected. The third is what the user added while the plan was being written. The chat is a chat with a search assistant, in Italian; the user's own words are quoted as written, with a gloss in parentheses.
+This page has three parts. The first summarises the chat where the idea was born, on 2026-12-20. The second says what the check of the plan corrected. The third is what the user added while the plan was being written. The chat is a chat with a search assistant, in Italian; the user's own words are quoted as written, with a gloss in parentheses.
 
 ## Part one: the chat
 
@@ -43,4 +43,4 @@ On the same day, to the session that was writing the plan: "brody deve sviluppar
 
 Later on the same day, with the plan in hand, the user asked for a place to work before the hardware exists: "ok, aggiungiamo un emulatore su cui lavorare, con rendering 2d in diversi piani di prospettiva e replay run da CI tipo 'bro'", then "voglio che iniziamo a lavorare anche senza hardware" and "se necessario usiamo anche 2 o piu' ESP32". The plan answers with [the emulator](docs/campaign/design.md#the-emulator): fake servos, fake buses and a fake floor under the real code, every run drawn in three flat views and replayed in the browser, as bro does with its camera. One controller stays the starting point, and a second one is added if a measurement asks for it.
 
-See also: [The idea](docs/campaign/proposal.md) · [The design](docs/campaign/design.md) · [The plan](docs/campaign/tasks.md) · [`idea.txt`](idea.txt)
+See also: [The idea](docs/campaign/proposal.md) · [The design](docs/campaign/design.md) · [The plan](docs/campaign/tasks.md)

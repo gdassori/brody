@@ -8,7 +8,7 @@ The camera stays what it is in bro: the head. brody adds nothing to it and chang
 
 ## Where the idea comes from
 
-The idea was born in a chat with a search assistant on 2026-12-20 ([`idea.txt`](../../idea.txt), summarised in [`project.md`](../../project.md)). It started from a cluster of 32 ESP32 on one board and ended as "Spider-Bro": a spider with 24 servos, one ESP32 for each servo, a custom octagonal board and bro's camera as the head, for an estimated 1,125 € (about 1,150 € in its last summary).
+The idea was born in a chat with a search assistant on 2026-12-20 (summarised in [`project.md`](../../project.md)). It started from a cluster of 32 ESP32 on one board and ended as "Spider-Bro": a spider with 24 servos, one ESP32 for each servo, a custom octagonal board and bro's camera as the head, for an estimated 1,125 € (about 1,150 € in its last summary).
 
 This plan keeps the spider and the head, and replaces the rest. What changes and why is in the [design](design.md#what-is-kept-and-what-is-dropped).
 

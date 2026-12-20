@@ -16,7 +16,7 @@ brody is a walking base with eight legs that carries [bro](https://github.com/gd
 
 ## What is kept and what is dropped
 
-The first idea is the chat in [`idea.txt`](../../idea.txt). This is what happened to each part of it.
+The first idea is the chat summarised in [the story of the idea](../../project.md). This is what happened to each part of it.
 
 | In the chat | In brody | Why |
 |---|---|---|
@@ -470,7 +470,6 @@ One round, on 2026-12-20. The addresses of the sources and the date of each read
 .
 ├── README.md                  the home page
 ├── project.md                 the story of the idea
-├── idea.txt                   the chat where the idea was born
 ├── .github/workflows/         the checks and the emulator's runs in CI
 ├── docs/
 │   ├── hardware.md            the parts, the masses, the budget, the three purchases
