@@ -24,6 +24,7 @@ def load(path=None):
         fn.argtypes = []
     _declare_kin(lib)
     _declare_bus(lib)
+    _declare_body(lib)
     return lib
 
 
@@ -221,3 +222,135 @@ class Bus:
         out = ServoState()
         st = self.lib.brody_bus_get_state(self.ptr, i, ctypes.byref(out))
         return st, (out if st in (BUS_OK, BUS_ERR_SERVO) else None)
+
+
+# --- the posture sequences of the core (core/include/brody/posture.h) ----------------------------------
+
+def sequence_duration(lib=None):
+    lib = lib or load()
+    lib.brody_sequence_duration.restype = ctypes.c_float
+    lib.brody_sequence_duration.argtypes = []
+    return lib.brody_sequence_duration()
+
+
+def sequence_goals(u, lib=None):
+    """The 24 joint angles (rad, index 3 * leg + joint) at time u of the standing-up sequence: u = 0 is the rest
+    pose, u = sequence_duration() the standing pose."""
+    lib = lib or load()
+    lib.brody_sequence_goals.restype = ctypes.c_int
+    lib.brody_sequence_goals.argtypes = [ctypes.c_float, ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_float)]
+    q = (ctypes.c_float * 24)()
+    assert lib.brody_sequence_goals(u, q, None) == 0
+    return list(q)
+
+
+def servo_steps(angles, lib=None):
+    """Servo number -> step for 24 joint angles (the servo number of brody_legs[] in params.h order, as in model.json)."""
+    lib = lib or load()
+    from model import load as load_model
+    legs = load_model()["legs"]
+    return {leg["servos"][j]: lib.brody_servo_step_from_angle(i, j, angles[3 * i + j])
+            for i, leg in enumerate(legs) for j in range(3)}
+
+
+# --- the body (body/include/brody/body.h) --------------------------------------------------------------
+
+# brody_state
+(STATE_REST, STATE_STANDING_UP, STATE_STANDING, STATE_WALKING, STATE_SITTING_DOWN, STATE_FAULT) = range(6)
+STATE_NAMES = ["rest", "standing up", "standing", "walking", "sitting down", "fault"]
+# brody_msg_in_kind
+MSG_NONE, MSG_HELLO, MSG_STAND, MSG_SIT, MSG_TWIST, MSG_POSE, MSG_STOP = range(7)
+# brody_msg_out_kind
+MSG_STATE, MSG_TELEMETRY, MSG_EVENT = 1, 2, 3
+# brody_report
+(REPORT_NONE, REPORT_STAND_REFUSED, REPORT_SIT_REFUSED, REPORT_POSE_REFUSED, REPORT_EDGE, REPORT_IDLE_TIMEOUT,
+ REPORT_LINK_LOST, REPORT_BATTERY_LOW, REPORT_SERVO_FAULT, REPORT_BUS_FAULT, REPORT_TIPPED) = range(11)
+REPORT_NAMES = ["none", "stand_refused", "sit_refused", "pose_refused", "edge", "idle_timeout", "link_lost",
+                "battery_low", "servo_fault", "bus_fault", "tipped"]
+
+
+class MsgIn(ctypes.Structure):
+    _fields_ = [("kind", ctypes.c_int), ("version", ctypes.c_int),
+                ("vx_m_s", ctypes.c_float), ("vy_m_s", ctypes.c_float), ("wz_rad_s", ctypes.c_float),
+                ("z_m", ctypes.c_float), ("roll_rad", ctypes.c_float), ("pitch_rad", ctypes.c_float),
+                ("yaw_rad", ctypes.c_float)]
+
+
+class MsgOut(ctypes.Structure):
+    _fields_ = [("kind", ctypes.c_int), ("time_us", ctypes.c_uint64),
+                ("state", ctypes.c_int), ("moving", ctypes.c_int), ("fault", ctypes.c_int),
+                ("voltage_v", ctypes.c_float), ("hottest_c", ctypes.c_float), ("hottest_servo", ctypes.c_int),
+                ("contact", ctypes.c_uint8 * 8), ("load", ctypes.c_int16 * 8),
+                ("cycle_us", ctypes.c_uint32 * 2), ("failed_packets", ctypes.c_uint32 * 2),
+                ("overruns", ctypes.c_uint32),
+                ("event", ctypes.c_int), ("servo", ctypes.c_int), ("bus", ctypes.c_int)]
+
+
+class LegsStatus(ctypes.Structure):
+    _fields_ = [("state", ctypes.c_int), ("moving", ctypes.c_int), ("torque", ctypes.c_int), ("power", ctypes.c_int),
+                ("fault", ctypes.c_int), ("report_seq", ctypes.c_uint32), ("report", ctypes.c_int),
+                ("report_servo", ctypes.c_int), ("report_bus", ctypes.c_int),
+                ("voltage_v", ctypes.c_float), ("hottest_c", ctypes.c_float), ("hottest_servo", ctypes.c_int),
+                ("contact", ctypes.c_uint8 * 8), ("load", ctypes.c_int16 * 8),
+                ("cycle_us", ctypes.c_uint32 * 2), ("failed_packets", ctypes.c_uint32 * 2),
+                ("overruns", ctypes.c_uint32), ("cycles", ctypes.c_uint32)]
+
+
+_BUS_SEND = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_uint8), ctypes.c_size_t)
+_BUS_RECV = ctypes.CFUNCTYPE(ctypes.c_size_t, ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_uint8), ctypes.c_size_t)
+_NOW_US = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_void_p)
+_POWER = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int)
+_SEND = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(MsgOut))
+
+
+class Machine(ctypes.Structure):
+    """brody_machine: the five functions the body asks of its machine."""
+    _fields_ = [("user", ctypes.c_void_p), ("bus_send", _BUS_SEND), ("bus_recv", _BUS_RECV),
+                ("now_us", _NOW_US), ("power", _POWER), ("send", _SEND)]
+
+
+def _declare_body(lib):
+    vp, sz, u64 = ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint64
+    for name, res, args in (
+            ("brody_body_size", sz, []),
+            ("brody_body_init", None, [vp, ctypes.POINTER(Machine)]),
+            ("brody_body_push", ctypes.c_int, [vp, ctypes.POINTER(MsgIn)]),
+            ("brody_body_run", u64, [vp]),
+            ("brody_body_status", ctypes.POINTER(LegsStatus), [vp])):
+        fn = getattr(lib, name)
+        fn.restype, fn.argtypes = res, args
+
+
+class Body:
+    """The C body (body/) with its machine given as Python callables:
+    bus_send(bus, bytes), bus_recv(bus, max) -> bytes, now_us() -> int, power(on), send(MsgOut)."""
+
+    def __init__(self, bus_send, bus_recv, now_us, power, send, lib=None):
+        self.lib = lib or load()
+        size = self.lib.brody_body_size()
+        self._mem = (ctypes.c_uint64 * ((size + 7) // 8))()
+        self.ptr = ctypes.cast(self._mem, ctypes.c_void_p)
+
+        def c_send(_u, bus, data, n):
+            bus_send(bus, ctypes.string_at(data, n))
+
+        def c_recv(_u, bus, out, mx):
+            got = bus_recv(bus, mx)
+            ctypes.memmove(out, got, len(got))
+            return len(got)
+
+        self._cb = (_BUS_SEND(c_send), _BUS_RECV(c_recv), _NOW_US(lambda _u: now_us()),
+                    _POWER(lambda _u, on: power(on)), _SEND(lambda _u, m: send(m.contents)))
+        self._machine = Machine(None, *self._cb)
+        self.lib.brody_body_init(self.ptr, ctypes.byref(self._machine))
+
+    def push(self, kind, **fields):
+        msg = MsgIn(kind=kind, **fields)
+        return self.lib.brody_body_push(self.ptr, ctypes.byref(msg))
+
+    def run(self):
+        """Run what can be run now; returns the time (us) at which the body wants to be called next."""
+        return self.lib.brody_body_run(self.ptr)
+
+    def status(self):
+        return self.lib.brody_body_status(self.ptr).contents

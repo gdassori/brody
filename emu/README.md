@@ -62,3 +62,22 @@ state = fl.step(angles)              # 24 angles in radians, index 3*leg + joint
 **What it knows and what it does not.** It knows the geometry, the masses, the 1 mm of give at a contact and the unilateral contact. It does not know inertia, impacts, friction, the stiffness of the legs or the play of the gears. A rigid body on more than three points has no single answer: the floor takes the most even sharing. Consequences worth knowing: a leg a few millimetres short does not make the body lean, its foot just stops touching and its load goes to the others; a foot commanded below the floor lifts the body (the floor does not give); the body can rest on a point only if its angles say so. `joint_torque` is the torque needed to hold the pose, not what a moving servo would show. The torque on a femur joint is about 27 % lower than the number of "Torque" in `design.md`, because the leg's own weight (the design leaves it out) takes part of the foot's load off the joint; the foot force alone matches it.
 
 **Estimates** (named constants in `floor.py`, marked `estimate`): the slip threshold (3 mm); the stiffness of a belly corner against a foot (20), which puts the load on the belly when it lies on the floor with its feet; the centre of mass of the body (23 mm above the underside, at the centre in plan); the head sits on the upper plate; a leg part weighs at the middle of its segment, servo included; the largest tilt looked for (60 degrees); the measure of the distance between two poses (100 mm per radian) and the smallest change of pose called a tip (2 mm in it).
+
+## The world of the body (task 2.12)
+
+`world.py` is the loop of the emulator: one virtual clock, the two fake wires, the 24 fake servos, the fake leg hub (the switch of the servos' power and a fuse for each leg) and the C body of `body/`, loaded through `brodylib.py` with its five functions as `ctypes` callbacks. The clock goes from event to event: a byte arriving, the servos' step every 1 ms, the floor's step every 5 ms, the time the body asked for, and the body is also called 100 us after bytes reach its port (an estimate of the interrupt). A minute of standing takes about 3 s of real time. Nothing reads the clock on the wall: the same script gives the same bytes on both wires.
+
+```python
+w = world.World()                   # servos on their belly, power off
+w.send("hello", version=1); w.keep_alive(); w.send("stand")
+w.run_while(lambda w: w.state() == "standing", limit_s=15)
+w.send_at(t_us, "twist", vx_m_s=0.05)
+w.faults.silence(33); w.blow_fuse(3); w.faults.noise("A", 0.0002, rng=w.rng)
+w.run_for(60)
+```
+
+What it records, for the run writer: `w.timeline` (the messages in and out, the power switch; `w.all_timeline()` adds the scripted faults) and `w.series` (every 50 ms: state, voltage, torque, power, overruns, the exchange of each bus counted on the wire, the failed packets of each bus, and load, current, temperature and position of each servo). `w.wire_bytes()` is the bytes of both wires with their times.
+
+**The hook for the floor.** `World(floor=f)`: `f(angles)` is called every 5 ms of virtual time with the 24 joint angles in radians as the servos really are, index `3 * leg + joint` (the order of `brody_legs[]`, the same as the core's). It returns `None`, or 24 torques in kg.cm (positive towards larger positions), set with `Servo.set_external_torque` on joint `3 * leg + joint`. With no floor the servos carry no load.
+
+**Two things made faster, and checked.** `FastWire` is `bus.Wire` at the cost of a packet and not of a byte (about 1.7 million bytes in a minute): the same timing, collisions, noise, counters and exchange measure, a packet delivered once at the end of its last byte, the servos not hearing one another's answers, and the packets of the host framed once for the 12 servos of a wire. `test_fast_wire_is_the_plain_wire` runs the same traffic (with a silent servo, a collision and noise) on both wires and compares the bytes, the counters and every servo's table. A servo that has nothing to do (at its goal, no load, no protection running) is stepped every 20 ms, and wakes at once when it is written to or touched (`World(sleepy_servos=False, fast=False)` turns both off).

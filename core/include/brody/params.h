@@ -58,6 +58,25 @@ enum { BRODY_BUS_A, BRODY_BUS_B };
 #define BRODY_GAIT_MAX_WZ_RAD_S 0.27925268f
 #define BRODY_GAIT_ACCEL_ANG_RAD_S2 0.785398163f
 
+/* Servo: the temperature above which a servo is taken as hot (servo.temperature_operating_max), degrees C. */
+#define BRODY_SERVO_HOT_C 60.0f
+/* Servo: what it waits before it answers, microseconds (servo.answer_delay_ms; an estimate). */
+#define BRODY_SERVO_ANSWER_DELAY_US 300
+
+/* The program of the body (see [bodyctl] of the parameter file). Seconds, milliseconds and counts as in the names. */
+#define BRODY_BODYCTL_TWIST_TIMEOUT_S 0.5f
+#define BRODY_BODYCTL_LINK_TIMEOUT_S 5.0f
+#define BRODY_BODYCTL_TELEMETRY_PERIOD_S 0.1f
+#define BRODY_BODYCTL_POWER_WAKE_MS 100.0f
+#define BRODY_BODYCTL_STAND_WAIT_MAX_MS 500.0f
+#define BRODY_BODYCTL_BUS_FAULT_CYCLES 3
+#define BRODY_BODYCTL_FAULT_CLEAR_CYCLES 25
+#define BRODY_BODYCTL_BATTERY_LOW_V 10.2f
+#define BRODY_BODYCTL_BATTERY_LOW_CYCLES 5
+#define BRODY_BODYCTL_CONTACT_LOAD_PERMILLE 50.0f
+#define BRODY_BODYCTL_BUS_MARGIN_US 500
+#define BRODY_BODYCTL_BUS_RECOVER_US 1200
+
 /* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */
 #define BRODY_MASS_BODY_G 960.0f
 #define BRODY_MASS_HEAD_G 300.0f

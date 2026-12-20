@@ -72,6 +72,21 @@ names = ["A", "B"]        # the two buses; which servos are on which is derived 
 [control]
 period_ms = 20.0          # the control loop (docs/campaign/design.md, "Time on the bus")
 
+[bodyctl]                 # the program of the body: control loop, faults, watchdogs (task 2.12)
+# Sources: "design" = docs/campaign/design.md; "datasheet" = the servo section above; "choice" and "estimate" are task 2.12's own and wait for the real servos (tasks 4.x, 5.x).
+twist_timeout = 0.5       # s, a twist is valid this long (design, "The body protocol")
+link_timeout = 5.0        # s, no message from the server for this long while a session is open (design, "The body protocol")
+telemetry_period = 0.1    # s, telemetry ten times a second (design, "The body protocol")
+power_wake_time = 100.0   # ms, what the servos need after the power is switched on before they answer: estimate
+stand_wait_max = 500.0    # ms, how long a stand waits for valid angles after the power is on before the core is asked anyway (it refuses): choice
+bus_fault_cycles = 3      # control cycles in a row without a good answer from one servo that make a bus fault (60 ms): choice
+fault_clear_cycles = 25   # control cycles in a row with every servo answering and none hot that clear a fault (0.5 s): choice
+battery_low_voltage = 10.2   # V, lowest voltage of the servos' supply before the low-battery event: choice (a 3S pack at 3.4 V a cell)
+battery_low_cycles = 5    # cycles in a row below the voltage before the event (a servo that pulls the supply down for a moment does not count): choice
+bus_margin = 500.0       # us, added to the time an answer should take before the driver gives up on it: choice
+bus_recover = 1200.0      # us, quiet time before the next request after a damaged or cut answer, a little above what a servo waits before it drops half a packet: choice
+contact_load = 50.0       # thousandths of the maximum torque: a leg whose femur carries at least this much is taken as on the floor, until the foot sensors of task 6.x: choice
+
 [posture]                 # standing up, sitting down and the state machine (task 2.4)
 # Every value here is a CHOICE of task 2.4: the design gives none. Gate A and the real servos may change them.
 engage_time_min = 0.2     # s, shortest time to take the goals from the angles read to the rest pose, torque on

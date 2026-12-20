@@ -7,6 +7,20 @@
     "underside_standing": 60.0,
     "width": 150.0
   },
+  "bodyctl": {
+    "battery_low_cycles": 5,
+    "battery_low_voltage": 10.2,
+    "bus_fault_cycles": 3,
+    "bus_margin": 500.0,
+    "bus_recover": 1200.0,
+    "contact_load": 50.0,
+    "fault_clear_cycles": 25,
+    "link_timeout": 5.0,
+    "power_wake_time": 100.0,
+    "stand_wait_max": 500.0,
+    "telemetry_period": 0.1,
+    "twist_timeout": 0.5
+  },
   "bus": {
     "baud": 1000000,
     "bits_per_byte": 10,
@@ -398,7 +412,7 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "56b8fdc81682d15e1b286c263def3e87d2f06d420144e19b6029acf684f1fb83",
+  "params_sha256": "d80a3aabaa890603a94d125933af49ae5f1826ba647b6f177dd36756d26ecb0b",
   "posture": {
     "belly_clearance_min": 10.0,
     "engage_time_min": 0.2,
