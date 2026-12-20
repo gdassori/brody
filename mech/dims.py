@@ -1,4 +1,5 @@
 """The numbers of the leg: mech/dims.toml (mechanical) and params/robot.toml (lengths, travel, masses).
+The environment variables BRODY_DIMS and BRODY_PARAMS name other copies of the two files (for trying a change).
 
 Frame of the leg ("leg frame"): x outward from the coxa axis, y along the axes of femur and tibia, z up. The coxa axis
 is vertical through x = y = 0. The femur axis is at x = coxa, z = 0, along y. Joint angles as in docs/hardware.md:
@@ -11,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-DIMS = HERE / "dims.toml"
+DIMS = Path(os.environ.get("BRODY_DIMS", HERE / "dims.toml"))
 PARAMS = Path(os.environ.get("BRODY_PARAMS", ROOT / "params" / "robot.toml"))
 
 

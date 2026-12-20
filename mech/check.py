@@ -71,7 +71,10 @@ def main():
     rep = json.loads(L.REPORT.read_text()) if L.REPORT.exists() else {}
 
     # 1. not stale
-    ok(L.main(["--check"]) == 0, "report.json and leg-cad.svg are up to date")
+    try:
+        ok(L.main(["--check"]) == 0, "report.json and leg-cad.svg are up to date")
+    except Exception as e:  # a dimension that the drawing cannot cope with is a failure, not a crash
+        ok(False, "report.json and leg-cad.svg can be made", "%s: %s" % (type(e).__name__, e))
 
     # 2, 3. the parts
     sols = dict(b.printed)
@@ -115,15 +118,16 @@ def main():
 
     # 6. no overlaps
     P = poses(d)
-    for name, (f, t) in P.items():
-        pairs = L.overlaps(b, f, t)
-        legp = [p for p in pairs if "body" not in p[:2]]
-        body = [p for p in pairs if "body" in p[:2]]
+    for name, st in L.travel_status(b).items():
+        f, t = st["femur_deg"], st["tibia_deg"]
+        legp, body = st["leg_overlaps"], st["body_overlaps"]
         if body:
-            # a pose the body itself forbids (the foot or the bulb goes up into the plate): not a pose of the leg
-            print("note  %s (femur %.1f, tibia %.1f): the foot goes into the body keep-out: %s" % (name, f, t, body))
+            # a pose the body forbids (the foot or the bulb goes up into the plate): not a pose of the leg. It is
+            # reported with what the leg's own parts do there, so that nothing is hidden.
+            print("note  %s (femur %.1f, tibia %.1f): not a pose of the leg, it goes into the body keep-out: %s; "
+                  "leg parts touching there, not counted: %s" % (name, f, t, body, legp))
             continue
-        ok(not legp, "no overlap at %s (femur %.1f, tibia %.1f)" % (name, f, t), ", ".join("%s/%s %.1f mm3" % p for p in legp))
+        ok(not legp, "no overlap at %s (femur %.1f, tibia %.1f)" % (name, f, t), ", ".join("%s/%s %.1f mm3" % tuple(p) for p in legp))
 
     # 7. the foot and the bulbs
     over_min, over_max = d("foot.barb_over_min"), d("foot.barb_over_max")
@@ -145,29 +149,32 @@ def main():
         tip = bulb.BoundingBox().xmax - d("foot.squash") - leg.tx
         print("note  %s: point of the foot %.2f mm from the tibia axis (%+.2f against the tibia length)" % (size, tip, tip - d.tibia))
 
-    # 8. the hose
-    ok(d("foot.jog_radius") >= d("hose.min_bend_rigid") and d("hose.min_bend_rigid") >= 0.0,
-       "the bends of the rigid hose in the parts (radius %g) are not tighter than the hose allows (%g)" % (d("foot.jog_radius"), d("hose.min_bend_rigid")))
-    f, t = P["standing"]
-    # the bores: points on the centre lines are empty, the walls beside them are not
-    runs = L.rigid_runs(b, 0.0, 0.0)
-    zero = {"foot": b.printed["foot"], "tibia": b.printed["tibia"], "femur_link": b.printed["femur_link"]}
-    for (nm, solid), pts in zip((("foot", zero["foot"]), ("tibia", zero["tibia"]), ("femur_link", zero["femur_link"])), runs):
-        bad = 0
-        for i in range(len(pts) - 1):
-            for k in range(1, 8):
-                u = k / 8
-                p = tuple(pts[i][j] + (pts[i + 1][j] - pts[i][j]) * u for j in range(3))
-                if solid.isInside(V(*p)):
-                    bad += 1
-        ok(bad == 0, "the hose bore of the %s is open along its centre line" % nm)
-    for name, pts in L.soft_hoses(b, f, t).items():
-        r = L.min_radius(pts)
-        ok(r >= d("hose.min_bend_soft"), "soft hose %s: smallest bend radius %.1f >= %g" % (name, r, d("hose.min_bend_soft")))
-    cl = L.hose_clearance(b, f, t)
-    for name, v in cl.items():
-        ok(v >= d("hose.od") / 2 + 0.5, "soft hose %s clears every part at the standing pose" % name, "centre line %.1f mm from the nearest part" % v)
+    try:
+        # 8. the hose
+        ok(d("foot.jog_radius") >= d("hose.min_bend_rigid") and d("hose.min_bend_rigid") >= 0.0,
+           "the bends of the rigid hose in the parts (radius %g) are not tighter than the hose allows (%g)" % (d("foot.jog_radius"), d("hose.min_bend_rigid")))
+        f, t = P["standing"]
+        # the bores: points on the centre lines are empty, the walls beside them are not
+        runs = L.rigid_runs(b, 0.0, 0.0)
+        zero = {"foot": b.printed["foot"], "tibia": b.printed["tibia"], "femur_link": b.printed["femur_link"]}
+        for (nm, solid), pts in zip((("foot", zero["foot"]), ("tibia", zero["tibia"]), ("femur_link", zero["femur_link"])), runs):
+            bad = 0
+            for i in range(len(pts) - 1):
+                for k in range(1, 8):
+                    u = k / 8
+                    p = tuple(pts[i][j] + (pts[i + 1][j] - pts[i][j]) * u for j in range(3))
+                    if solid.isInside(V(*p)):
+                        bad += 1
+            ok(bad == 0, "the hose bore of the %s is open along its centre line" % nm)
+        for name, pts in L.soft_hoses(b, f, t).items():
+            r = L.min_radius(pts)
+            ok(r >= d("hose.min_bend_soft"), "soft hose %s: smallest bend radius %.1f >= %g" % (name, r, d("hose.min_bend_soft")))
+        cl = L.hose_clearance(b, f, t)
+        for name, v in cl.items():
+            ok(v >= d("hose.od") / 2 + 0.5, "soft hose %s clears every part at the standing pose" % name, "centre line %.1f mm from the nearest part" % v)
 
+    except Exception as e:
+        ok(False, "the hose can be laid", "%s: %s" % (type(e).__name__, e))
     # cables: the groove and the slots are open
     fl = b.printed["femur_link"]
     gx = (leg.fx + 16.0 + leg.tx + 22.5) / 2

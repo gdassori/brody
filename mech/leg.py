@@ -274,6 +274,21 @@ def overlaps(b, femur, tibia, coxa=0.0, only=None):
     return out
 
 
+def travel_status(b):
+    """For each named pose: the overlaps between parts of the leg, and those with the body keep-out (memoised)."""
+    if not hasattr(b, "_travel"):
+        out = {}
+        for name, (f, t) in poses(b.d).items():
+            pr = overlaps(b, f, t)
+            out[name] = {
+                "femur_deg": round(f, 1), "tibia_deg": round(t, 1),
+                "leg_overlaps": [[x, y, v] for x, y, v in pr if "body" not in (x, y)],
+                "body_overlaps": [[x, y, v] for x, y, v in pr if "body" in (x, y)],
+            }
+        b._travel = out
+    return b._travel
+
+
 # ------------------------------------------------------------------ the report
 def mass_of(d, volume_mm3):
     return volume_mm3 / 1000.0 * d("print.density") * d("print.infill_share")
@@ -324,6 +339,7 @@ def make_report(b):
         "axes": axis,
         "foot": foot_report(b),
         "hose": hose_report(b),
+        "travel": travel_status(b),
         "poses_deg": {k: [round(v[0], 2), round(v[1], 2)] for k, v in ph.items() if k in ("standing", "rest")},
         "estimates": d.estimates(),
         "printer_bed_mm": bed,

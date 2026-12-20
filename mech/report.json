@@ -195,6 +195,85 @@
       "coxa_joint": "the hose goes on from the port through a hole in the body plate (task 3.2)"
     }
   },
+  "travel": {
+    "standing": {
+      "femur_deg": 25.9,
+      "tibia_deg": -104.6,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    },
+    "rest": {
+      "femur_deg": 65.4,
+      "tibia_deg": -115.5,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    },
+    "corner1": {
+      "femur_deg": -60.0,
+      "tibia_deg": -150.0,
+      "leg_overlaps": [
+        [
+          "coxa_bracket",
+          "foot",
+          169.1
+        ]
+      ],
+      "body_overlaps": [
+        [
+          "body",
+          "bulb",
+          1710.1
+        ],
+        [
+          "body",
+          "foot",
+          723.8
+        ]
+      ]
+    },
+    "corner2": {
+      "femur_deg": -60.0,
+      "tibia_deg": -20.0,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    },
+    "corner3": {
+      "femur_deg": 90.0,
+      "tibia_deg": -150.0,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    },
+    "corner4": {
+      "femur_deg": 90.0,
+      "tibia_deg": -20.0,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    },
+    "edge1": {
+      "femur_deg": -60.0,
+      "tibia_deg": -85.0,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    },
+    "edge2": {
+      "femur_deg": 90.0,
+      "tibia_deg": -85.0,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    },
+    "edge3": {
+      "femur_deg": 15.0,
+      "tibia_deg": -150.0,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    },
+    "edge4": {
+      "femur_deg": 15.0,
+      "tibia_deg": -20.0,
+      "leg_overlaps": [],
+      "body_overlaps": []
+    }
+  },
   "poses_deg": {
     "standing": [
       25.91,
