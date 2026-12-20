@@ -118,6 +118,7 @@ class Sim:
         w = self.world
         t = w.clock.now
         st = self.floor.step(angles)
+        self.last = st               # the latest state of the floor, for a script that steers by the pose
         amps = sum(s.current for s in w.servos.values())      # the fake servo's current is in amperes
         self.battery_v = self.supply_nominal - BATTERY_RESISTANCE_OHM * amps if amps else self.supply_nominal
         volts = round(self.battery_v, 2)
@@ -139,6 +140,10 @@ class Sim:
     @property
     def now(self):
         return self.world.clock.now / 1e6
+
+    def pose(self):
+        """The pose of the body now, as the floor gives it: x, y, z, yaw, pitch, roll (mm and radians)."""
+        return self.last.pose
 
     def send(self, kind, **fields):
         return self.world.send(kind, **fields)
