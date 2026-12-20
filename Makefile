@@ -8,13 +8,17 @@ PY := $(abspath $(VENV))/bin/python
 export PY
 
 # Folders walked before the Python tests, in order, and after them.
-CHECK_DIRS_BEFORE := core bus body emu tools
+# mech (the CAD of the printed parts, task 3.1) has its own heavy environment; CI runs it in its own job and
+# runs this target with CHECK_MECH=0.
+CHECK_MECH ?= 1
+CHECK_DIRS_BEFORE := core bus body emu tools $(if $(filter 1,$(CHECK_MECH)),mech)
 CHECK_DIRS_AFTER := docs
 
-.PHONY: help check venv pytest params clean replay replay-local replay-open
+.PHONY: help check venv pytest params mech clean replay replay-local replay-open
 help:
 	@echo "make check   run every check (ends with: brody: all checks passed)"
 	@echo "make params  regenerate core/include/brody/params.h and emu/model.json from params/robot.toml"
+	@echo "make mech    write the STL and STEP files of one leg (mech/out), mech/report.json and docs/img/leg-cad.svg; own environment .venv-mech"
 	@echo "make venv    create .venv with the pinned requirements"
 	@echo "make replay RUN=<n>  download the runs of CI run <n> (the number in https://github.com/gdassori/brody/actions/runs/<n>) and open them in a local site; needs gh, logged in"
 	@echo "make replay-local     the same with the last local runs (build/runs; it runs the scenarios if they are missing), no network"
@@ -33,6 +37,9 @@ pytest: venv
 
 params: venv
 	$(PY) tools/gen_params.py
+
+mech:
+	$(MAKE) --no-print-directory -C mech
 
 check: venv
 	@set -e; \
@@ -65,4 +72,5 @@ replay-open:
 
 clean:
 	rm -rf build $(VENV) .pytest_cache
+	$(MAKE) --no-print-directory -C mech clean
 	find . -name __pycache__ -type d -not -path './.git/*' -prune -exec rm -rf {} +
