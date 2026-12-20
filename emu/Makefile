@@ -16,7 +16,7 @@ $(SHARED): $(LIB_SRCS) $(LIB_HDRS)
 
 # The scenarios, run with the first floor under the body: one folder each in build/runs/. A check that fails fails make.
 RUNS := $(BUILD)/runs
-SCENARIOS := stand_sit servo_silent leg_stuck walk_2m turn_360 slope_10 tipped
+SCENARIOS := stand_sit servo_silent leg_stuck walk_2m turn_360 slope_10 tipped hose_leak
 
 runs: shared
 	rm -rf $(RUNS)
@@ -28,7 +28,7 @@ ci-runs: shared
 	rm -rf $(RUNS)
 	rc=0; for s in $(SCENARIOS); do $(PY) run.py --scenario $$s --check --out $(RUNS)/$$s --id "$${CI_ID:?}-$$s" $${CI_URL:+--url "$$CI_URL"} $${CI_COMMIT:+--commit "$$CI_COMMIT"} $${CI_BRANCH:+--branch "$$CI_BRANCH"} || rc=1; done; exit $$rc
 
-# The report site, built from the three variants of the synthetic run and from the runs of the scenarios: build/site/.
+# The report site, built from the four variants of the synthetic run and from the runs of the scenarios: build/site/.
 SITE := $(BUILD)/site
 FIX := $(BUILD)/fixtures
 CHROME_BIN := $(firstword $(shell command -v google-chrome google-chrome-stable chromium chromium-browser 2>/dev/null))
@@ -38,7 +38,8 @@ site: runs
 	$(PY) site/make-fixture.py $(FIX)/walk --variant walk --started 2026-12-20T08:00:00Z
 	$(PY) site/make-fixture.py $(FIX)/failed --variant walk-failed --seed 2 --started 2026-12-20T08:10:00Z
 	$(PY) site/make-fixture.py $(FIX)/empty --variant empty --started 2026-12-20T08:20:00Z
-	for r in $(FIX)/walk $(FIX)/failed $(FIX)/empty $(foreach s,$(SCENARIOS),$(RUNS)/$(s)); do $(PY) site/add-run.py --site $(SITE) --run $$r || exit 1; done
+	$(PY) site/make-fixture.py $(FIX)/senses --variant walk-senses --started 2026-12-20T08:30:00Z
+	for r in $(FIX)/walk $(FIX)/failed $(FIX)/empty $(FIX)/senses $(foreach s,$(SCENARIOS),$(RUNS)/$(s)); do $(PY) site/add-run.py --site $(SITE) --run $$r || exit 1; done
 
 # A site from the run folders in RUNS_IN alone, with no fixture run: SITE_OUT (CI and make replay use it).
 site-from-runs:

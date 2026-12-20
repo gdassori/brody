@@ -23,7 +23,7 @@ COP_WALK_MM = 30.0
 ATTITUDE_DEG = 1.0
 
 
-def drive(seed=1, walk_s=WALK_S, leak=None, leak_after_s=3.0):
+def drive(seed=1, walk_s=WALK_S, leak=None, leak_after_s=3.0, wave=False):
     """Stand 2 s, walk `walk_s`, stop. Returns (sim, rows, t_walk, t_leak): a row every 5 ms with the floor's touch
     and forces, what the body senses, and the servo contact of the body."""
     sim = Sim(seed=seed)
@@ -42,6 +42,8 @@ def drive(seed=1, walk_s=WALK_S, leak=None, leak_after_s=3.0):
     w.clock.schedule(w.clock.now + LOG_US, tick)
     sim.keep_alive()
     sim.run_for(0.5)
+    if wave:
+        assert w.body.set_gait(True)
     sim.send("stand")
     assert sim.wait_state("standing", 15)
     sim.run_for(2.0)
@@ -156,12 +158,12 @@ def test_ages_are_those_of_the_sample_rates(walk):
 
 def test_the_hose_leak():
     leg = 2
-    sim, rows, t_walk, t_leak = drive(leak=leg, walk_s=12.0)
+    sim, rows, t_walk, t_leak = drive(leak=leg, walk_s=12.0, leak_after_s=3.0)
     w = sim.world
     after = [r for r in rows if r["t"] >= t_leak]
     lost = next(r["t"] for r in after if not r["trusted"][leg])
     print("hose leak: the sensor is reported as not trusted %.2f s after the leak begins" % (lost - t_leak))
-    assert lost - t_leak <= 3.5   # the pressure needs 1.2 s to fall below the threshold, then 1 s of stance in all (two stances)
+    assert lost - t_leak <= 1.0   # F11: the fall of the pressure is the sign, not the threshold (0.3 s when the leak begins in a stance)
     assert all(r["trusted"][leg] for r in rows if 0.3 < r["t"] < t_leak)
     assert all(all(r["trusted"][k] for k in range(8) if k != leg) for r in rows if r["t"] > 0.3)   # the other seven are never doubted
     # from then on the touch of that foot is the load of its servos, and it is not the pressure (which says "no")
@@ -254,3 +256,52 @@ def test_a_machine_with_no_sensors_has_none():
     assert all(not e.get("pressure_kpa") for e in w.messages("out", "telemetry"))
     with pytest.raises(ValueError):
         w.leak_hose(0)
+
+
+@pytest.mark.parametrize("wave", [False, True], ids=["tetrapod", "wave"])
+def test_no_false_distrust_standing_up_walking_and_sitting_down(wave):
+    """F11: the rule that finds a leak by the fall of the pressure never doubts a healthy sensor: 60 s of walking
+    (the noise and the drift of the parameters), the touchdowns and lift-offs, the weight that shifts between feet
+    (the tetrapod and the wave), standing up and sitting down; and four more seeds for 10 s."""
+    runs = [(1, 60.0)] + [(seed, 10.0) for seed in (2, 3, 4, 5)]
+    for seed, secs in runs:
+        sim, rows, *_ = drive(seed=seed, walk_s=secs, wave=wave)
+        assert all(all(r["trusted"]) for r in rows if r["t"] > 0.3), (wave, seed)
+        sim.send("sit")
+        assert sim.wait_state("rest", 15)
+        assert all(all(s) for s in [list(sim.world.body.senses().trusted)]), (wave, seed)
+        print("%s seed %d: %.0f s of walking, no sensor doubted" % ("wave" if wave else "tetrapod", seed, secs))
+
+
+def test_a_leak_is_found_within_a_second_when_the_foot_carries():
+    """F11: the leak begins at the first touchdown of the foot (it carries for the stance after it), tetrapod and wave,
+    five seeds: the sensor is not trusted within a second and no other is doubted."""
+    leg = 5
+    for wave in (False, True):
+        for seed in (1, 2, 3, 4, 5):
+            sim = Sim(seed=seed)
+            w = sim.world
+            sim.keep_alive()
+            sim.run_for(0.5)
+            if wave:
+                assert w.body.set_gait(True)
+            sim.send("stand")
+            assert sim.wait_state("standing", 15)
+            sim.run_for(2.0)
+            t_walk, down, t_leak, t_lost = sim.now, True, None, None
+            while sim.now < t_walk + 14.0 and t_lost is None:
+                sim.send("twist", vx_m_s=0.05)
+                for _ in range(8):
+                    sim.run_for(0.025)
+                    d = bool(sim.last.touch_feet[leg])
+                    if t_leak is None and sim.now > t_walk + 1.0 and d and not down:
+                        w.leak_hose(leg)
+                        t_leak = sim.now
+                    down = d
+                    trusted = list(w.body.senses().trusted)
+                    if t_leak is not None and not trusted[leg] and t_lost is None:
+                        t_lost = sim.now
+                    assert all(trusted[k] for k in range(8) if k != leg)
+            assert t_leak is not None and t_lost is not None, (wave, seed)
+            print("%s seed %d: the sensor of the leaking foot is not trusted %.2f s after the leak begins" % ("wave" if wave else "tetrapod", seed, t_lost - t_leak))
+            assert t_lost - t_leak <= 1.0, (wave, seed, t_lost - t_leak)

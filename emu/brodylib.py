@@ -387,6 +387,15 @@ class Body:
     def status(self):
         return self.lib.brody_body_status(self.ptr).contents
 
+    def set_gait(self, wave):
+        """Choose the gait of the core: the wave if `wave`, else the tetrapod (the default); allowed at rest and while
+        standing. Returns True if it was taken. For tests: no message of the link does this yet. The core sits
+        in the body after the machine and the pointer to it (brody_body, brody_legs_loop)."""
+        core = ctypes.c_void_p(self.ptr.value + ctypes.sizeof(Machine) + ctypes.sizeof(ctypes.c_void_p))
+        fn = self.lib.brody_core_set_gait
+        fn.restype, fn.argtypes = ctypes.c_int, [ctypes.c_void_p, ctypes.c_int]
+        return bool(fn(core, 1 if wave else 0))
+
     def senses(self):
         """What the body makes of the senses (SensesStatus), live: it changes at the next run."""
         return self.lib.brody_body_senses(self.ptr).contents

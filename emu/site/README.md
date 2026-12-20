@@ -5,13 +5,13 @@ The report site and the replay of a run in four flat views (task 2.13 of [the pl
 ## Adding a run and looking at it
 
 ```
-python emu/site/make-fixture.py /tmp/r1 --variant walk        # a synthetic run (also walk-failed, empty)
+python emu/site/make-fixture.py /tmp/r1 --variant walk        # a synthetic run (also walk-failed, empty, walk-senses)
 python emu/site/add-run.py --site /tmp/site --run /tmp/r1     # validates, copies to /tmp/site/runs/<id>/, rebuilds
 python emu/site/check-site.py /tmp/site
 python emu/site/test-replay.py /tmp/site [--shots DIR]        # needs Chrome or Chromium
 ```
 
-Open `/tmp/site/index.html` with a double click: the data of a run are inside its page and nothing is fetched. `make -C emu site` builds `build/site/` from the three fixture variants; `make -C emu check` also checks it, builds it twice and compares the bytes, and runs the replay test (or prints `replay test: SKIPPED (no Chrome found)`).
+Open `/tmp/site/index.html` with a double click: the data of a run are inside its page and nothing is fetched. `make -C emu site` builds `build/site/` from the four fixture variants; `make -C emu check` also checks it, builds it twice and compares the bytes, and runs the replay test (or prints `replay test: SKIPPED (no Chrome found)`).
 
 ## The files
 
@@ -36,7 +36,7 @@ Open `/tmp/site/index.html` with a double click: the data of a run are inside it
 
 ## The replay
 
-One clock for the four views, the readings (state, command, load and temperature of each servo, the buses, voltage, power, event of the moment), the list of events and the cursor of the charts. Controls: play and pause, 1x to 16x, slider, previous and next event, a click on an event; keyboard: space, left and right (5 s), shift with them (events), 1 to 5 (speed), f (the view from above follows the body or stays with the room), Home, End. Without JavaScript the generator draws the first instant (and the instant of the first failed check, which the contract gives only indirectly: the first event of the same part that is not a command or a state) and all the tables.
+One clock for the four views, the readings (state, command, load and temperature of each servo, the buses, voltage, power, event of the moment), the list of events and the cursor of the charts. Controls: play and pause, 1x to 16x, slider, previous and next event, a click on an event; keyboard: space, left and right (5 s), shift with them (events), 1 to 5 (speed), f (the view from above follows the body or stays with the room), Home, End. **The senses.** A run that records them ([the contract](../../docs/campaign/run-json.md#the-senses)) is drawn with more. In every view a foot that touches as the body senses it is filled with a red that goes from pale to full with its sensed pressure, on one scale from 0 to the end of the sensor (40 kPa); a foot with no touch sensed is a ring; a foot whose sensor is not trusted is dashed purple, not red; a foot where the sensed touch and the floor's disagree has an orange outline; a reading at the end of the scale has a heavy dark outline. A legend with the scale sits next to the views and the table of the legs has a column with the pressure of each foot in kPa and a bar, so that no value is carried by colour alone. In the view from above a diamond is the centre of pressure as sensed, next to the centre of mass; two charts hold the eight pressures (left and right side) with the end of the scale marked, two the centre of pressure as sensed and of the floor, one roll and pitch; the two kinds of event are in the list. A run with no senses (every run made before them) is drawn exactly as before. The script and `proj.py` draw the same elements (`test-replay.py` compares them). Without JavaScript the generator draws the first instant (and the instant of the first failed check, which the contract gives only indirectly: the first event of the same part that is not a command or a state) and all the tables.
 
 The site has no kinematics: it projects the points of the trace. `proj.py` and `assets/replay.js` each hold the projection and `scene()`, which says what every element of every view is at an instant; the page is first written by Python and then the script sets the same attributes at every step.
 

@@ -15,6 +15,8 @@ SERIES_KEPT = ("state", "stability_margin", "bus_a_exchange_ms", "bus_b_exchange
                "voltage", "power")
 ACTOR_WORD = {"env": "world", "host": "host", "body": "body"}
 STATE_NONE = "not recorded"
+SENSE_HELP = (" With the senses, a foot that touches as the body senses it is red, the more the pressure it senses (the legend gives the scale; "
+              "the table of the legs gives the number); in the view from above the diamond is the centre of pressure as sensed, next to the centre of mass (the cross).")
 
 
 def esc(s):
@@ -70,6 +72,8 @@ def data_json(r):
         "state_words": runmodel.STATE_WORDS,
         "failure_t": r.first_failure_time(),
     }
+    if r.has_senses:
+        d["feet_range"] = r.run["senses"]["feet_range_kpa"]
     return json.dumps(d, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
 
 
@@ -113,7 +117,26 @@ def readings(r, t, frame=None):
     fr = frame if frame is not None else r.frames()[r.frame_index(t)]
     for i, nm in enumerate(r.trace["legs"]):
         txt["ft-" + nm] = "\u25cf on floor" if fr["touch"][i] else "\u25cb in the air"
+        if fr.get("sensed") is not None:
+            sn = fr["sensed"]
+            txt["ft-" + nm] += "; sensed " + ("touch" if sn["touch"][i] else "none") + ("" if sn["trusted"][i] else ", not trusted")
+            txt["pr-" + nm] = "%s kPa" % num(max(0.0, sn["kpa"][i]), 1)
+            wid["pw-" + nm] = num(100 * max(0.0, min(1.0, sn["kpa"][i] / sn["range"])), 0)
     return txt, wid
+
+
+def legend_html(r):
+    """The legend of the pressure of the feet (a run with senses only): the scale in kPa and what the outlines mean."""
+    if not r.has_senses:
+        return ""
+    end = r.run["senses"]["feet_range_kpa"]
+    return ('<div class="legend" aria-label="Legend of the feet"><b>Foot, pressure as sensed</b>'
+            '<span class="lscale" aria-hidden="true"></span>'
+            '<span class="lticks"><span>0</span><span>%s</span><span>%s kPa</span></span>'
+            '<ul><li><i class="lk ring"></i> ring: no touch sensed</li>'
+            '<li><i class="lk dis"></i> orange outline: the sensed touch and the floor\'s disagree</li>'
+            '<li><i class="lk bad"></i> dashed purple: its sensor is not trusted (its pressure is not believed)</li>'
+            '<li><i class="lk full"></i> heavy dark outline: the reading is at the end of the scale</li></ul></div>' % (num(end / 2.0, 0), num(end, 0)))
 
 
 def views_html(r, t, mode, room, uid=""):
@@ -143,6 +166,9 @@ def readout_cells(r, t):
         n = nums[nm]
         cells = ['<th scope="row">%s</th>' % nm,
                  '<td class="ft"><span data-r="ft-%s">%s</span></td>' % (nm, txt["ft-" + nm])]
+        if "pr-" + nm in txt:
+            cells.append('<td><span class="bar" aria-hidden="true"><i data-w="pw-%s" style="width:%s%%"></i></span>'
+                         '<span class="num" data-r="pr-%s">%s</span></td>' % (nm, wid["pw-" + nm], nm, txt["pr-" + nm]))
         for j in (1, 2, 3):
             sid = "%d" % (n * 10 + j)
             cells.append('<td><span class="bar" aria-hidden="true"><i data-w="ld-%s" style="width:%s%%"></i></span>'
@@ -160,24 +186,24 @@ def section(r, root_href=""):
     txt, rows = readout_cells(r, 0.0)
     o = ['<section class="replay" id="replay" data-replay aria-labelledby="rp-h"><h2 id="rp-h">Replay</h2>',
          '<p class="lead">The run seen again over time, from above, from the side, from the front and oblique, on one clock. '
-         'A foot that touches the floor is a full disc, a foot in the air is a ring. Without JavaScript the page shows the '
-         'first instant%s and the tables.</p>' % (", and the instant of the first failed check" if r.first_failure_time() is not None else "")]
+         'A foot that touches the floor is a full disc, a foot in the air is a ring.%s Without JavaScript the page shows the '
+         'first instant%s and the tables.</p>' % (SENSE_HELP if r.has_senses else "", ", and the instant of the first failed check" if r.first_failure_time() is not None else "")]
     o.append('<div class="rp-readbar" aria-live="off">'
              '<span><span class="k">Time</span> <b data-r="time">%s</b></span>'
              '<span><span class="k">State</span> <b data-r="state">%s</b></span>'
              '<span><span class="k">Command</span> <b data-r="command">%s</b></span></div>' % (
                  esc(txt["time"]), esc(txt["state"]), esc(txt["command"])))
     o.append('<div class="rp-layout"><div class="views" data-views>%s</div>' % views_html(r, 0.0, "follow", room))
-    o.append('<div class="rp-side"><dl class="rp-read">'
+    o.append('<div class="rp-side">%s<dl class="rp-read">'
              '<div><dt>Stability margin</dt><dd data-r="margin">%s</dd></div>'
              '<div><dt>Voltage</dt><dd data-r="voltage">%s</dd></div>'
              '<div><dt>Power</dt><dd data-r="power">%s</dd></div>'
              '<div><dt>Bus A (exchange, errors)</dt><dd data-r="bus-a">%s</dd></div>'
              '<div><dt>Bus B (exchange, errors)</dt><dd data-r="bus-b">%s</dd></div></dl>' % (
-                 esc(txt["margin"]), esc(txt["voltage"]), esc(txt["power"]), esc(txt["bus-a"]), esc(txt["bus-b"])))
+                 legend_html(r), esc(txt["margin"]), esc(txt["voltage"]), esc(txt["power"]), esc(txt["bus-a"]), esc(txt["bus-b"])))
     o.append('<div class="tw"><table class="servos"><caption>Servos: load (bar and %%) and temperature, for each leg</caption>'
-             '<thead><tr><th>Leg</th><th>Foot</th><th>Coxa</th><th>Femur</th><th>Tibia</th></tr></thead><tbody>%s</tbody></table></div>'
-             % "".join(rows))
+             '<thead><tr><th>Leg</th><th>Foot</th>%s<th>Coxa</th><th>Femur</th><th>Tibia</th></tr></thead><tbody>%s</tbody></table></div>'
+             % ("<th>Pressure</th>" if r.has_senses else "", "".join(rows)))
     o.append('</div></div>')
     o.append('<div class="rp-bar" data-bar hidden>'
              '<div class="rp-row"><button type="button" data-prev>&lsaquo; event</button>'

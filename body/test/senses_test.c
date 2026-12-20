@@ -292,6 +292,81 @@ static void test_trust(void)
     EQ(st->trusted[5], 1);
 }
 
+/* F11: a hose that leaks (time constant 0.5 s, from 17 kPa over the zero) is not trusted within a second, in 0.3 s in
+ * fact, because its pressure falls steadily while the servos carry; a weight that shifts is a step and is not doubted. */
+static void test_leak_found_by_the_fall(void)
+{
+    static rig g;
+    const brody_senses_status *st = &g.s.st;
+    float k[BRODY_LEG_COUNT];
+    int i, lost_at = -1;
+    rig_init(&g);
+    hold_air(&g, 20, 1.0f);
+    g.in.air_mask = 0;
+    memset(g.in.contact, 1, sizeof g.in.contact);
+    all_kpa(k, 18.0f);
+    for (i = 0; i < 40; i++) {
+        sample(&g, k);
+    }
+    for (i = 0; i < 80; i++) {                 /* the hose of foot 3 leaks: 17 kPa over the zero, tau 0.5 s */
+        k[3] = 1.0f + 17.0f * expf(-(float)(i + 1) * 0.025f / 0.5f);
+        sample(&g, k);
+        if (!st->trusted[3] && lost_at < 0) {
+            lost_at = i;
+        }
+    }
+    CHECK(lost_at >= 0 && lost_at < 40);       /* within 1 s of the start of the leak */
+    CHECK(lost_at <= 14);                      /* and in fact within 0.35 s */
+    EQ(st->trusted[3], 0);
+    EQ(st->touch[3], 1);                       /* the load of its servos */
+    EQ(st->trusted[2], 1);
+    /* the same from a foot that carries 8.5 kPa, as with eight feet down */
+    rig_init(&g);
+    hold_air(&g, 20, 1.0f);
+    g.in.air_mask = 0;
+    memset(g.in.contact, 1, sizeof g.in.contact);
+    all_kpa(k, 9.5f);
+    for (i = 0; i < 40; i++) {
+        sample(&g, k);
+    }
+    lost_at = -1;
+    for (i = 0; i < 80; i++) {
+        k[5] = 1.0f + 8.5f * expf(-(float)(i + 1) * 0.025f / 0.5f);
+        sample(&g, k);
+        if (!st->trusted[5] && lost_at < 0) {
+            lost_at = i;
+        }
+    }
+    CHECK(lost_at >= 0 && lost_at < 40);
+}
+
+static void test_a_shift_of_the_weight_is_not_a_leak(void)
+{
+    static rig g;
+    const brody_senses_status *st = &g.s.st;
+    float k[BRODY_LEG_COUNT];
+    int i, j, doubted = 0;
+    static const float level[] = { 18.0f, 9.5f, 15.0f, 5.0f, 18.0f, 4.5f, 12.0f, 3.0f, 18.0f };
+    rig_init(&g);
+    hold_air(&g, 20, 1.0f);
+    g.in.air_mask = 0;
+    memset(g.in.contact, 1, sizeof g.in.contact);
+    /* steps down by a half or a third, each held for 0.2 to 0.6 s, a slow ramp down of 20% in a second */
+    for (j = 0; j < 9; j++) {
+        for (i = 0; i < 12 + 4 * (j % 3); i++) {
+            all_kpa(k, level[j]);
+            sample(&g, k);
+            doubted += !st->trusted[0] + !st->trusted[7];
+        }
+    }
+    for (i = 0; i < 40; i++) {
+        all_kpa(k, 18.0f - 3.6f * (float)i / 40.0f);
+        sample(&g, k);
+        doubted += !st->trusted[0] + !st->trusted[7];
+    }
+    EQ(doubted, 0);
+}
+
 static void test_age_and_imu(void)
 {
     static rig g;
@@ -334,6 +409,8 @@ int main(void)
     test_centre_of_pressure();
     test_end_of_scale();
     test_trust();
+    test_leak_found_by_the_fall();
+    test_a_shift_of_the_weight_is_not_a_leak();
     test_age_and_imu();
     printf("body_senses: %s\n", failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;

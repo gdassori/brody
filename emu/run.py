@@ -94,7 +94,28 @@ def series_block(run):
         add("bus_%s_failed" % b, "Bus %s, failed packets" % name, "count", "bus", pts(ws["failed_packets"][name]))
     add("voltage", "Battery voltage", "V", "power", pts([f[2] for f in sim.frames], nd=3))
     add("power", "Power", "W", "power", pts([f[2] * f[3] for f in sim.frames], nd=2))
+    sf = sim.sense.frames
+    assert len(sf) == n, "the senses and the floor sampled at different instants"
+    for k, leg in enumerate(w.legs):
+        add("pressure_%s" % leg["name"], "Pressure of foot %s over its zero" % leg["name"], "kPa", "feet",
+            pts([f["pressure"][k] for f in sf], nd=2))
+    add("cop_x", "Centre of pressure as sensed, forward", "mm", "stability",
+        pts([f["cop"][0] if f["cop"] else None for f in sf], nd=1))
+    add("cop_y", "Centre of pressure as sensed, to the left", "mm", "stability",
+        pts([f["cop"][1] if f["cop"] else None for f in sf], nd=1))
+    add("cop_valid", "The centre of pressure as sensed is valid", "flag", "stability", pts([1 if f["cop"] else 0 for f in sf]))
+    add("cop_floor_x", "Centre of pressure of the floor, forward", "mm", "stability",
+        pts([f["floor_cop"][0] if f["floor_cop"] else None for f in sf], nd=1))
+    add("cop_floor_y", "Centre of pressure of the floor, to the left", "mm", "stability",
+        pts([f["floor_cop"][1] if f["floor_cop"] else None for f in sf], nd=1))
+    add("roll_sensed", "Roll as sensed", "deg", "body", pts([math.degrees(f["roll"]) for f in sf], nd=3))
+    add("pitch_sensed", "Pitch as sensed", "deg", "body", pts([math.degrees(f["pitch"]) for f in sf], nd=3))
     return out
+
+
+def senses_block(model):
+    f = model["feet"]
+    return {"feet_range_kpa": f["range"], "touch_on_kpa": f["touch_on"], "touch_off_kpa": f["touch_off"]}
 
 
 def check_blocks(results, checks):
@@ -129,7 +150,7 @@ def ints(a, k):
     return [round(float(v) * k) for v in a]
 
 
-def frame_row(i, st):
+def frame_row(i, st, sf=None):
     row = [i * (1000 // runfmt.RATE)]
     x, y, z, yaw, pitch, roll = st.pose
     row += ints([x, y, z], U) + [round(math.degrees(a) * CD) for a in (yaw, pitch, roll)]
@@ -139,6 +160,14 @@ def frame_row(i, st):
     poly = _clip([(round(px * U), round(py * U)) for px, py in st.support], runfmt.MAX_SUPPORT)
     row += [len(poly)] + [c for p in poly for c in p] + [0] * (2 * (runfmt.MAX_SUPPORT - len(poly)))
     row += [0] * runfmt.MAX_PEOPLE + [0] * (3 * runfmt.MAX_PEOPLE)
+    if sf is not None:   # the senses: the touch and the trust as sensed, the centre of pressure as sensed in the room
+        row += sf["touch"] + sf["trusted"]
+        if sf["cop"]:
+            cx, cy, c, s = sf["cop"][0], sf["cop"][1], math.cos(yaw), math.sin(yaw)
+            row += [1, round((x + c * cx - s * cy) * U), round((y + s * cx + c * cy) * U)]
+        else:
+            row += [0, 0, 0]
+        row += [round(p * 100) for p in sf["pressure"]] + sf["full"]
     return row
 
 
@@ -165,12 +194,13 @@ def build(sc, run, results, seed, floor, started, ident=None, url=None, commit=N
         "robot": robot_block(model, run.sim.floor.mass),
         "checks": check_blocks(results, sc.CHECKS),
         "timeline": [dict(e, t=round(e["t"], 6)) for e in run.timeline],
+        "senses": senses_block(model),
         "series": series_block(run),
     }
     for e in doc["timeline"]:
         e["t"] = min(e["t"], duration)
-    frames = [frame_row(i, f[1]) for i, f in enumerate(run.sim.frames)]
-    trace = runfmt.trace_text([s["name"] for s in model["legs"]], frames)
+    frames = [frame_row(i, f[1], run.sim.sense.frames[i]) for i, f in enumerate(run.sim.frames)]
+    trace = runfmt.trace_text([s["name"] for s in model["legs"]], frames, senses=True)
     console = "".join("[%7.3f] %s %s\n" % (e["t"], e["actor"], e["what"]) for e in doc["timeline"])
     return doc, trace, console
 

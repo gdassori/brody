@@ -25,6 +25,11 @@ LEG_POINTS = ["coxa", "femur", "tibia", "foot"]
 REQUIRED_LAYOUT = {"t_ms": 1, "pose": 6, "corners": 12, "head": 3, "legs": 8 * 4 * 3, "touch": 8,
                    "com": 3, "support": None}
 MAX_REPORTED = 40
+# a run that records the senses (docs/campaign/run-json.md, "The senses"): the fields of its trace and its series
+SENSES_LAYOUT = {"touch_sensed": 8, "trusted": 8, "cop_sensed": 3, "pressure_sensed": 8, "at_end_of_scale": 8}
+SENSES_SERIES = {"cop_x": "mm", "cop_y": "mm", "cop_valid": "flag", "cop_floor_x": "mm", "cop_floor_y": "mm",
+                 "roll_sensed": "deg", "pitch_sensed": "deg"}
+TRUST_EVENT = re.compile(r"sensor of foot (\S+) is (not trusted|trusted again)")
 
 
 def is_num(v):
@@ -84,7 +89,7 @@ def check_run(d, r):
     """Returns the duration of the run (or None) and the names of the legs (or None)."""
     if not isinstance(d, dict):
         r.add("run.json", "must be an object")
-        return None, None
+        return None, None, None
     if "schema" not in d:
         r.add("schema", "missing")
     elif d["schema"] != 1 or isinstance(d["schema"], bool):
@@ -179,7 +184,44 @@ def check_run(d, r):
             if p[0] < 0 or (duration is not None and p[0] > duration):
                 r.add(pw, "time %s is outside the run (0 to %s s)" % (p[0], duration))
                 break
-    return duration, legs
+    senses = check_senses(d, r, legs)
+    return duration, legs, senses
+
+
+def check_senses(d, r, legs):
+    """The block `senses` (optional), the series that go with it and the events of trust. Returns the final trust of
+    each foot as the events say (a list of 8 flags), or None if the run does not record the senses."""
+    if "senses" not in d:
+        return None
+    sn = r.need(d, "senses", is_obj, "an object", "")
+    if sn is None:
+        return None
+    for k in ("feet_range_kpa", "touch_on_kpa", "touch_off_kpa"):
+        r.need(sn, k, lambda x: is_num(x) and x > 0, "a positive number of kPa", "senses")
+    ser = d.get("series") if isinstance(d.get("series"), dict) else {}
+    names = ["pressure_%s" % n for n in (legs or [])] + list(SENSES_SERIES)
+    for name in names:
+        want = "kPa" if name.startswith("pressure_") else SENSES_SERIES[name]
+        if name not in ser:
+            r.add("series", "has no series %r (the run records the senses)" % name)
+        elif isinstance(ser[name], dict) and ser[name].get("unit") != want:
+            r.add("series.%s.unit" % name, "must be %r, got %s" % (want, short(ser[name].get("unit"))))
+    if legs is None:
+        return None
+    state = [True] * 8
+    for i, e in enumerate(d.get("timeline") if isinstance(d.get("timeline"), list) else []):
+        m = TRUST_EVENT.fullmatch(e.get("what", "")) if isinstance(e, dict) and isinstance(e.get("what"), str) else None
+        if not m:
+            continue
+        w = "timeline[%d]" % i
+        if m.group(1) not in legs:
+            r.add(w + ".what", "names the foot %r, which is not a leg of the robot" % m.group(1))
+            continue
+        k, trusted = legs.index(m.group(1)), m.group(2) == "trusted again"
+        if state[k] == trusted:
+            r.add(w + ".what", "foot %s is %s twice in a row" % (m.group(1), "trusted" if trusted else "not trusted"))
+        state[k] = trusted
+    return state
 
 
 def check_robot(d, r):
@@ -254,7 +296,7 @@ def field(trace, frame, name):
     raise KeyError(name)
 
 
-def check_trace(t, r, duration, leg_names):
+def check_trace(t, r, duration, leg_names, senses=None, has_senses=None):
     if not isinstance(t, dict):
         r.add("trace", "trace.json must be an object")
         return
@@ -330,6 +372,18 @@ def check_trace(t, r, duration, leg_names):
     elif "people" not in sizes and npeople:
         r.add("trace.layout", "max_people is %d but there are no people fields" % npeople)
         ok = False
+    present = [n for n in SENSES_LAYOUT if n in sizes]
+    if present and len(present) != len(SENSES_LAYOUT):
+        r.add("trace.layout", "%s go together: found only %s" % (", ".join(SENSES_LAYOUT), ", ".join(present)))
+        ok = False
+    for n in present:
+        if sizes[n] != SENSES_LAYOUT[n]:
+            r.add("trace.layout.%s" % n, "size must be %d, got %d" % (SENSES_LAYOUT[n], sizes[n]))
+            ok = False
+    if has_senses is not None and bool(present) != has_senses:
+        r.add("trace.layout", "has %s the fields of the senses but run.json has %s `senses`"
+              % ("" if present else "no", "a" if has_senses else "no"))
+        ok = False
     if not ok:
         return
 
@@ -362,6 +416,12 @@ def check_trace(t, r, duration, leg_names):
                 if v not in (0, 1):
                     r.add("%s.touch[%d]" % (w, j), "must be 0 or 1, got %d" % v)
                     reported += 1
+            for name in (SENSES_LAYOUT if "touch_sensed" in where else ()):
+                vals = seg(name)[:1] if name == "cop_sensed" else ([] if name == "pressure_sensed" else seg(name))
+                for j, v in enumerate(vals):
+                    if v not in (0, 1):
+                        r.add("%s.%s[%d]" % (w, name, j), "must be 0 or 1, got %d" % v)
+                        reported += 1
             if "people_present" in where:
                 for j, v in enumerate(seg("people_present")):
                     if v not in (0, 1):
@@ -373,6 +433,14 @@ def check_trace(t, r, duration, leg_names):
         if reported >= MAX_REPORTED:
             r.add("trace.frames", "too many problems, the rest is not listed")
             break
+    if "trusted" in where and frames and senses is not None and reported == 0:
+        o, size = where["trusted"]
+        last = frames[-1][o:o + size]
+        for k in range(size):
+            if bool(last[k]) != senses[k]:
+                r.add("trace.frames[%d].trusted[%d]" % (len(frames) - 1, k),
+                      "is %d but the events of the timeline leave the sensor of foot %s %s"
+                      % (last[k], (leg_names or [str(k)])[k], "trusted" if senses[k] else "not trusted"))
 
 
 # ---------------------------------------------------------------- one run
@@ -402,11 +470,12 @@ def check_run_dir(root):
             log.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             r.add("console.log", "is not UTF-8 text")
-    duration, legs = (None, None)
+    duration, legs, senses = (None, None, None)
     if d is not None:
-        duration, legs = check_run(d, r)
+        duration, legs, senses = check_run(d, r)
+        senses_flag = isinstance(d, dict) and "senses" in d
     if t is not None:
-        check_trace(t, r, duration, legs)
+        check_trace(t, r, duration, legs, senses, senses_flag if d is not None else None)
     return r.lines
 
 

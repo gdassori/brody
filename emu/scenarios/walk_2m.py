@@ -3,6 +3,7 @@ import math
 
 from scenario import bad, check, ok, skip
 from scenarios.common import joints_in_limits, no_overrun
+from scenarios.sensing import attitude_sensed, cop_sensed, touch_sensed
 from scenarios.walking import bus_clean, ends_at_rest, feet_slip, no_tip, pose_at, stability, walk_window
 
 NAME = "walk_2m"
@@ -108,4 +109,4 @@ def gate_a_load(r):
 
 
 CHECKS = [covers_2m, no_tip, straight, in_time, feet_slip, stability, joints_in_limits, bus_clean, no_overrun,
-          gate_a_load, ends_at_rest]
+          touch_sensed, cop_sensed, attitude_sensed, gate_a_load, ends_at_rest]

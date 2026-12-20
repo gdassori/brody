@@ -61,7 +61,7 @@ def damaged(good, tmp_path, name, edit):
 
 # ---------------------------------------------------------------- good runs
 
-@pytest.mark.parametrize("variant", ["walk", "walk-failed", "empty"])
+@pytest.mark.parametrize("variant", ["walk", "walk-failed", "empty", "walk-senses"])
 def test_every_variant_is_valid(tmp_path, variant):
     run = make(tmp_path / variant, variant, seconds=8 if variant != "empty" else None)
     assert checker.check_run_dir(run) == []
@@ -279,3 +279,65 @@ def test_the_example_of_the_page_is_a_valid_run(tmp_path):
         assert m, name
         (tmp_path / name).write_text(m.group(1) + "\n")
     assert checker.check_run_dir(tmp_path) == []
+
+
+# ---------------------------------------------------------------- a run that records the senses
+
+@pytest.fixture(scope="module")
+def sensed(tmp_path_factory):
+    return make(tmp_path_factory.mktemp("sensed"), "walk-senses", seconds=12)
+
+
+def sensed_field(d, name):
+    o = 0
+    for e in d["layout"]:
+        if e["name"] == name:
+            return o
+        o += e["size"]
+    raise KeyError(name)
+
+
+def test_a_run_with_senses_is_valid_and_a_run_without_them_still_is(sensed, good):
+    assert checker.check_run_dir(sensed) == []
+    assert "senses" in read(sensed, "run.json") and "senses" not in read(good, "run.json")
+    assert "touch_sensed" not in [e["name"] for e in read(good, "trace.json")["layout"]]
+    assert checker.check_run_dir(good) == []
+
+
+SENSE_BROKEN = [
+    ("a sensed touch of 2", "trace.json", lambda d: d["frames"][5].__setitem__(sensed_field(d, "touch_sensed") + 3, 2),
+     "trace.frames[5].touch_sensed[3]"),
+    ("a trusted flag of 3", "trace.json", lambda d: d["frames"][2].__setitem__(sensed_field(d, "trusted") + 1, 3),
+     "trace.frames[2].trusted[1]"),
+    ("a centre of pressure that is valid by 7", "trace.json", lambda d: d["frames"][4].__setitem__(sensed_field(d, "cop_sensed"), 7),
+     "trace.frames[4].cop_sensed[0]"),
+    ("one field of the senses only", "trace.json", lambda d: d["layout"].pop(), "trace.layout"),
+    ("the fields of the senses with no `senses`", "run.json", lambda d: d.pop("senses"), "trace.layout"),
+    ("no series of a pressure", "run.json", lambda d: d["series"].pop("pressure_L2"), "series"),
+    ("the unit of a pressure", "run.json", lambda d: set_path(d, ["series", "pressure_R1", "unit"], "bar"), "series.pressure_R1.unit"),
+    ("no range", "run.json", lambda d: d["senses"].pop("feet_range_kpa"), "senses.feet_range_kpa"),
+    ("an event of a foot that does not exist", "run.json",
+     lambda d: d["timeline"].append({"t": d["run"]["duration_s"], "actor": "body", "part": "feet", "what": "sensor of foot X9 is not trusted"}),
+     "timeline["),
+    ("an event that does not agree with the trace", "run.json",
+     lambda d: d["timeline"].append({"t": d["run"]["duration_s"], "actor": "body", "part": "feet", "what": "sensor of foot L1 is not trusted"}),
+     "trace.frames["),
+    ("a sensor not trusted twice", "run.json",
+     lambda d: d["timeline"].append({"t": d["run"]["duration_s"], "actor": "body", "part": "feet", "what": "sensor of foot L2 is not trusted"}),
+     "timeline["),
+]
+
+
+@pytest.mark.parametrize("what,name,edit,field", SENSE_BROKEN, ids=[b[0] for b in SENSE_BROKEN])
+def test_a_broken_run_with_senses_is_refused_and_the_field_is_named(sensed, tmp_path, what, name, edit, field):
+    problems = checker.check_run_dir(damaged(sensed, tmp_path, name, edit))
+    assert any(p.startswith(field) for p in problems), (field, problems)
+
+
+def test_the_trust_events_follow_the_trace(sensed):
+    d, t = read(sensed, "run.json"), read(sensed, "trace.json")
+    lost = [e for e in d["timeline"] if e["what"].endswith("is not trusted")]
+    assert len(lost) == 1
+    last = checker.decode_frames(t)[-1]
+    o = sensed_field(t, "trusted")
+    assert sum(last[o:o + 8]) == 7 and last[o + 2] == 0   # foot L2 (index 2) is the one that leaks

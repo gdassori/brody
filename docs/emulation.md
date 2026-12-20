@@ -119,6 +119,15 @@ The body feels the floor through eight pressure sensors, one for each foot (a ru
 - **The attitude** is the true roll, pitch and yaw of the floor with a bias and noise (the yaw also drifts), the turn rates and the direction of gravity, 100 samples a second.
 - The noise has a random stream of its own, seeded from the seed of the run: nothing else in a run changes.
 
+**What a run records of them** ([the contract](campaign/run-json.md#the-senses)). At every step of the floor (5 ms) the emulator keeps the touch of the floor, the touch the body senses, which sensors it trusts and the attitude it senses; every 50 ms the eight pressures, the centre of pressure as sensed and as the floor has it (in the body frame), and the touch and trust for the trace. So every scenario has the senses in its run, the timeline says when a sensor stops being trusted and when it is trusted again, and the site draws the sensed touch beside each foot.
+
+**What the checks on them mean.** They compare the body with the floor, they do not judge the sensor (which is fake):
+
+- `touch-sensed` (in `walk_2m`): between the first standing and the end of the walk, every touchdown and lift-off of the floor has a change of the same kind of the sensed touch within 50 ms, and every sensed change has one of the floor near it. A change of the floor undone within 25 ms (the foot grazes the floor) is not one: the sensor samples every 25 ms. Standing up and sitting down are not judged: the floor then calls "touch" a foot that bears nothing.
+- `cop-sensed`: the centre of pressure as sensed is within 15 mm of the one of the floor while the body stands on all eight feet, and within 30 mm while it walks (frames where the floor carries all the weight), and it is valid in at least 95 % of the frames of the walk.
+- `attitude-sensed`: roll and pitch as sensed are within 1 degree of the floor's, from 0.1 s on.
+- `hose_leak` (a scenario: the hose of one foot leaks from the touchdown of that foot, 3 s into the walk): the sensor is reported as not trusted within 1 s (`leak-found`: the body finds it by the steady fall of the pressure while the servos carry, in about 0.4 s; a leak that begins in a swing or in the last 0.3 s of a stance is only seen at the next touchdown, the old rule of a second of stance in all); from then on the touch of that foot is the load of its servos at every step (`touch-from-servos`); the other seven are never doubted (`others-trusted`); the body raises no fault; the walk reaches 1 m.
+
 What these are not. They have no temperature (a real bridge sensor drifts with it, and the zero taken at every swing is what hides that, not a model of it). There is no dynamics of the hose: no volume, no delay, no creep of the rubber; the pressure follows the force of the floor at once, so the touch seen by the body is faster than a real hose will give. The floor is quasi-static: it has no impact, so the pressure has no peak at a touchdown, and the inertial sensor sees the accelerations of a slow body, not of a step. The areas and shares are estimates until the test leg (gate B). The body takes the zero and the touch from these readings as it will from the real ones; what is measured here is the logic, not the sensor.
 
 ## The second floor
@@ -132,7 +141,7 @@ A scenario is a small Python file with a script and its checks:
 - **the script**: a list of things with a time: a protocol message from the server (`stand`, `twist`, `sit`, `stop`), a silence of the server (to trip a watchdog), a fault, a person who appears and walks along a path;
 - **the checks**: functions that read the finished run and answer pass, fail or skipped, with one line of detail. They are the same checks that become rows in the table of the pull request.
 
-Python and not a data file, because a check is a piece of logic ("the body never tipped", "it stopped within 0.5 s of the last command") and bro does the same. The first scenarios: `stand_sit`, `servo_silent`, `walk_2m`, `turn_360`, `link_lost`, `leg_fuse`, `follow_person`.
+Python and not a data file, because a check is a piece of logic ("the body never tipped", "it stopped within 0.5 s of the last command") and bro does the same. The first scenarios: `stand_sit`, `servo_silent`, `walk_2m`, `turn_360`, `hose_leak`, `link_lost`, `leg_fuse`, `follow_person`.
 
 ## A run
 
@@ -144,7 +153,7 @@ A folder named after the time, the scenario and the commit. Its format is the co
 | `trace.json` | at 20 frames a second: the time, the pose of the body, the position of every joint and foot in the room, which feet touch, the centre of mass, the polygon of the points that touch, the people |
 | `console.log` | what the body printed |
 
-- **The series**: the state, the command in force, the pose, the stability margin, the scrub, the force on each foot; for each servo the load, the current and the temperature; for each bus the time of an exchange and the count of failed packets; the voltage and the power.
+- **The series**: the state, the command in force, the pose, the stability margin, the scrub, the force on each foot; the senses (pressure of each foot, centre of pressure as sensed and of the floor, roll and pitch as sensed); for each servo the load, the current and the temperature; for each bus the time of an exchange and the count of failed packets; the voltage and the power.
 - **Positions, not angles, in the trace.** The site then only projects points onto planes: it has no kinematics of its own that could disagree with the emulator's. Lengths are whole tenths of a millimetre; a minute of walking is under one megabyte (an estimate from the count of the numbers).
 - **What is not the same at every run** (the start time, the link to CI) lives only under `run`. Everything else must come out identical from the same commit and seed, and a check compares it.
 
