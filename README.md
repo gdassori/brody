@@ -16,6 +16,10 @@ A walking base with eight legs that carries the camera of [bro](https://github.c
 - **See how the emulator is designed:** [`docs/emulation.md`](docs/emulation.md)
 - **Know where we are:** [`docs/campaign/tasks.md`](docs/campaign/tasks.md)
 
+## Working on it
+
+`make check` is the one command that checks everything, here and in CI. It creates the pinned Python environment (`.venv/`, Python 3.12), then runs: the C tests of `core`, `bus` and `body` (with sanitizers), the build of the shared library `build/libbrody.so`, the guard that keeps heap and input/output out of the C libraries, the Python tests, the check that the drawing outputs are up to date, and the check that every link and anchor in the Markdown files resolves. It ends with `brody: all checks passed`.
+
 ## The robot in one table
 
 Every value is the plan's choice, not a measurement. Where the user has not answered yet, the table says so. Prices, masses and electrical numbers are in [`docs/hardware.md`](docs/hardware.md).
@@ -53,4 +57,4 @@ Every value is the plan's choice, not a measurement. Where the user has not answ
 
 ## License
 
-Not decided yet: it is [decision 1.9 of the plan](docs/campaign/tasks.md#phase-1-the-users-decisions). There is no license file for now.
+MIT: see [LICENSE](LICENSE). It is [decision 1.9 of the plan](docs/campaign/tasks.md#phase-1-the-users-decisions).
