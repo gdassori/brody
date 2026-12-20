@@ -79,8 +79,9 @@ static void launch(brody_bus *b, uint8_t kind, uint8_t servos, uint8_t dlen, uin
     b->reply = servos != 0;
     b->reply_us = (uint32_t)servos * (b->cfg.answer_delay_us + (6u + dlen) * b->byte_us);
     b->echo_skip = b->cfg.echo ? b->tx_len : 0;
-    b->tx_end_us = now_us;
-    b->deadline_us = now_us + (uint64_t)b->tx_len * b->byte_us + b->reply_us + b->cfg.margin_us;
+    b->tx_ready_us = now_us > b->quiet_until_us ? now_us : b->quiet_until_us;
+    b->tx_end_us = b->tx_ready_us;
+    b->deadline_us = b->tx_ready_us + (uint64_t)b->tx_len * b->byte_us + b->reply_us + b->cfg.margin_us;
     b->state = BRODY_BUS_BUSY;
 }
 
@@ -197,7 +198,7 @@ brody_bus_err brody_bus_sync_read(brody_bus *b, uint8_t addr, uint8_t len, const
 
 size_t brody_bus_tx_take(brody_bus *b, uint8_t *out, size_t max, uint64_t now_us)
 {
-    if (b == NULL || out == NULL || b->state != BRODY_BUS_BUSY)
+    if (b == NULL || out == NULL || b->state != BRODY_BUS_BUSY || now_us < b->tx_ready_us)
         return 0;
     size_t left = (size_t)b->tx_len - b->tx_taken;
     size_t n = max < left ? max : left;
@@ -322,12 +323,18 @@ static unsigned resolve(brody_bus *b, int at_deadline)
     return final;
 }
 
-static brody_bus_state finish(brody_bus *b)
+static brody_bus_state finish(brody_bus *b, uint64_t now_us)
 {
     b->state = BRODY_BUS_DONE;
-    for (unsigned i = 0; i < b->count; i++)
-        if (b->status[i] != BRODY_BUS_OK)
+    for (unsigned i = 0; i < b->count; i++) {
+        uint8_t st = b->status[i];
+        if (st != BRODY_BUS_OK)
             b->state = BRODY_BUS_FAILED;
+        /* a half packet may be on the line: the servos drop it after a silence, so leave one */
+        if (st == BRODY_BUS_ERR_BAD_CHECKSUM || st == BRODY_BUS_ERR_SHORT || st == BRODY_BUS_ERR_WRONG_ID ||
+            st == BRODY_BUS_ERR_FRAMING)
+            b->quiet_until_us = b->cfg.recover_us ? now_us + b->cfg.recover_us : 0;
+    }
     return (brody_bus_state)b->state;
 }
 
@@ -341,22 +348,22 @@ brody_bus_state brody_bus_poll(brody_bus *b, uint64_t now_us)
     int late = now_us >= b->deadline_us;
     if (!b->reply) { /* a write for everybody: done when the bytes have left */
         if (all_taken && now_us >= b->tx_end_us)
-            return finish(b);
+            return finish(b, now_us);
         if (late) { /* the bytes were never taken */
             b->count = 1;
             b->status[0] = BRODY_BUS_ERR_TIMEOUT;
-            return finish(b);
+            return finish(b, now_us);
         }
         return BRODY_BUS_BUSY;
     }
     if (b->rx_dirty && all_taken) {
         b->rx_dirty = 0;
         if (resolve(b, 0) == b->count)
-            return finish(b);
+            return finish(b, now_us);
     }
     if (late) {
         resolve(b, 1);
-        return finish(b);
+        return finish(b, now_us);
     }
     return BRODY_BUS_BUSY;
 }
@@ -364,6 +371,20 @@ brody_bus_state brody_bus_poll(brody_bus *b, uint64_t now_us)
 uint64_t brody_bus_deadline(const brody_bus *b)
 {
     return b->deadline_us;
+}
+
+uint64_t brody_bus_next_poll(const brody_bus *b)
+{
+    if (b->state == BRODY_BUS_BUSY && b->tx_taken == 0)
+        return b->tx_ready_us;
+    if (b->state == BRODY_BUS_BUSY && !b->reply && b->tx_taken == b->tx_len)
+        return b->tx_end_us;
+    return b->deadline_us;
+}
+
+size_t brody_bus_size(void)
+{
+    return sizeof(brody_bus);
 }
 
 /* --- the results ------------------------------------------------------------------------------- */
@@ -403,4 +424,61 @@ const uint8_t *brody_bus_result_data(const brody_bus *b, size_t i, size_t *len)
     if (len != NULL)
         *len = b->data_len[i];
     return b->data[i];
+}
+
+/* --- what the control loop needs, on top of sync write and sync read ----------------------------- */
+static void put16(uint8_t *p, unsigned v)
+{
+    p[0] = (uint8_t)(v & 0xFFu);
+    p[1] = (uint8_t)((v >> 8) & 0xFFu);
+}
+
+/* Sign and size, with the sign in `bit` (the maker's library: scs_toscs, scs_tohost). */
+static unsigned sm_encode(int v, unsigned bit)
+{
+    return v < 0 ? ((unsigned)-v | (1u << bit)) & 0xFFFFu : (unsigned)v & 0xFFFFu;
+}
+
+static int sm_decode(unsigned raw, unsigned bit)
+{
+    int mag = (int)(raw & ((1u << bit) - 1u));
+    return (raw & (1u << bit)) ? -mag : mag;
+}
+
+brody_bus_err brody_bus_write_goals(brody_bus *b, const uint8_t *ids, const brody_goal *goals, uint8_t n,
+                                    uint64_t now_us)
+{
+    uint8_t rows[BRODY_BUS_MAX_SERVOS][BRODY_STS_GOAL_BLOCK_LEN];
+    if (goals == NULL || n > BRODY_BUS_MAX_SERVOS)
+        return BRODY_BUS_ERR_BAD_ARGS;
+    for (unsigned i = 0; i < n; i++) {
+        rows[i][0] = goals[i].acceleration;
+        put16(rows[i] + 1, sm_encode(goals[i].position, 15));
+        put16(rows[i] + 3, goals[i].time);
+        put16(rows[i] + 5, goals[i].speed);
+    }
+    return brody_bus_sync_write(b, BRODY_STS_ACCELERATION, BRODY_STS_GOAL_BLOCK_LEN, ids, &rows[0][0], n,
+                                now_us);
+}
+
+brody_bus_err brody_bus_read_states(brody_bus *b, const uint8_t *ids, uint8_t n, uint64_t now_us)
+{
+    return brody_bus_sync_read(b, BRODY_STS_PRESENT_POSITION, BRODY_STS_STATE_BLOCK_LEN, ids, n, now_us);
+}
+
+brody_bus_err brody_bus_get_state(const brody_bus *b, size_t i, brody_servo_state *out)
+{
+    brody_bus_err e = brody_bus_result_status(b, i);
+    size_t len = 0;
+    const uint8_t *d = brody_bus_result_data(b, i, &len);
+    if ((e != BRODY_BUS_OK && e != BRODY_BUS_ERR_SERVO) || d == NULL || len < BRODY_STS_STATE_BLOCK_LEN ||
+        out == NULL)
+        return e == BRODY_BUS_OK ? BRODY_BUS_ERR_BAD_ARGS : e;
+    /* the block starts at the present position: 56 57 position, 58 59 speed, 60 61 load, 62, 63 */
+    out->position = (int16_t)sm_decode((unsigned)d[0] | (unsigned)d[1] << 8, 15);
+    out->speed = (int16_t)sm_decode((unsigned)d[2] | (unsigned)d[3] << 8, 15);
+    out->load = (int16_t)sm_decode((unsigned)d[4] | (unsigned)d[5] << 8, 10);
+    out->voltage = d[6];
+    out->temperature = d[7];
+    return e;
 }

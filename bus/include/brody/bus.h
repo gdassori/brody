@@ -50,6 +50,8 @@ typedef struct {
     uint32_t baud; /* bits per second; a byte is 10 bits */
     uint32_t answer_delay_us; /* what a servo waits before it answers */
     uint32_t margin_us; /* what is added to the time an answer should take */
+    uint32_t recover_us; /* quiet time before the next request after a damaged or cut answer (0: none): the
+                            servos drop the half packet they heard when the line has been silent this long */
     uint8_t echo; /* 1 if the port hears its own bytes: they are skipped. The fake wire's default is 0. */
 } brody_bus_config;
 
@@ -71,6 +73,8 @@ typedef struct {
     uint8_t rx_dirty;
     uint8_t pad;
     uint16_t rx_len;
+    uint64_t tx_ready_us; /* the bytes are not given out before this time (the quiet time after an error) */
+    uint64_t quiet_until_us;
     uint64_t tx_end_us; /* when the bytes taken so far have left, at the baud rate */
     uint64_t deadline_us;
     uint32_t reply_us; /* what the answers take, from the end of the request */
@@ -98,14 +102,20 @@ brody_bus_err brody_bus_sync_read(brody_bus *b, uint8_t addr, uint8_t len, const
                                   uint64_t now_us);
 
 /* --- The wire. */
-/* The bytes to put on the wire: copies up to `max` of what is left, returns how many. */
+/* The bytes to put on the wire: copies up to `max` of what is left, returns how many. It returns 0
+ * while the quiet time after a failed transaction has not passed: ask again later. */
 size_t brody_bus_tx_take(brody_bus *b, uint8_t *out, size_t max, uint64_t now_us);
 /* The bytes that have arrived, in any pieces, also none. What arrives while no transaction runs is dropped. */
 void brody_bus_rx(brody_bus *b, const uint8_t *data, size_t len, uint64_t now_us);
 /* Where the transaction stands. Call it as often as you like; the answer changes only with the bytes and the time. */
 brody_bus_state brody_bus_poll(brody_bus *b, uint64_t now_us);
-/* When the running transaction gives up, in the clock of the caller (a hint for when to poll next). */
+/* When the running transaction gives up, in the clock of the caller. */
 uint64_t brody_bus_deadline(const brody_bus *b);
+/* When it is worth polling next if no byte arrives before: the end of the quiet time while the request is
+ * waiting for it, the end of the bytes sent for a transaction with no answer, the deadline for the others. A hint for a caller that sleeps between polls. */
+uint64_t brody_bus_next_poll(const brody_bus *b);
+/* sizeof(brody_bus), for callers that cannot see the header (the emulator, through ctypes). */
+size_t brody_bus_size(void);
 
 /* --- The results, valid when the state is DONE or FAILED. */
 /* The first servo that is not OK, or BRODY_BUS_OK. */

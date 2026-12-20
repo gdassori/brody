@@ -54,6 +54,7 @@ int main(void)
     brody_bus_config c0 = CFG, c1 = CFG;
     c1.echo = 1;
     c1.baud = 115200;
+    c1.recover_us = 1200;
     CHECK(brody_bus_init(&b[0], &c0) == BRODY_BUS_OK);
     CHECK(brody_bus_init(&b[1], &c1) == BRODY_BUS_OK);
     uint64_t now = 0;

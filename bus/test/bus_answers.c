@@ -319,6 +319,38 @@ static void test_state_decode(void)
     EQ(s.temperature, 31);
 }
 
+/* After a cut or damaged answer a half packet may be on the line: the next request waits for a silence. */
+static void test_quiet_time_after_an_error(void)
+{
+    brody_bus b;
+    brody_bus_config c = CFG;
+    uint8_t ans[32], out[16];
+    size_t n = status_packet(ans, 5, 0, DATA, 8);
+    c.recover_us = 1200;
+    EQ(brody_bus_init(&b, &c), BRODY_BUS_OK);
+    start_read(&b, 5, T0);
+    feed(&b, ans, 9, 9, T0 + 600); /* cut */
+    EQ(brody_bus_poll(&b, DEADLINE), BRODY_BUS_FAILED);
+    EQ(brody_bus_error(&b), BRODY_BUS_ERR_SHORT);
+    /* the next request is held back until DEADLINE + 1200 */
+    EQ(brody_bus_read(&b, 5, BRODY_STS_PRESENT_POSITION, 8, DEADLINE + 100), BRODY_BUS_OK);
+    EQ(brody_bus_next_poll(&b), DEADLINE + 1200);
+    EQ(brody_bus_tx_take(&b, out, sizeof out, DEADLINE + 100), 0);
+    EQ(brody_bus_tx_take(&b, out, sizeof out, DEADLINE + 1199), 0);
+    EQ(brody_bus_tx_take(&b, out, sizeof out, DEADLINE + 1200), 8);
+    EQ(brody_bus_deadline(&b), DEADLINE + 1200 + 80 + 300 + 140 + 500); /* counted from the moment it left */
+    feed(&b, ans, n, 14, DEADLINE + 2400);
+    EQ(brody_bus_poll(&b, DEADLINE + 2400), BRODY_BUS_DONE);
+    /* a silent servo leaves nothing on the line: no wait */
+    start_read(&b, 5, DEADLINE + 10000);
+    EQ(brody_bus_poll(&b, brody_bus_deadline(&b)), BRODY_BUS_FAILED);
+    EQ(brody_bus_error(&b), BRODY_BUS_ERR_TIMEOUT);
+    EQ(brody_bus_read(&b, 5, BRODY_STS_PRESENT_POSITION, 8, DEADLINE + 20000), BRODY_BUS_OK);
+    EQ(brody_bus_tx_take(&b, out, sizeof out, DEADLINE + 20000), 8);
+    /* a request whose bytes are never taken, in the quiet time, gives up */
+    (void)brody_bus_poll(&b, DEADLINE + 30000);
+}
+
 int main(void)
 {
     test_pieces_and_garbage();
@@ -328,5 +360,6 @@ int main(void)
     test_echo();
     test_sync_read();
     test_state_decode();
+    test_quiet_time_after_an_error();
     return finish_test("bus_answers");
 }

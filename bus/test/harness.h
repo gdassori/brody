@@ -19,7 +19,7 @@ static int failures;
 
 #define EQ(a, b) CHECK((long long)(a) == (long long)(b))
 
-static const brody_bus_config CFG = {1000000u, 300u, 500u, 0u};
+static const brody_bus_config CFG = {1000000u, 300u, 500u, 0u, 0u};
 
 static inline void new_bus(brody_bus *b)
 {
