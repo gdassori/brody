@@ -143,6 +143,8 @@ static int test_poses(int *accepted)
 typedef struct {
     float prev_q[BRODY_SERVO_COUNT];
     brody_vec3 prev_foot[BRODY_LEG_COUNT];
+    brody_vec3 anchor[BRODY_LEG_COUNT];   /* where each foot touched the floor */
+    int on_floor[BRODY_LEG_COUNT];
     int have_prev;
     long steps;
     float max_jump;
@@ -169,11 +171,16 @@ static int watch_step(watch *w, const brody_core_out *out, const char *what)
                   (double)vmax_step, w->steps);
         }
         for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
-            /* a foot that is on the floor now and was on it a step ago does not move sideways */
-            if (foot[leg].z < 0.1f && w->prev_foot[leg].z < 0.1f) {
-                float d = horiz(foot[leg], w->prev_foot[leg]);
+            /* a foot that is on the floor does not move sideways from where it touched down (so a slow drag counts too) */
+            if (foot[leg].z < 0.1f) {
+                if (!w->on_floor[leg])
+                    w->anchor[leg] = foot[leg];
+                float d = horiz(foot[leg], w->anchor[leg]);
                 w->max_drag = fmaxf(w->max_drag, d);
-                CHECK(d <= 0.1f, "%s: foot %d dragged %g mm at step %ld", what, leg, (double)d, w->steps);
+                CHECK(d <= 0.1f, "%s: foot %d dragged %g mm on the floor at step %ld", what, leg, (double)d, w->steps);
+                w->on_floor[leg] = 1;
+            } else {
+                w->on_floor[leg] = 0;
             }
         }
     }
