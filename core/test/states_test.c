@@ -344,11 +344,6 @@ static int test_table(void)
                 continue;
             }
             rig_step(&r, 1);
-            if (from[s] == AT_WALKING) {   /* the body stops, the feet go down and come back to their places, then it sits */
-                CHECK(r.out.state == BRODY_STATE_WALKING && r.out.torque, "row 6 from walking: the feet first");
-                for (int i = 0; i < 600 && r.out.state == BRODY_STATE_WALKING; i++)
-                    rig_step(&r, 1);
-            }
             CHECK(r.out.state == BRODY_STATE_SITTING_DOWN && r.out.torque, "row 6 from %d: sitting down first", s);
             int down = 0;
             for (int i = 0; i < 600 && r.out.state != BRODY_STATE_FAULT; i++) {
@@ -539,6 +534,48 @@ static int test_extras(void)
     return 0;
 }
 
+/* A fault in the middle of a sitting down, or while a pose is on: the body ends on its belly, in `fault`, with the torque
+ * on until then and never off before; the cause gone, `sit` leads to rest and `stand` works from there. */
+static int test_fault_paths(void)
+{
+    rig r;
+    for (int k = 0; k < 8; k++) {
+        CHECK(go(&r, AT_STANDING) == 0, "fault path setup");
+        if (k == 0) {   /* a pose is on: the body goes down from it */
+            CHECK(send_pose(&r, 70.0f, 0.1f, -0.1f, 0.1f) == BRODY_EVR_ACCEPTED, "fault path: pose");
+            rig_step(&r, 10);
+        } else if (k >= 2) {   /* a normal sit is on: the legs go level, then down the sequence, and the fault comes at some moment of it */
+            send(&r, BRODY_EV_SIT);
+            rig_step(&r, 25 * (k - 1));
+            CHECK(r.out.state == BRODY_STATE_SITTING_DOWN, "fault path %d: still sitting", k);
+        }
+        CHECK(send(&r, k & 1 ? BRODY_EV_BUS_FAULT : BRODY_EV_SERVO_FAULT) == BRODY_EVR_ACCEPTED, "fault path %d: event", k);
+        int steps = 0;
+        for (; steps < 1000 && r.out.state != BRODY_STATE_FAULT; steps++) {
+            rig_step(&r, 1);
+            CHECK(r.out.state == BRODY_STATE_FAULT || r.out.torque, "fault path %d: torque off before the end", k);
+        }
+        CHECK(r.out.state == BRODY_STATE_FAULT && !r.out.torque && !r.out.moving, "fault path %d: no fault at the end", k);
+        CHECK(r.out.height_mm == BRODY_REST_FEMUR_AXIS_HEIGHT_MM, "fault path %d: height %g", k, (double)r.out.height_mm);
+        CHECK(send(&r, BRODY_EV_FAULT_CLEARED) == BRODY_EVR_ACCEPTED && send(&r, BRODY_EV_SIT) == BRODY_EVR_ACCEPTED,
+              "fault path %d: sit after the cause has gone", k);
+        rig_step(&r, 1);
+        CHECK(r.out.state == BRODY_STATE_REST && !r.out.torque, "fault path %d: rest", k);
+        CHECK(send(&r, BRODY_EV_STAND) == BRODY_EVR_ACCEPTED, "fault path %d: stand", k);
+        settle(&r);
+        CHECK(r.out.state == BRODY_STATE_STANDING && r.out.torque, "fault path %d: standing again", k);
+    }
+    /* a second fault while it goes down changes nothing; a tipped body is limp at once */
+    CHECK(go(&r, AT_STANDING) == 0, "setup");
+    send(&r, BRODY_EV_SERVO_FAULT);
+    rig_step(&r, 5);
+    CHECK(send(&r, BRODY_EV_BUS_FAULT) == BRODY_EVR_ACCEPTED && r.c.state == BRODY_STATE_SITTING_DOWN, "second fault");
+    send(&r, BRODY_EV_TIPPED);
+    rig_step(&r, 1);
+    CHECK(r.out.state == BRODY_STATE_FAULT && !r.out.torque, "tipped while going down after a fault");
+    return 0;
+}
+
 static int test_idle(void)
 {
     rig r;
@@ -584,7 +621,7 @@ static int test_idle(void)
 
 int main(void)
 {
-    if (test_table() || test_matrix() || test_extras() || test_idle())
+    if (test_table() || test_matrix() || test_extras() || test_fault_paths() || test_idle())
         return 1;
     printf("states: PASS\n");
     return 0;

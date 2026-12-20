@@ -97,7 +97,9 @@ typedef struct {
     brody_pose pose, pose_from, pose_to;
     float pose_t, pose_T;
     float seq_u, seq_rate, seq_dir;
-    float engage_t, engage_T, engage_from[BRODY_SERVO_COUNT];
+    float seq_floor;                      /* the sequence run backwards stops here: 0, or the time at which the body has risen */
+    float engage_t, engage_T, engage_from[BRODY_SERVO_COUNT], engage_to[BRODY_SERVO_COUNT];
+    float seq_start;                      /* where the sequence begins after the engage: 0, or the time of the rise (feet at the standing reach) */
     float idle_t;
     float height_mm;
     float idle_timeout_s;                 /* default BRODY_POSTURE_IDLE_TIMEOUT_S; a test may change it */

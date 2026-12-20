@@ -610,7 +610,7 @@ static int test_quick(const rig *base, obs *o)
     return 0;
 }
 
-/* A sit while walking, and a fault while walking, finish their steps first and are never dragged. */
+/* A sit while walking finishes its steps first and is never dragged; a fault stops the body at once. */
 static int test_sit_walking(const rig *base, obs *o)
 {
     brody_gait_kind kind = base->c.gait.kind;
@@ -631,7 +631,8 @@ static int test_sit_walking(const rig *base, obs *o)
                 if (stepo(&r, o, 1))
                     return 1;
             CHECK(r.c.state == BRODY_STATE_SITTING_DOWN, "%s: the body does not sit down", o->label);
-            CHECK(brody_gait_at_neutral(&r.c.gait), "%s: the sitting begins with the feet away from their places", o->label);
+            /* a sit brings the feet home first; after a fault the body goes down where the feet are (states_test) */
+            CHECK(fault || brody_gait_at_neutral(&r.c.gait), "%s: the sitting begins with the feet away from their places", o->label);
             o->active = 0;
             for (k = 0; r.c.state == BRODY_STATE_SITTING_DOWN && k < 600; k++)
                 rig_step(&r);
