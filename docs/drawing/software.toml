@@ -42,7 +42,14 @@ name = "FTServo_Python"
 role = "The maker's library for the servos, for the bench tools and as the judge of the fake servos"
 where = "PC"
 license = "MIT"
-status = "planned"
+status = "in use: copied without changes under third_party/, task 2.10"
+
+[[software]]
+name = "pyserial"
+role = "Needed by the maker's library for the servos"
+where = "PC"
+license = "BSD-3-Clause"
+status = "in use: pinned in requirements.txt, task 2.10"
 
 [[software]]
 name = "NumPy"

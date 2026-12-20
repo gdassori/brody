@@ -303,7 +303,7 @@ What follows from it:
 
 ### Time on the bus
 
-One bus has 12 servos and runs at 1 Mbit/s. Writing the target position, time and speed of all 12 is one packet of 92 bytes: 0.9 ms. Asking all 12 for position, speed, load, voltage and temperature is one packet of 20 bytes, 0.2 ms, and twelve answers of 14 bytes, 0.14 ms each, plus the time each servo waits before it answers, which is not in the sources. With 0.3 ms for each wait, the whole exchange takes about 6.4 ms of the 20 ms of a cycle. The two buses run at the same time on two serial ports of the controller. [Task 5.2](tasks.md#phase-5-the-body-walks-on-a-cable-second-purchase-blocked-until-gate-b-and-the-go-of-18) measures it.
+One bus has 12 servos and runs at 1 Mbit/s. Writing the acceleration, target position, time and speed of all 12 is one packet of 104 bytes: 1.04 ms (the maker's library sends 7 bytes for each servo; the first count of this page, 92 bytes, had forgotten the acceleration: found by task 2.10). Asking all 12 for position, speed, load, voltage and temperature is one packet of 20 bytes, 0.2 ms, and twelve answers of 14 bytes, 0.14 ms each, plus the time each servo waits before it answers, which is not in the sources. With 0.3 ms for each wait, the whole exchange takes about 6.5 ms of the 20 ms of a cycle (6.52 ms measured on the virtual clock of the emulator, task 2.10). The two buses run at the same time on two serial ports of the controller. [Task 5.2](tasks.md#phase-5-the-body-walks-on-a-cable-second-purchase-blocked-until-gate-b-and-the-go-of-18) measures it.
 
 ## The seams
 
@@ -490,7 +490,8 @@ One round, on 2026-12-20. The addresses of the sources and the date of each read
 ├── client/                    Python package and the command brodyctl
 ├── heart/                     the bond: events in, wishes out
 ├── mech/                      the printed parts as CadQuery code
-├── tools/                     bench tools for the servos
+├── tools/                     bench tools for the servos, the generator of the parameters, the checks
+├── third_party/               code of others, copied without changes, each with its license
 └── firmware/                  the ESP-IDF project of the body controller
 ```
 

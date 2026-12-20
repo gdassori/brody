@@ -1691,7 +1691,8 @@ tr.hl td{background:var(--hl)}
 <tr><td>ESP-IDF</td><td>The controller&#x27;s framework: serial ports, Wi-Fi, WebSocket, update over the air</td><td>robot</td><td>Apache-2.0</td><td>planned</td></tr>
 <tr><td>FreeRTOS kernel</td><td>Tasks and timers on the controller; it comes with ESP-IDF</td><td>robot</td><td>MIT</td><td>planned</td></tr>
 <tr><td>cJSON</td><td>Reading and writing the messages of the body protocol; it comes with ESP-IDF</td><td>robot, PC</td><td>MIT</td><td>planned</td></tr>
-<tr><td>FTServo_Python</td><td>The maker&#x27;s library for the servos, for the bench tools and as the judge of the fake servos</td><td>PC</td><td>MIT</td><td>planned</td></tr>
+<tr><td>FTServo_Python</td><td>The maker&#x27;s library for the servos, for the bench tools and as the judge of the fake servos</td><td>PC</td><td>MIT</td><td>in use: copied without changes under third_party/, task 2.10</td></tr>
+<tr><td>pyserial</td><td>Needed by the maker&#x27;s library for the servos</td><td>PC</td><td>BSD-3-Clause</td><td>in use: pinned in requirements.txt, task 2.10</td></tr>
 <tr><td>NumPy</td><td>The arithmetic of the fake floor</td><td>PC, CI</td><td>BSD-3-Clause</td><td>planned</td></tr>
 <tr><td>MuJoCo</td><td>The physics engine of the emulator&#x27;s second floor (gate A)</td><td>PC, CI</td><td>Apache-2.0</td><td>planned</td></tr>
 <tr><td>websockets</td><td>The body protocol on the PC: the client and the live emulator</td><td>PC, CI</td><td>BSD-3-Clause</td><td>planned</td></tr>
