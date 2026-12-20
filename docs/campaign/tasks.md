@@ -327,6 +327,8 @@ Not in the plan. Each would be a new decision of phase 1.
 
 Found on the way and not fixed in the task that found them. Each is closed in the diary with its evidence.
 
+In progress since 2026-12-21 on the branch `task/site-polish`: F1, F2, F6 and F15 (the site), the first half of F17 (the two actions of the job `check` by commit) and a filter so that a push of `docs/campaign/` alone no longer starts the workflow `emu`.
+
 - F1 (minor, site, task 2.13): in the oblique view a leg label near the lower edge is cut, and in the front view the names of the four legs of a side are drawn on top of each other. Fix: keep the labels inside the frame and stagger them.
 - F6 (minor, site): the command in force is shown as the raw text of the message ("twist vx_m_s 0.072"); it should read as a sentence with units. Fix with F1 and F2.
 - F2 (minor, site, task 2.13): the caption of the view from above says "forward is up", but the view keeps the axes of the room: after a turn the caption is wrong. Fix: say what is up, or turn the caption with the mode.
