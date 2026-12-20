@@ -81,3 +81,41 @@ What it records, for the run writer: `w.timeline` (the messages in and out, the 
 **The hook for the floor.** `World(floor=f)`: `f(angles)` is called every 5 ms of virtual time with the 24 joint angles in radians as the servos really are, index `3 * leg + joint` (the order of `brody_legs[]`, the same as the core's). It returns `None`, or 24 torques in kg.cm (positive towards larger positions), set with `Servo.set_external_torque` on joint `3 * leg + joint`. With no floor the servos carry no load.
 
 **Two things made faster, and checked.** `FastWire` is `bus.Wire` at the cost of a packet and not of a byte (about 1.7 million bytes in a minute): the same timing, collisions, noise, counters and exchange measure, a packet delivered once at the end of its last byte, the servos not hearing one another's answers, and the packets of the host framed once for the 12 servos of a wire. `test_fast_wire_is_the_plain_wire` runs the same traffic (with a silent servo, a collision and noise) on both wires and compares the bytes, the counters and every servo's table. A servo that has nothing to do (at its goal, no load, no protection running) is stepped every 20 ms, and wakes at once when it is written to or touched (`World(sleepy_servos=False, fast=False)` turns both off).
+
+## Running a scenario (task 2.12)
+
+```
+python emu/run.py --scenario stand_sit --check          # one line for each check, then the folder; exit 0 if all passed
+python emu/run.py --scenario servo_silent --seed 3 --out /tmp/r --started 2026-12-20T08:00:00Z
+make -C emu runs                                        # both scenarios into build/runs/ (the Makefile's `check` does this, then builds the site with them)
+```
+
+`run.py --scenario NAME [--seed N] [--out DIR] [--floor quasi-static] [--started ISO_TIME] [--check]` runs the C body in the world of `world.py` with `floor.py` under it, without a display, and writes the folder of [the contract](../docs/campaign/run-json.md) (default `build/runs/<run id>/`, the id being `local-<start time>-<scenario>`), then validates it with `check-run-json.py`. A `skip` is not a failure; with `--check` the exit status is 0 only if no check failed and the folder is valid (1 otherwise); `--floor mujoco` says that the second floor is task 2.6 and exits 2. The same scenario and seed give the same `trace.json` byte for byte, and the same `run.json` once `--started` is fixed. A run of 14 s of emulated time takes about 5 s.
+
+**What is wired under the body.** Every 5 ms of virtual time the floor is given the 24 angles of the fake servos and its torques go back to them as external torque; every 50 ms its state is kept for the trace (the trace is in whole tenths of a millimetre and hundredths of a degree, written by `runfmt.py`, the one encoder of the fixture and the emulator). The servos' supply voltage follows a battery: 12 V (the nominal voltage of the model) minus 0.15 ohm times the total current (`BATTERY_RESISTANCE_OHM` in `scenario.py`: an estimate, nothing measured it). The series `state` has the number 5 for `fault`, which the contract (0 to 4) does not list.
+
+## Writing a scenario
+
+A scenario is a file of a few dozen lines in `emu/scenarios/`: a `NAME`, a `script(sim)`, and `CHECKS`, a list in the order of the table. `stand_sit.py` and `servo_silent.py` are the models; `scenarios/common.py` holds the checks every scenario has.
+
+```python
+from scenario import bad, check, ok, skip
+
+NAME = "stand_only"
+
+def script(sim):                       # what happens, in order, on the virtual clock
+    sim.keep_alive()                   # a server that is there: hello now and every second
+    sim.send("stand")                  # a message of the protocol: hello, stand, sit, twist, pose, stop
+    sim.wait_state("standing", 15)     # run until the body is in that state (or 15 s have passed)
+    sim.run_for(3)                     # sim.silence(servo), sim.stop_keep_alive() (a silent server), sim.world.faults...
+
+@check("height", "body", "The belly is at the standing height")      # id, part, a title for people
+def height(r):                         # r reads the finished run
+    z = r.frames[-1][1].pose[2]
+    return ok("belly at %.1f mm" % z, t=r.duration) if abs(z - 60) < 2 else bad("belly at %.1f mm" % z, t=r.duration)
+
+CHECKS = [height]
+```
+
+A check returns `ok(detail)`, `bad(detail)` or `skip(why)`, each one line, with `t=` (seconds) for the instant it is about (the site opens the first failed check there). `r` has `timeline` (as written in `run.json`), `frames` (the floor's state every 50 ms), `ticks` (every step of the floor: time, margin to the joint limits in degrees, scrub of the loaded feet, stability margin, current), `series(name, servo=, bus=)`, `state_changes()`, `events(name)`, `injected(text)` and `world` (everything `world.py` recorded).
+
