@@ -32,6 +32,7 @@ except ImportError:  # pragma: no cover
 
 PARAMS = Path(__file__).resolve().parents[2] / "params" / "robot.toml"
 RATE = 20                       # frames a second
+SERVO_EVERY = 10                # the servo series have a point every 10 frames (2 a second): 72 series stay small
 U = 10                          # units of length in a trace: tenths of a millimetre
 CD = 100                        # units of angle: hundredths of a degree
 MAX_SUPPORT = 8
@@ -390,7 +391,8 @@ def trace_text(rb, frames):
 
 def make_series(rb, w, frames, seed):
     rng = random.Random(seed)
-    names = (("servo_12", 0, 1), ("servo_13", 0, 2), ("servo_52", 4, 1))   # femur and tibia of leg 1, femur of leg 5
+    # all 24 servos: number = 10 * leg number + 1 coxa, 2 femur, 3 tibia (the legs are in the order of the trace)
+    names = tuple(("servo_%d" % (10 * (leg + 1) + joint + 1), leg, joint) for leg in range(8) for joint in range(3))
     temp = {n: 26.0 for n, _, _ in names}
     cum = 0
     series = {k: [] for k in ("state", "stability_margin", "bus_a_exchange_ms", "bus_b_exchange_ms",
@@ -410,13 +412,15 @@ def make_series(rb, w, frames, seed):
         series["stability_margin"].append([t, round(margin((com[0], com[1]), poly) / U, 2)])
         torque_on = st != "rest"
         for n, leg, joint in names:
+            if i % SERVO_EVERY:
+                break
             if not torque_on:
                 load = 0.0
             else:
                 base = 38.0 if st in ("standing up", "sitting down") else (24.0 if touch[leg] else 11.0)
-                load = base * (1.15 if joint == 1 else 0.8) + rng.uniform(-1.5, 1.5)
+                load = base * (0.5, 1.15, 0.8)[joint] + rng.uniform(-1.5, 1.5)
             cur = 6.0 if not torque_on else 70.0 + 9.0 * load + rng.uniform(-5, 5)
-            temp[n] += (25.0 + 0.0002 * cur * cur - temp[n]) * 0.1 / 120.0
+            temp[n] += (25.0 + 0.0002 * cur * cur - temp[n]) * (SERVO_EVERY / RATE) / 120.0
             series[n + "_load"].append([t, round(load, 1)])
             series[n + "_current"].append([t, round(cur)])
             series[n + "_temperature"].append([t, round(temp[n], 2)])
