@@ -1,0 +1,11 @@
+[  0.000] host command: hello version 1
+[  0.000] body state: rest
+[  0.500] host command: stand
+[  0.500] body power on
+[  0.606] body state: standing up
+[  5.746] body state: standing
+[  8.746] host command: sit
+[  8.766] body state: sitting down
+[ 10.630] env the belly touches
+[ 13.666] body state: rest
+[ 13.666] body power off
