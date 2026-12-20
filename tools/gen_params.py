@@ -105,6 +105,12 @@ def validate(p):
     _num(p, ("posture", "belly_clearance_min"), nonneg=True)
     if not 0 < _num(p, ("posture", "joint_speed_fraction")) <= 1:
         raise ParamError("posture.joint_speed_fraction: must be in (0, 1], found %s" % p["posture"]["joint_speed_fraction"])
+    for k in ("tetrapod_cycle", "wave_cycle", "max_vx", "max_vy", "max_radial", "max_wz", "accel_lin", "accel_ang",
+              "quick_stop_time"):
+        _num(p, ("gait", k), positive=True)
+    for k in ("tetrapod_swing_fraction", "wave_swing_fraction"):
+        if not 0 < _num(p, ("gait", k)) < 0.5:
+            raise ParamError("gait.%s: must be in (0, 0.5), found %s" % (k, p["gait"][k]))
     for k in ("body", "coxa", "femur", "tibia"):
         _num(p, ("mass", k), positive=True)
     _num(p, ("head", "mass"), positive=True)
@@ -213,9 +219,18 @@ def header(p, legs):
                  ("joint_speed_fraction", ""), ("belly_clearance_min", "MM"), ("idle_timeout", "S")):
         w("#define BRODY_POSTURE_%s%s %s" % (k.upper(), "_" + u if u else "", f(p["posture"][k])))
     w("")
-    w("/* Masses of the rigid parts, grams. The body is without the head. */")
+    w("/* Gaits (choices of task 2.5, see [gait] of the parameter file). Seconds, millimetres and radians. */")
+    for k, u in (("tetrapod_cycle", "S"), ("tetrapod_swing_fraction", ""), ("wave_cycle", "S"),
+                 ("wave_swing_fraction", ""), ("max_vx", "MM_S"), ("max_vy", "MM_S"), ("max_radial", "MM_S"), ("accel_lin", "MM_S2"),
+                 ("quick_stop_time", "S")):
+        w("#define BRODY_GAIT_%s%s %s" % (k.upper(), "_" + u if u else "", f(p["gait"][k])))
+    w("#define BRODY_GAIT_MAX_WZ_RAD_S %s" % rad(p["gait"]["max_wz"]))
+    w("#define BRODY_GAIT_ACCEL_ANG_RAD_S2 %s" % rad(p["gait"]["accel_ang"]))
+    w("")
+    w("/* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */")
     w("#define BRODY_MASS_BODY_G %s" % f(p["mass"]["body"]))
     w("#define BRODY_MASS_HEAD_G %s" % f(p["head"]["mass"]))
+    w("#define BRODY_HEAD_X_MM %s" % f(p["head"]["x"]))
     for k in JOINTS:
         w("#define BRODY_MASS_%s_G %s" % (k.upper(), f(p["mass"][k])))
     w("")

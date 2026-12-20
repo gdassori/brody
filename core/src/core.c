@@ -37,17 +37,13 @@ static void neutral_feet(brody_vec3 feet[BRODY_LEG_COUNT])
         feet[leg] = brody_foot_place(leg, BRODY_FOOT_REACH_MM);
 }
 
-/* TASK 2.5 HOOK. The foot targets of the legs, in the world frame, for a walking body: this is the
- * only place where the gait plugs in. It gets the twist (c->twist) and the time step, writes the 8
- * foot places, and returns 1 when every foot is on the floor at its neutral place (so that a `sit`
- * may begin) and 0 while a step is still in progress. Until the gait exists the feet stay at their
- * standing places, and the body is always settled. */
+/* The foot places of a walking body, in the world frame (gait.h): the commanded twist (c->twist) goes
+ * in, the 8 places come out. Returns 1 when every foot is on the floor at its neutral place and the
+ * body does not move (so that a `sit` or a pose may begin, or the state may return to standing), and 0
+ * while the legs step or the body moves. */
 static int gait_feet(brody_core *c, float dt, brody_vec3 feet[BRODY_LEG_COUNT])
 {
-    (void)c;
-    (void)dt;
-    neutral_feet(feet);
-    return 1;
+    return brody_gait_step(&c->gait, dt, &c->twist, feet);
 }
 
 static float max_joint_diff(const float a[BRODY_SERVO_COUNT], const float b[BRODY_SERVO_COUNT])
@@ -124,6 +120,8 @@ static void to_fault(brody_core *c)
 
 static void to_rest(brody_core *c)
 {
+    brody_gait_init(&c->gait);
+    c->pending_pose = 0;
     c->state = BRODY_STATE_REST;
     c->torque = 0;
     c->pending_sit = c->then_fault = 0;
@@ -151,6 +149,24 @@ static void begin_sit(brody_core *c, int then_fault)
     }
 }
 
+/* Sit down from a standing or walking body. If the feet are not at their neutral places (after a quick
+ * stop, or while a step is on), the gait first brings them back, and the sitting down begins when it
+ * says so (`pending_sit`); a fault also stops the body and sets the feet down at once. */
+static void go_sit(brody_core *c, int then_fault)
+{
+    if (brody_gait_at_neutral(&c->gait)) {
+        begin_sit(c, then_fault);
+        return;
+    }
+    c->state = BRODY_STATE_WALKING;
+    c->pending_sit = 1;
+    c->pending_pose = 0;
+    c->then_fault = c->then_fault || then_fault;
+    c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
+    if (then_fault)
+        brody_gait_quick_stop(&c->gait);
+}
+
 /* Sit down, or go to the fault if `then_fault`, from any state in which the body is up or rising. */
 static void sit_or_fault(brody_core *c, int then_fault)
 {
@@ -173,13 +189,14 @@ static void sit_or_fault(brody_core *c, int then_fault)
         }
         break;
     case BRODY_STATE_STANDING:
-        begin_sit(c, then_fault);
+        go_sit(c, then_fault);
         break;
     case BRODY_STATE_WALKING:
-        if (then_fault)
-            begin_sit(c, 1);
-        else {
+        if (then_fault) {
+            go_sit(c, 1);
+        } else {
             c->pending_sit = 1;   /* the gait first brings every foot to its place */
+            c->pending_pose = 0;
             c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
         }
         break;
@@ -209,9 +226,31 @@ static void to_standing(brody_core *c)
     c->idle_t = 0.0f;
 }
 
+/* The body stops at once, the feet in the air go down where they are (goal G7), and the state is
+ * standing; a sit that waits for the feet stays, and the gait then brings them back first. */
+static void quick_stop(brody_core *c)
+{
+    brody_gait_quick_stop(&c->gait);
+    c->pending_pose = 0;
+    if (c->pending_sit)
+        return;
+    to_standing(c);
+}
+
+int brody_core_set_gait(brody_core *c, brody_gait_kind kind)
+{
+    if (!c || (kind != BRODY_GAIT_TETRAPOD && kind != BRODY_GAIT_WAVE))
+        return 0;
+    if (c->state != BRODY_STATE_REST && c->state != BRODY_STATE_STANDING)
+        return 0;
+    c->gait.kind = kind;
+    return 1;
+}
+
 void brody_core_init(brody_core *c)
 {
     memset(c, 0, sizeof *c);
+    brody_gait_init(&c->gait);
     c->state = BRODY_STATE_REST;
     c->idle_timeout_s = BRODY_POSTURE_IDLE_TIMEOUT_S;
     c->pose = brody_pose_rest();
@@ -260,7 +299,7 @@ brody_event_result brody_core_event(brody_core *c, const brody_event *ev)
     case BRODY_EV_TWIST_TIMEOUT:
         if (s != BRODY_STATE_WALKING)
             return BRODY_EVR_IGNORED;
-        to_standing(c);
+        quick_stop(c);
         return BRODY_EVR_ACCEPTED;
 
     case BRODY_EV_TWIST:
@@ -277,10 +316,9 @@ brody_event_result brody_core_event(brody_core *c, const brody_event *ev)
         if (s == BRODY_STATE_WALKING) {
             if (c->pending_sit)
                 return BRODY_EVR_IGNORED;   /* a sit is waiting for the feet: it wins */
-            if (twist_zero(&ev->twist))
-                to_standing(c);
-            else
-                c->twist = ev->twist;
+            if (!twist_zero(&ev->twist))
+                c->pending_pose = 0;   /* a twist replaces a pose that waits for the feet */
+            c->twist = ev->twist;   /* a zero twist: the gait finishes its steps, then the state is standing */
             return BRODY_EVR_ACCEPTED;
         }
         return BRODY_EVR_IGNORED;
@@ -290,8 +328,15 @@ brody_event_result brody_core_event(brody_core *c, const brody_event *ev)
             report(c, BRODY_REPORT_POSE_REFUSED);
             return BRODY_EVR_REFUSED;   /* the previous pose stays */
         }
-        blend_to(c, &ev->pose);
         c->idle_t = 0.0f;
+        if (brody_gait_at_neutral(&c->gait)) {
+            blend_to(c, &ev->pose);
+        } else {   /* the feet are not at their places (after a quick stop): they come back first */
+            c->pose_req = ev->pose;
+            c->pending_pose = 1;
+            c->state = BRODY_STATE_WALKING;
+            c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
+        }
         return BRODY_EVR_ACCEPTED;
 
     case BRODY_EV_LINK_LOST:
@@ -306,7 +351,7 @@ brody_event_result brody_core_event(brody_core *c, const brody_event *ev)
         if (s != BRODY_STATE_WALKING)
             return BRODY_EVR_IGNORED;
         report(c, BRODY_REPORT_EDGE);
-        to_standing(c);
+        quick_stop(c);
         return BRODY_EVR_ACCEPTED;
 
     case BRODY_EV_SERVO_FAULT:
@@ -433,27 +478,39 @@ void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_cor
         }
         break;
 
-    case BRODY_STATE_STANDING:
+    case BRODY_STATE_STANDING: {
         pose_step(c, dt);
-        neutral_feet(feet);
+        int landing = brody_gait_land(&c->gait, dt, feet);   /* after a quick stop; else the feet stand */
         hold_pose_goals(c, feet);
-        moving = c->pose_T > 0.0f;
+        moving = c->pose_T > 0.0f || landing;
         if (!moving) {
             c->idle_t += dt;
             if (c->idle_t >= c->idle_timeout_s) {   /* standing still for too long (D3) */
                 report(c, BRODY_REPORT_IDLE_TIMEOUT);
-                begin_sit(c, 0);
+                go_sit(c, 0);
             }
         }
         break;
+    }
 
     case BRODY_STATE_WALKING: {
         pose_step(c, dt);
         int settled = gait_feet(c, dt, feet);
         hold_pose_goals(c, feet);
         moving = 1;
-        if (c->pending_sit && settled)
-            begin_sit(c, 0);
+        if (settled) {
+            if (c->pending_sit) {
+                begin_sit(c, 0);
+            } else {
+                int pose = c->pending_pose;
+                to_standing(c);   /* the zero twist is done: every foot is at its place */
+                if (pose) {
+                    c->pending_pose = 0;
+                    blend_to(c, &c->pose_req);
+                }
+                moving = c->pose_T > 0.0f;
+            }
+        }
         break;
     }
 
