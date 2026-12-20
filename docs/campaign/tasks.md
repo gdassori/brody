@@ -42,7 +42,7 @@ Each is a closed question with a recommended answer. The reasons are in the [des
 
 No code task of this phase starts before decision 1.13. Order of work: 2.1 first. Then two tracks that do not touch each other: the site (2.9, 2.13) and the body (2.2, 2.3, 2.4, 2.10, 2.11, 2.12). Then walking (2.5), the protocol (2.8), CI (2.14), the live emulator (2.16), the second floor and gate A (2.6, 2.7). Task 2.15 waits for the firmware skeleton (5.1), which does not wait for the hardware.
 
-- [ ] 2.1 Repository skeleton and one command that checks everything. Depends: 1.3, 1.9, 1.13.
+- [x] 2.1 (964ea86, fc9a091, merged in eb7a61e; 2026-12-20: on a clean clone of the branch `make check` exits 0 and its last line is `brody: all checks passed`, run by the builder and again by the session; a C test made to fail and a broken link each give exit 2 without that line, and the builder saw the same for a `malloc` in `core/src` and for a changed byte of the drawing; the workflow `check.yml` has never run, there is no remote; the allow list of the symbol guard is tried on x86 Linux only) Repository skeleton and one command that checks everything. Depends: 1.3, 1.9, 1.13.
   - What: the folders of the [design](design.md#structure-of-the-repository) (`params/`, `core/`, `bus/`, `body/`, `emu/`, `sim/`, `client/`, `mech/`, `tools/`, `firmware/`), a top-level `Makefile`, a pinned Python environment, and the CI workflow that runs the same command.
   - Done-check: on a clean clone `make check` ends with exit code 0 and prints `brody: all checks passed`; when the repository is on GitHub the workflow is green on the pull request.
   - Out of scope: any robot logic.
