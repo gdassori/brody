@@ -24,7 +24,8 @@ A robot that:
 4. **obeys the voice**: "come here", "turn", "sit", "stop" said to bro become movement;
 5. **follows its person**: it knows who its person is, and it follows them with the tracking that bro already does with the head;
 6. **grows attached**: the more time it spends with its person, the more it shows it. It turns to look at them, it greets them when they come back, it comes and lies down near them without being asked;
-7. **does not hurt itself, the home or the people in it**: it does not fall down the stairs, it does not get under anybody's feet, it stops when the network drops, it sits down before the battery is empty.
+7. **does not hurt itself, the home or the people in it**: it does not fall down the stairs, it does not get under anybody's feet, it stops when the network drops, it sits down before the battery is empty;
+8. **adapts to the ground of a home**: a door sill, a carpet, a slope, a small step. It feels the floor with its feet and keeps its body level (added on 2026-12-21, in the user's words: "noi vogliamo addattarci al terreno", "piccoli gradini, non le scale di casa").
 
 Each goal has a number and a check in the [design](design.md#measurable-goals).
 
@@ -42,7 +43,7 @@ Each goal has a number and a check in the [design](design.md#measurable-goals).
 - **The cluster of 32 ESP32.** It was a solution looking for a problem. If it is wanted, it is another project.
 - **A custom multilayer PCB.**
 - **A map of the home and autonomous navigation** ("go to the kitchen"). The first version goes where it is told and follows who it sees.
-- **Stairs, outdoors, rough ground.** Flat floors of a home, with carpets and door sills at most.
+- **Stairs and outdoors.** The ground brody adapts to is that of a home: carpets, door sills, a slope, a step of two centimetres (goal 8). The stairs of the house stay out.
 - **A scanner** (RF, thermal, LiDAR). The body has a place and a connector for a payload, and nothing more.
 - **Docking and charging by itself.** In the first version a person plugs the cable.
 - **Changes to the camera's hardware or firmware.** The head is bro's business.

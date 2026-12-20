@@ -51,6 +51,7 @@ Dated, in the user's words, as in bro.
 - 2026-12-21, to the session, four messages one after the other: "sensori di pressione pneumatici sulle estremita' ?" "8x Hx710B ?" "8 mini palloncini di gomma rigida, collegati a un tubo" and "e ogni tubo al suo sensore". They are an idea for [D8](#d8-the-floor-is-felt-through-the-feet), not yet a decision: a small bulb of stiff rubber on each foot and a hose to a pressure sensor on the body. It became [decision 1.16](tasks.md#phase-1-the-users-decisions), open.
 - 2026-12-21, to the session: "sono previsti accelerometro e altri sensori di equilibrio ?". The answer was the inertial sensor and the distance sensors of phase 6, and the proposal to fake them in the emulator together with the pressure of the feet. The user: "ok, perfetto, includiamoli nel software da subito. dobbiamo trainare una nostra rete o cosa, per brody ?". Decision 1.16 is answered for the software: tasks 2.18 and 2.19, [D13](#d13-the-senses-are-in-the-software-before-they-are-in-the-hardware), which also answers the second question: no network is trained for the body.
 - 2026-12-21, to the session, which had said that two pushes were waiting for a go: "sei totalmente autonomo". Read as: the plan, the task branches, their pull requests and the merge after the independent check are pushed without asking each time. It does not cover the purchases, which stay the user's, nor a new rewrite of the history or the removal of something already published, which are done only on request.
+- 2026-12-21, to the session, after hearing that networks are used where the ground is difficult: "ah ecco, beh, noi vogliamo addattarci al terreno", then, asked how far: "si certo piccoli gradini, non le scale di casa". Adapting to the ground of a home becomes goal 8 of the proposal and G17: [D14](#d14-the-ground-reflexes-first-a-learned-gait-only-if-it-beats-them), decision 1.17, tasks 2.20 to 2.22.
 
 ## What runs where
 
@@ -277,11 +278,32 @@ This section is the overview. The design in detail, piece by piece, is the [emul
 
 Points 3 and 4 are the goals of task 6.4, reached here in the emulator first; 6.4 keeps the real sensor.
 
-**No network to train.** Walking and balance are geometry, fixed gaits, a few thresholds and slow loops. With eight legs the body is stable without a learned policy, and every rule can be read and tested in the emulator. What is learned lives in bro (speech, vision, the brain) and comes already trained. Every sense is written in the run folder, so the runs are the data if a learned part is ever wanted, for example to tell a caress from a push.
+**No network to train, for this.** Walking and balance are geometry, fixed gaits, a few thresholds and slow loops. With eight legs the body is stable without a learned policy, and every rule can be read and tested in the emulator. What is learned lives in bro (speech, vision, the brain) and comes already trained. Every sense is written in the run folder, so the runs are the data if a learned part is ever wanted, for example to tell a caress from a push.
 
-**Rejected.** Waiting for the hardware to write the balance: the emulator exists to avoid that. A learned gait: nothing to gain on a flat floor, and it cannot be checked rule by rule.
+**Rejected.** Waiting for the hardware to write the balance: the emulator exists to avoid that. A learned gait as the first step: on uneven ground it may earn its place, after the reflexes and judged against them ([D14](#d14-the-ground-reflexes-first-a-learned-gait-only-if-it-beats-them)).
 
 **The measurement.** In the emulator, the checks of [tasks 2.18 and 2.19](tasks.md#phase-2-core-and-emulator-no-hardware-no-money). On the real leg, gate B.
+
+### D14. The ground: reflexes first, a learned gait only if it beats them
+
+**Choice.** brody adapts to the ground of a home in two steps. The first is a set of reflexes in the core, built on the senses of [D13](#d13-the-senses-are-in-the-software-before-they-are-in-the-hardware). The second, later, is a small network trained in the emulator, which is kept only if it does better than the reflexes on the same grounds and by the same checks.
+
+**The reflexes.**
+
+1. **Touchdown by feel.** In the last part of its swing a foot goes down until its sensor says that it touches, within a limit below and above the floor it expects; the stance keeps the height it found. A sill, a carpet and a small step are taken this way.
+2. **Level while walking.** The body keeps its attitude level and its height over the mean of the feet that carry, also on a slope and across a step.
+3. **A foot that touches too early**, because something is in its way, is lifted higher and tried again.
+4. **A foot that finds nothing** within the limit stops the walk: it is an edge until proved otherwise.
+
+**The grounds.** A door sill 15 mm high, a step of 20 mm up and down, a ramp of 10°, a carpet (a raised area that gives a little). They are scenarios of the emulator, with the same checks as the flat walk: no tip, no slip, the centre of mass inside the support, the attitude near level.
+
+**The learned gait.** Inputs: the senses and the command. Outputs: corrections to where the feet go. It is trained on the second floor (task 2.6) on random grounds, exported to C with fixed weights and no dynamic memory, and runs in the core behind a switch, so that the reflexes stay the fallback and the safety rules stay rules. It needs the second floor and the scenarios of the reflexes first, to be trained and to be judged.
+
+**Why this order.** The reflexes are what an insect does, can be read and tested one by one, and need nothing but the senses. The servos are slow and commanded in position, so the ground that this body can take is modest whatever decides the steps; a network cannot give the legs what the motors do not have. If it still does better, the numbers will say so.
+
+**Rejected.** The stairs of the house: a leg of 190 mm does not climb a step of 170. Training on the real robot: it wears the servos and cannot be replayed.
+
+**The measurement.** Goal G17, tasks 2.20 to 2.22.
 
 ## The robot in numbers
 
@@ -422,6 +444,7 @@ A gate is a measurement that must pass before the next purchase. The numbers bel
 | G14 | The bond grows | In the scripted fortnight the person who lives with brody reaches the top level and the visitor stays a stranger; after a simulated month of absence the first has lost one level and not more | task 8.2 |
 | G15 | Not under the feet | In the follow tests brody is never closer than 0.8 m to a walking person | tasks 8.4, 8.6 |
 | G16 | Knowing its person | Of 20 appearances of its person it recognises at least 18; of 20 of someone else it mistakes at most 1 | task 8.3 |
+| G17 | The ground of a home | Walks over a sill of 15 mm, a step of 20 mm up and down and a ramp of 10° with no tip, no slip above the threshold and the body within 5° of level | tasks 2.21, 5.6 |
 
 ## Safety
 
