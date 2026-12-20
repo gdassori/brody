@@ -7,7 +7,7 @@ For the walk run, in each of the four views and at three instants (the start, th
   and the whole drawing (every attribute of every element) is the one that proj.py computes; the readings
   (state, command, load, temperature, buses, power) are the ones replay.py computes;
 - a foot that touches is a disc and a foot in the air is a ring; every leg has its name; the far legs are thinner;
-- the speeds 2x to 16x advance the clock within 10 % of what the measured 1x gives; the keyboard, the slider, the
+- the speeds 2x to 16x advance the clock exactly in proportion (the test feeds the frame times); the keyboard, the slider, the
   buttons and the events of the list land on the right time; the replay never starts by itself;
 - the console has no error and no request failed or went to the network; with JavaScript off the page still shows
   the first instant (and the instant of the first failed check, for a failed run) and the tables.
@@ -442,18 +442,30 @@ def replay_tests(br, base, site, rid, person=True):
           "; ".join(worst[:3]))
     # the first instant of the page as the generator drew it equals the script's first draw (a page without the redraw)
     # clock: speeds
-    rates = {}
-    for sp in (1, 2, 4, 8, 16):
-        br.eval("brodyReplay.pause(); brodyReplay.seek(0); brodyReplay.setSpeed(%d)" % sp)
-        wall = 1.0 if sp < 16 else 1.0
-        res = br.eval("new Promise(function(ok){var t0=performance.now();brodyReplay.play();setTimeout(function(){var t1=performance.now();"
-                      "brodyReplay.pause();ok([(t1-t0)/1000,brodyReplay.time()]);},%d);})" % int(wall * 1000), wait=True)
-        rates[sp] = res[1] / res[0]
-    check(0.9 <= rates[1] <= 1.1, "speed 1x advances the clock at about one second a second", "%.3f" % rates[1])
+    # The page's own clock arithmetic is driven with frame times the test supplies (a stubbed requestAnimationFrame and
+    # performance.now), so the result does not depend on how busy the machine is: 10 frames of `step` ms of wall time must
+    # advance the clock by exactly 10 x step x the speed. The step is kept small enough that 16x stays inside the run
+    # (the replay stops at the end of the run: a run shorter than 16 s would otherwise cap the rate), and below the
+    # 0.5 s the replay allows a frame.
+    br.eval("""(function(){var w=window;w.__raf=window.requestAnimationFrame;w.__pn=performance.now;w.__cb=null;w.__now=1000;
+      window.requestAnimationFrame=function(cb){w.__cb=cb;return 1;};performance.now=function(){return w.__now;};
+      w.__drive=function(n,step){for(var i=0;i<n;i++){w.__now+=step;var cb=w.__cb;w.__cb=null;if(cb)cb(w.__now);}};})()""")
+    try:
+        step = min(100.0, r.duration * 1000.0 / (16 * 10 * 2))
+        rates = {}
+        for sp in (1, 2, 4, 8, 16):
+            br.eval("brodyReplay.pause(); brodyReplay.seek(0); brodyReplay.setSpeed(%d); brodyReplay.play(); window.__drive(10, %r); brodyReplay.pause()" % (sp, step))
+            rates[sp] = br.eval("brodyReplay.time()") / (10 * step / 1000.0)
+    finally:
+        br.eval("window.requestAnimationFrame=window.__raf;performance.now=window.__pn")
+    check(abs(rates[1] - 1) < 1e-6, "speed 1x advances the clock at one second a second (frame times fed by the test)", "%.6f" % rates[1])
     for sp in (2, 4, 8, 16):
-        ratio = rates[sp] / (rates[1] * sp)
-        check(abs(ratio - 1) <= 0.10, "speed %dx is within 10 %% of the measured 1x (clock rate %.2f for %d x %.2f)" % (sp, rates[sp], sp, rates[1]),
-              "ratio %.3f" % ratio)
+        check(abs(rates[sp] - sp) < 1e-6, "speed %dx advances the clock %d times as fast as 1x (frame times fed by the test; clock rate %.4f)" % (sp, sp, rates[sp]),
+              "ratio %.6f" % (rates[sp] / sp))
+    # with the real frames the clock runs at all (no rate is asserted: it depends on the machine)
+    br.eval("brodyReplay.seek(0); brodyReplay.setSpeed(1)")
+    adv = br.eval("new Promise(function(ok){brodyReplay.play();setTimeout(function(){brodyReplay.pause();ok(brodyReplay.time());},1000);})", wait=True)
+    check(adv > 0, "with the browser's own frames the clock advances", "%.3f s" % adv)
     br.eval("brodyReplay.setSpeed(1); brodyReplay.pause(); brodyReplay.seek(0)")
     # keyboard
     br.eval("document.activeElement && document.activeElement.blur(); brodyReplay.seek(10)")
