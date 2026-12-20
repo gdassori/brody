@@ -19,6 +19,7 @@ help:
 	@echo "make check   run every check (ends with: brody: all checks passed)"
 	@echo "make params  regenerate core/include/brody/params.h and emu/model.json from params/robot.toml"
 	@echo "make mech    write the STL and STEP files of one leg (mech/out), mech/report.json and docs/img/leg-cad.svg; own environment .venv-mech"
+	@echo "make esp32  compile core, bus and body for the ESP32-S3 (build/esp32) and report sizes, double arithmetic and stack frames; needs the cross compiler (make esp32-toolchain)"
 	@echo "make venv    create .venv with the pinned requirements"
 	@echo "make replay RUN=<n>  download the runs of CI run <n> (the number in https://github.com/gdassori/brody/actions/runs/<n>) and open them in a local site; needs gh, logged in"
 	@echo "make replay-local     the same with the last local runs (build/runs; it runs the scenarios if they are missing), no network"
@@ -44,6 +45,7 @@ mech:
 check: venv
 	@set -e; \
 	for d in $(CHECK_DIRS_BEFORE); do echo "== $$d"; $(MAKE) --no-print-directory -C $$d check; done; \
+	echo "== esp32"; $(MAKE) --no-print-directory esp32-check; \
 	echo "== pytest"; $(MAKE) --no-print-directory pytest; \
 	for d in $(CHECK_DIRS_AFTER); do echo "== $$d"; $(MAKE) --no-print-directory -C $$d check; done; \
 	echo "brody: all checks passed"
@@ -74,3 +76,5 @@ clean:
 	rm -rf build $(VENV) .pytest_cache
 	$(MAKE) --no-print-directory -C mech clean
 	find . -name __pycache__ -type d -not -path './.git/*' -prune -exec rm -rf {} +
+
+include mk/esp32.mk

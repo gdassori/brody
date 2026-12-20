@@ -226,7 +226,7 @@ What the emulator on the PC cannot count is the time of the processor. That is m
 
 ## What the emulator cannot tell
 
-Whether the plastic bends. How much play the gears have. How hot a real servo gets. How the Wi-Fi behaves in the house. How loud the legs are. Whether a real foot slips on a real floor. The gates B and C exist for these, and what they find goes back into the emulator's parameters.
+Whether the plastic bends. How much play the gears have. How hot a real servo gets. How the Wi-Fi behaves in the house. How loud the legs are. Whether a real foot slips on a real floor. The gates B and C exist for these, and what they find goes back into the emulator's parameters. Nor does it tell whether the code runs on the chip: that the three libraries compile for the ESP32-S3, use no double arithmetic and fit is shown by `make esp32` (see [firmware](../firmware/README.md#the-libraries-for-the-chip-make-esp32)); the time of a control cycle on the chip is shown by nothing yet.
 
 ## Choices that wait for the user
 
