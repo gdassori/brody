@@ -1,4 +1,4 @@
-# Pinned exactly. pytest and the packages it needs; pyserial for the maker's library (third_party/FTServo_Python); numpy (no dependencies) for the first floor (emu/floor.py).
+# Pinned exactly. pytest and the packages it needs; websockets (pure Python, BSD-3-Clause: the WebSocket of the body protocol, emu/bodyserver.py and client/); pyserial for the maker's library (third_party/FTServo_Python); numpy (no dependencies) for the first floor (emu/floor.py).
 iniconfig==2.3.1
 numpy==2.5.5
 packaging==26.4
@@ -6,3 +6,4 @@ pluggy==1.7.0
 Pygments==2.21.0
 pyserial==3.5
 pytest==9.2.0
+websockets==17.4

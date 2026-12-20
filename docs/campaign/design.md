@@ -386,32 +386,8 @@ One bus has 12 servos and runs at 1 Mbit/s. Writing the acceleration, target pos
 
 ## The body protocol
 
-Draft of version 0. The full contract is task 2.8.
-
-| Direction | Message | Fields | Meaning |
-|---|---|---|---|
-| server → body | `hello` | `v`, `token` | Opens the session. One client at a time may command; the others may only read. |
-| server → body | `stand`, `sit` | | Stand up; lie down and switch the torque off. |
-| server → body | `twist` | `vx`, `vy` in m/s, `wz` in rad/s | Walk at this velocity. Valid for 0.5 s. |
-| server → body | `pose` | `z` in m, `roll`, `pitch`, `yaw` in rad | Height and tilt of the body while it stands. |
-| server → body | `gesture` | `name` | A short movement of the [body language](#the-bond), while standing: `greet`, `bow`, `lean`, `look_up`. Added by task 8.1. |
-| server → body | `stop` | | Feet on the floor, now. It is never queued behind other messages. |
-| body → server | `state` | `state`, `moving`, `fault` | Sent at every change. |
-| body → server | `telemetry` | battery, attitude, contact and load of each leg, hottest servo; the pressure of each foot, the touch as sensed, which sensors are trusted, the centre of pressure, roll and pitch as sensed, the age of both senses | Ten times a second. |
-| body → server | `event` | `kind`, `detail` | An edge, a low battery, a lost leg, a fault. |
-
-The states are `rest`, `standing up`, `standing`, `walking`, `sitting down` and `fault`.
-
-| From | Event | To |
-|---|---|---|
-| `rest` | `stand` | `standing up`, then `standing` |
-| `standing` | `twist` different from zero | `walking` |
-| `walking` | `stop`, a zero `twist`, or no `twist` for 0.5 s | `standing` |
-| `walking` | an edge or an obstacle ahead | `standing`, with an `event` |
-| `standing` | `sit`, no link for 5 s, a low battery, or standing still for too long | `sitting down`, then `rest` |
-| any | a hot or overloaded servo, a bus that does not answer | `sitting down`, then `fault` |
-| any | tipped over | `fault`, torque off at once |
-| `fault` | `sit` after the cause has gone | `rest` |
+The messages between the server and the body, their units, the states, the timing, the errors and the rules for new versions are the contract [`body-protocol.md`](body-protocol.md) (version 1, task 2.8); the C code that reads and writes the texts is `body/src/codec.c`.
+The emulated body answers it on a WebSocket on 127.0.0.1 (`emu/bodyserver.py`), and `client/` (`brodyctl`) speaks it.
 
 ## The gates
 

@@ -227,6 +227,7 @@ class World:
         self.faults = faults_mod.Faults(self.clock, self.servos, self.wires)
         self.bus_ids = {n: i for i, n in enumerate(m["bus"]["names"])}
         self.timeline = []
+        self.on_out = None   # a function called with each message of the body (a MsgOut): the server of emu/bodyserver.py
         self.series = {"t_us": [], "state": [], "voltage_v": [], "torque": [], "power": [], "overruns": [],
                        "exchange_us": {n: [] for n in self.wires}, "failed_packets": {n: [] for n in self.wires},
                        "load": {s: [] for s in self.servos}, "current": {s: [] for s in self.servos},
@@ -287,6 +288,8 @@ class World:
         else:
             e.update(event=bl.REPORT_NAMES[m.event], servo=m.servo, bus=m.bus)
         self.timeline.append(e)
+        if self.on_out is not None:
+            self.on_out(m)
 
     # --- the loop -------------------------------------------------------------------------------
     def _hook_rx(self, host):

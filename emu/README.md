@@ -153,3 +153,23 @@ CHECKS = [height]
 
 A check returns `ok(detail)`, `bad(detail)` or `skip(why)`, each one line, with `t=` (seconds) for the instant it is about (the site opens the first failed check there). `r` has `timeline` (as written in `run.json`), `frames` (the floor's state every 50 ms), `ticks` (every step of the floor: time, margin to the joint limits in degrees, scrub of the loaded feet, stability margin, current), `series(name, servo=, bus=)`, `state_changes()`, `events(name)`, `injected(text)` and `world` (everything `world.py` recorded).
 
+
+## The emulated body on a socket (task 2.8)
+
+`bodyserver.py` runs the world (with the first floor under it, so the telemetry has the senses) and a WebSocket server, and answers the [body protocol](../docs/campaign/body-protocol.md) as the real body will.
+
+```
+python emu/bodyserver.py [--port 8765] [--speed 1] [--token emu] [--no-floor] [--seed 1]
+```
+
+| | |
+|---|---|
+| Address | `127.0.0.1` only: the class refuses any other host, and a test checks the sockets it opens. The browser's `Origin` header is refused too (a page of another site cannot command it). |
+| Time | The body's clock is the virtual clock, advanced in step with the wall clock times `--speed` (1: real time). It runs as fast as the PC allows, so a large speed is only "as fast as possible": about 15 times real time with no floor, 2 times with the floor. Every message carries the body's own time (`time_us`), and a client counts in that. A message is pushed into the body at the clock of the body when it arrives. |
+| Codec | Every text goes through the C codec (`body/src/codec.c`, by `bodycodec.py`) into `World.send`, and what the link sends comes back through it (`World.on_out`, the only change to `world.py`). Nothing of the protocol is written twice. |
+| What this layer does | The roles (one commander, the others read), the token, the order (a `hello` first), the codes `no_session`, `queue_full`, `not_commander`, `bad_token`, at most four clients and a frame of at most 4096 bytes. The rest is the C body. |
+| Token | The fixed word `emu` (or `--token`): it is there to test the flow, it is not a secret. The real body takes its token from its own settings. |
+
+`bodyserver.ThreadedServer` runs it in a thread of the same process (`with ThreadedServer(speed=40, floor=False) as s: s.url`), which is what `client/tests` do; the speed there is chosen so that the seconds of the body (a stand-up takes 5) pass in a fraction of a second. A server left running for hours grows in memory (the series that the run folders use are kept): the live emulator of task 2.16 will cut them.
+
+Tests: `tests/test_protocol_doc.py` (the examples and the tables of the contract page against the codec and the names of the body) and `client/tests/` (the protocol over the socket, and `brodyctl`).

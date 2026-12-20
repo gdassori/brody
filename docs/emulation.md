@@ -64,7 +64,7 @@ The body asks five things of the machine it runs on, and may ask a sixth, the se
 | which bytes have arrived on a bus | the same port | the fake bus |
 | what time it is | the chip's timer | the virtual clock |
 | switch the power of the servos on or off | a pin on the leg hub | the fake leg hub |
-| send a protocol message, and be given the ones that arrive | a WebSocket over Wi-Fi | the scenario, or a WebSocket on the PC when the emulator runs live |
+| send a protocol message, and be given the ones that arrive | a WebSocket over Wi-Fi ([the contract](campaign/body-protocol.md)) | the scenario, or a WebSocket on 127.0.0.1 (`emu/bodyserver.py`, task 2.8) |
 | optional: the latest readings of the senses (the pressure of the eight feet, the attitude) and their age | the converters of the feet and the inertial sensor | the fake senses, fed by the floor (below) |
 
 **Nothing waits.** The body and the driver never block on a read. They are given the time and the bytes that have arrived, and they answer with what to send. Two buses therefore overlap in time without threads, as they will on two serial ports of the chip, and the emulator can stop the world between any two bytes.
@@ -201,7 +201,7 @@ The published site, with the history of the runs of the main branch, is at <http
 
 ## Live
 
-The same loop, at the speed of the clock on the wall: `make emu` starts the emulated body, which listens for the body protocol on a port of the PC, and a page with the same four views, fed by the trace as it is produced. `brodyctl --emu stand` then does to the emulator what `brodyctl stand` will do to the robot. bro's server can be pointed at it too: this is how bro's side of the work starts without a body (phase 7). A live session can be saved as a run.
+The same loop, at the speed of the clock on the wall: `make emu` starts the emulated body, which listens for the body protocol on a port of the PC, and a page with the same four views, fed by the trace as it is produced. The body protocol itself, and an emulated body that answers it on a socket, are [task 2.8](campaign/tasks.md) (the [contract](campaign/body-protocol.md), `emu/bodyserver.py`); this section is what the live page adds. `brodyctl --emu stand` then does to the emulator what `brodyctl stand` will do to the robot. bro's server can be pointed at it too: this is how bro's side of the work starts without a body (phase 7). A live session can be saved as a run.
 
 The drawing code is one: the replay reads a finished trace, the live page reads the same frames as they arrive.
 

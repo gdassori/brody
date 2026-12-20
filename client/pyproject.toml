@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brody-client"
+version = "0.1.0"
+description = "Client of the brody body protocol, and the command brodyctl"
+requires-python = ">=3.12"
+dependencies = ["websockets==17.4"]
+
+[project.scripts]
+brodyctl = "brody.cli:main"
+
+[tool.setuptools]
+packages = ["brody"]
