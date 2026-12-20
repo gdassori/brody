@@ -85,7 +85,7 @@ def series_block(run):
         for sid in leg["servos"]:
             tag = "servo_%d" % sid
             add(tag + "_load", "Servo %d, load" % sid, "%", "servo", pts([100.0 * x for x in ws["load"][sid]], SERVO_EVERY, 1))
-            add(tag + "_current", "Servo %d, current" % sid, "mA", "servo", pts(ws["current"][sid], SERVO_EVERY, 0))
+            add(tag + "_current", "Servo %d, current" % sid, "mA", "servo", pts([1000.0 * x for x in ws["current"][sid]], SERVO_EVERY, 0))
             add(tag + "_temperature", "Servo %d, temperature" % sid, "C", "servo", pts(ws["temperature"][sid], SERVO_EVERY, 2))
     for name in w.wires:
         b = name.lower()

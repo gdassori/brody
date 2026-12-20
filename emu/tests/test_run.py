@@ -94,7 +94,11 @@ def test_the_run_says_what_it_is(stand_sit):
     assert len(d["robot"]["legs"]) == 8 and d["robot"]["params_sha256"]
     assert {"state", "stability_margin", "voltage", "power", "servo_12_load", "bus_a_failed"} <= set(d["series"])
     volt = [p[1] for p in d["series"]["voltage"]["points"]]
-    assert max(volt) == 12.0 and min(volt) < 12.0, "the battery sags under the load of the servos"
+    assert max(volt) == 12.0 and 11.0 < min(volt) < 11.9, "the battery sags under the load of the servos: %s" % min(volt)
+    amps = max(p[1] for p in d["series"]["power"]["points"]) / min(volt)
+    assert 1.0 < amps < 10.0, "the 24 servos draw some amperes while the body stands up or stands: %.1f A" % amps
+    cur = [p[1] for p in d["series"]["servo_12_current"]["points"]]
+    assert 20 < max(cur) < 3000, "the current of a servo is in mA: %s" % max(cur)
 
 
 def test_the_trace_is_in_whole_units(stand_sit):

@@ -105,7 +105,7 @@ class Sim:
         self.battery_v = self.supply_nominal
         self._supply = self.supply_nominal
         self.ticks = []              # one row for each step of the floor, see _floor_step
-        self.frames = []             # (t_us, FloorState, battery volts, amps) every 50 ms
+        self.frames = []             # (t_us, FloorState, battery volts, total amps) every 50 ms
         self.floor_events = []       # (t_us, text, part)
         self._step_floor(w.angles())  # the state at t = 0
         self.t_end_us = 0
@@ -118,7 +118,7 @@ class Sim:
         w = self.world
         t = w.clock.now
         st = self.floor.step(angles)
-        amps = sum(s.current for s in w.servos.values()) / 1000.0
+        amps = sum(s.current for s in w.servos.values())      # the fake servo's current is in amperes
         self.battery_v = self.supply_nominal - BATTERY_RESISTANCE_OHM * amps if amps else self.supply_nominal
         volts = round(self.battery_v, 2)
         if volts != self._supply:
