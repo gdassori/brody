@@ -48,7 +48,7 @@ Dated, in the user's words, as in bro.
 - 2026-12-20, to the session: "voglio un bell'SVG in page con dimensioni, highlight giunture, componenti, SBOM, etc.". It became the [drawing page](../drawing/index.html) (task 2.17): the robot in three aligned views with its dimensions, the 24 joints, the components, the bill of materials and the list of the software, generated from the parameter file and from the hardware page.
 - 2026-12-20, to the session, after the design of the emulator was explained with its four views: "prosegui". Read as the go of decisions 1.13 and 1.14: the design is accepted as written and the code of phase 2 starts. Decision 1.15 (who can see the repository) is not answered by it: nothing is created on GitHub and nothing is pushed.
 - 2026-12-21, to the session, after the body had walked in the emulator and its replay was shown: "pubblica tutto su github, chiamalo brody, e fai un workflow per le github pages". It answers decision 1.15: the repository is public, its name is `brody`, and the site of the runs is published on GitHub Pages (task 2.14).
-- 2026-12-21, to the session, two questions one after the other: "sensori di pressione pneumatici sulle estremita' ?" and "8x Hx710B ?". They are an idea for [D8](#d8-the-floor-is-felt-through-the-servos), not yet a decision: a soft hollow tip on each foot and a hose to a pressure sensor on the body. It became [decision 1.16](tasks.md#phase-1-the-users-decisions), open.
+- 2026-12-21, to the session, four messages one after the other: "sensori di pressione pneumatici sulle estremita' ?" "8x Hx710B ?" "8 mini palloncini di gomma rigida, collegati a un tubo" and "e ogni tubo al suo sensore". They are an idea for [D8](#d8-the-floor-is-felt-through-the-servos), not yet a decision: a small bulb of stiff rubber on each foot and a hose to a pressure sensor on the body. It became [decision 1.16](tasks.md#phase-1-the-users-decisions), open.
 
 ## What runs where
 
@@ -222,7 +222,7 @@ This section is the overview. The design in detail, piece by piece, is the [emul
 
 **The measurement.** It is a claim until [gate B](#the-gates), which counts how many touches are detected and how late. If the gate fails, a switch in each foot comes back as a change of plan.
 
-**Under decision.** The user proposed feet that feel the floor by air pressure ([decision 1.16](tasks.md#phase-1-the-users-decisions)): a soft hollow tip on each foot, a thin hose along the leg, and on the body one pressure sensor module for each foot (a 40 kPa bridge sensor read by an HX710B converter). No wire crosses a joint, and the controller reads a force for each foot instead of deducing a touch. It would replace the switch as the fallback, or come before it.
+**Under decision.** The user proposed feet that feel the floor by air pressure ([decision 1.16](tasks.md#phase-1-the-users-decisions)): a small hollow bulb of stiff rubber on each foot, a thin hose along the leg, and on the body one pressure sensor module for each foot (a 40 kPa bridge sensor read by an HX710B converter). No wire crosses a joint, and the controller reads a force for each foot instead of deducing a touch. It would replace the switch as the fallback, or come before it.
 
 ### D9. The head is a passenger
 
