@@ -8,6 +8,14 @@ const char *brody_core_version(void)
     return "0.0.0";
 }
 
+/* What a leg does in the sitting down after a fault, from the joints that do not answer (brody_core_in.read_mask). */
+enum {
+    LEG_PLAIN,         /* all answer, or femur and tibia both silent: the leg follows its foot as it is */
+    LEG_OPEN_TIBIA,    /* the femur is silent: the tibia opens until the foot is clear of the floor */
+    LEG_RAISE_FEMUR,   /* the tibia is silent: the femur raises until the foot is clear of the floor */
+    LEG_COXA_HELD      /* only the coxa is silent: the leg works in the plane of the coxa it has */
+};
+
 /* Sub-states of standing up and sitting down. */
 enum {
     SUB_ENGAGE,   /* standing up: torque on, goals from the angles read to the rest pose */
@@ -121,6 +129,111 @@ static float rise_start(void)
     return brody_sequence_duration() - BRODY_POSTURE_RISE_TIME_S;
 }
 
+/* ---- the sitting down after a fault, with a joint that does not answer ----------------------------------
+ * A silent joint holds its last angle. Lowering the body on feet that stay where they are would hang it on
+ * the foot of a leg whose femur holds: the other legs give way and the body turns about that foot. So the
+ * leg takes its foot off the floor with the joint that still answers, first; then the body goes down. */
+
+/* Height of the foot above the femur axis, in the plane of the leg (kin.h). */
+static float foot_height(float femur, float tibia)
+{
+    return BRODY_LEG_FEMUR_MM * sinf(femur) + BRODY_LEG_TIBIA_MM * sinf(femur + tibia);
+}
+
+/* The angle of the joint `joint` (femur or tibia; both raise the foot when they increase) that puts the foot at
+ * BRODY_POSTURE_STUCK_FOOT_CLEARANCE_MM above the floor when the belly is on it, going from `from` towards the upper
+ * limit of the joint and no further than needed. If the limit is not enough: the angle of the greatest height. */
+static float clear_angle(int joint, float fixed, float from)
+{
+    const float need = BRODY_POSTURE_STUCK_FOOT_CLEARANCE_MM - BRODY_REST_FEMUR_AXIS_HEIGHT_MM;
+    const float step = 0.005f, top = brody_joint_limit_rad[joint][1];
+    float best = from, best_h = -1e9f;
+    for (float a = from;; a += step) {
+        a = fminf(a, top);
+        float h = joint == BRODY_JOINT_TIBIA ? foot_height(fixed, a) : foot_height(a, fixed);
+        if (h >= need)
+            return a;
+        if (h > best_h) {
+            best_h = h;
+            best = a;
+        }
+        if (a >= top)
+            return best;
+    }
+}
+
+/* Decide, from the joints that did not answer in this period, what each leg does. */
+static void plan_fault_legs(brody_core *c, const brody_core_in *in)
+{
+    float d_max = 0.0f;
+    c->silent = 0;
+    c->clearing = 0;
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++)
+        c->leg_mode[leg] = LEG_PLAIN;
+    if (!in)
+        return;
+    c->silent = ~in->read_mask & BRODY_READ_ALL;
+    memcpy(c->held, in->angle_rad, sizeof c->held);
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+        uint32_t bits = (c->silent >> (3 * leg)) & 7u;
+        const float *q = &in->angle_rad[3 * leg];
+        if (!isfinite(q[0]) || !isfinite(q[1]) || !isfinite(q[2]))
+            continue;
+        if ((bits & 2u) && !(bits & 4u)) {
+            c->leg_mode[leg] = LEG_OPEN_TIBIA;
+            c->clear_from[leg] = q[2];
+            c->clear_to[leg] = clear_angle(BRODY_JOINT_TIBIA, q[1], q[2]);
+        } else if ((bits & 4u) && !(bits & 2u)) {
+            c->leg_mode[leg] = LEG_RAISE_FEMUR;
+            c->clear_from[leg] = q[1];
+            c->clear_to[leg] = clear_angle(BRODY_JOINT_FEMUR, q[2], q[1]);
+        } else if (bits == 1u) {
+            c->leg_mode[leg] = LEG_COXA_HELD;
+        }
+        if (c->leg_mode[leg] == LEG_OPEN_TIBIA || c->leg_mode[leg] == LEG_RAISE_FEMUR)
+            d_max = fmaxf(d_max, fabsf(c->clear_to[leg] - c->clear_from[leg]));
+    }
+    if (d_max > 0.0f) {
+        c->clearing = 1;
+        c->clear_stage = 0;
+        c->clear_t = 0.0f;
+        c->clear_T = move_time(d_max, BRODY_POSTURE_POSE_TIME_MIN_S);
+    }
+}
+
+/* Over the goals of the lowering: the silent joints get their held angle (the servo never hears the goal, and
+ * nothing jumps when it answers again), a leg with a silent femur or tibia moves the other one to clear the foot, and
+ * a leg with a silent coxa puts its foot in the plane of the coxa it has. */
+static void apply_silent_legs(brody_core *c, const brody_vec3 feet[BRODY_LEG_COUNT])
+{
+    float s = c->clear_T > 0.0f ? brody_smoothstep(fminf(c->clear_t / c->clear_T, 1.0f)) : 1.0f;
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+        float *g = &c->goal[3 * leg];
+        float v = c->clear_from[leg] + (c->clear_to[leg] - c->clear_from[leg]) * s;
+        if (c->leg_mode[leg] == LEG_OPEN_TIBIA) {
+            g[2] = v;
+        } else if (c->leg_mode[leg] == LEG_RAISE_FEMUR) {
+            g[1] = v;
+        } else if (c->leg_mode[leg] == LEG_COXA_HELD) {
+            const brody_leg_params *lp = &brody_legs[leg];
+            float side = lp->mount_y_mm > 0.0f ? 1.0f : -1.0f, held = c->held[3 * leg];
+            brody_vec3 f = brody_world_to_body(&c->pose, feet[leg]);
+            float a = lp->mount_angle_rad + g[0];   /* the direction the plan gave the leg */
+            float r = (f.x - lp->mount_x_mm) * sinf(a) + (f.y - lp->mount_y_mm) * side * cosf(a);
+            float b = lp->mount_angle_rad + held;
+            brody_vec3 t = { lp->mount_x_mm + r * sinf(b), lp->mount_y_mm + side * r * cosf(b), f.z };
+            float q[3];
+            if (brody_leg_ik(leg, &t, q) == BRODY_KIN_OK) {
+                g[1] = q[1];
+                g[2] = q[2];
+            }
+        }
+        for (int j = 0; j < 3; j++)
+            if ((c->silent >> (3 * leg + j)) & 1u)
+                g[j] = c->held[3 * leg + j];
+    }
+}
+
 static void to_fault(brody_core *c)
 {
     c->state = BRODY_STATE_FAULT;
@@ -181,14 +294,15 @@ static void go_sit(brody_core *c)
  * the floor. No foot is lifted or moved sideways; the feet are not walked home. */
 static void fault_down(brody_core *c)
 {
-    brody_pose rest = brody_pose_rest();
     brody_gait_quick_stop(&c->gait);
     c->state = BRODY_STATE_SITTING_DOWN;
     c->sub = SUB_DOWN;
     c->then_fault = 1;
     c->pending_sit = c->pending_pose = 0;
     c->twist = (brody_twist){ 0.0f, 0.0f, 0.0f };
-    blend_to(c, &rest);
+    c->pose_T = 0.0f;       /* a levelling stops where it is */
+    c->down_plan = 1;       /* the next step knows which joints answer: it plans the legs, then the lowering */
+    c->clearing = 0;
 }
 
 /* Sit down, or go to the fault if `then_fault`, from any state in which the body is up or rising. */
@@ -570,10 +684,33 @@ void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_cor
                 c->seq_rate = 0.0f;
             }
         } else if (c->sub == SUB_DOWN) {
+            brody_pose rest = brody_pose_rest();
+            if (c->down_plan) {
+                c->down_plan = 0;
+                plan_fault_legs(c, in);
+                if (!c->clearing)
+                    blend_to(c, &rest);
+            }
             pose_step(c, dt);
-            brody_gait_land(&c->gait, dt, feet);   /* the feet that were in the air finish going down */
+            int landing = brody_gait_land(&c->gait, dt, feet);   /* the feet that were in the air finish going down */
             hold_pose_goals(c, feet);
-            if (c->pose_T == 0.0f) {   /* belly on the floor, feet where they were: torque off */
+            if (c->clearing && c->clear_stage == 0 && !landing) {   /* every foot is down: the body rises a little on the others, so */
+                brody_pose up = c->pose;                            /* that the foot held by its femur leaves the floor straight up */
+                up.z_mm += BRODY_POSTURE_STUCK_FOOT_LIFT_MM;
+                blend_to(c, &up);
+                c->clear_stage = 1;
+            } else if (c->clearing && c->clear_stage == 1 && c->pose_T == 0.0f) {
+                c->clear_stage = 2;   /* the body is up and the others carry it: the leg opens */
+            } else if (c->clearing && c->clear_stage == 2) {
+                c->clear_t += dt;
+                if (c->clear_t >= c->clear_T) {
+                    c->clear_t = c->clear_T;
+                    c->clearing = 0;
+                    blend_to(c, &rest);   /* the feet are clear: the body goes down */
+                }
+            }
+            apply_silent_legs(c, feet);
+            if (!c->clearing && c->pose_T == 0.0f) {   /* belly on the floor, feet where they were: torque off */
                 c->height_mm = c->pose.z_mm;
                 to_fault(c);
                 moving = 0;

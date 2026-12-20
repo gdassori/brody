@@ -87,7 +87,9 @@ What it records, for the run writer: `w.timeline` (the messages in and out, the 
 ```
 python emu/run.py --scenario stand_sit --check          # one line for each check, then the folder; exit 0 if all passed
 python emu/run.py --scenario servo_silent --seed 3 --out /tmp/r --started 2026-12-20T08:00:00Z
-make -C emu runs                                        # all four scenarios into build/runs/ (the Makefile's `check` does this, then builds the site with them)
+python emu/run.py --scenario servo_silent --param servo=23 --check   # --param KEY=VALUE (a number, repeatable): the silent servo of servo_silent (default 22; 21, 23, 32 are tested)
+python emu/run.py --scenario leg_stuck --check          # the three servos of one leg silent: the margin is reported, not judged
+make -C emu runs                                        # all five scenarios into build/runs/ (the Makefile's `check` does this, then builds the site with them)
 ```
 
 `run.py --scenario NAME [--seed N] [--out DIR] [--floor quasi-static] [--started ISO_TIME] [--id ID] [--url URL] [--commit SHA] [--branch NAME] [--check]` runs the C body in the world of `world.py` with `floor.py` under it, without a display, and writes the folder of [the contract](../docs/campaign/run-json.md) (default `build/runs/<run id>/`, the id being `local-<start time>-<scenario>`), then validates it with `check-run-json.py`. A `skip` is not a failure; with `--check` the exit status is 0 only if no check failed and the folder is valid (1 otherwise); `--floor mujoco` says that the second floor is task 2.6 and exits 2. The same scenario and seed give the same `trace.json` byte for byte, and the same `run.json` once `--started` is fixed. A run of 14 s of emulated time takes about 5 s. `--id`, `--url`, `--commit` and `--branch` are what CI gives to name its own run (`--id` replaces `local-<start time>-<scenario>`; `--url` fills `run.url`, `null` otherwise).

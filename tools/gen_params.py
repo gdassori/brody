@@ -103,6 +103,8 @@ def validate(p):
               "reverse_ramp_time", "pose_time_min", "idle_timeout"):
         _num(p, ("posture", k), positive=True)
     _num(p, ("posture", "belly_clearance_min"), nonneg=True)
+    _num(p, ("posture", "stuck_foot_clearance"), nonneg=True)
+    _num(p, ("posture", "stuck_foot_lift"), positive=True)
     if not 0 < _num(p, ("posture", "joint_speed_fraction")) <= 1:
         raise ParamError("posture.joint_speed_fraction: must be in (0, 1], found %s" % p["posture"]["joint_speed_fraction"])
     for k in ("tetrapod_cycle", "wave_cycle", "max_vx", "max_vy", "max_radial", "max_wz", "accel_lin", "accel_ang",
@@ -222,7 +224,8 @@ def header(p, legs):
     w("/* Posture, sequences and states (choices of task 2.4, see [posture] of the parameter file). Seconds and millimetres. */")
     for k, u in (("engage_time_min", "S"), ("lift_height", "MM"), ("lift_time", "S"), ("move_time", "S"),
                  ("rise_time", "S"), ("reverse_ramp_time", "S"), ("pose_time_min", "S"),
-                 ("joint_speed_fraction", ""), ("belly_clearance_min", "MM"), ("idle_timeout", "S")):
+                 ("joint_speed_fraction", ""), ("belly_clearance_min", "MM"), ("idle_timeout", "S"),
+                 ("stuck_foot_clearance", "MM"), ("stuck_foot_lift", "MM")):
         w("#define BRODY_POSTURE_%s%s %s" % (k.upper(), "_" + u if u else "", f(p["posture"][k])))
     w("")
     w("/* Gaits (choices of task 2.5, see [gait] of the parameter file). Seconds, millimetres and radians. */")

@@ -73,6 +73,7 @@ static int stand_up(rig *r, brody_gait_kind kind)
     brody_core_init(&r->c);
     memcpy(r->in.angle_rad, r->c.goal, sizeof r->in.angle_rad);
     r->in.valid = 1;
+    r->in.read_mask = BRODY_READ_ALL;
     if (!brody_core_set_gait(&r->c, kind))
         return 1;
     send(r, BRODY_EV_STAND);

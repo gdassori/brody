@@ -2,7 +2,7 @@
 """Runs a scenario of the emulator with the floor under the body and writes the run folder of the contract
 (docs/campaign/run-json.md): run.json, trace.json, console.log.
 
-usage: run.py --scenario NAME [--seed N] [--out DIR] [--floor quasi-static] [--started 2026-12-20T08:00:00Z] [--check]
+usage: run.py --scenario NAME [--param KEY=VALUE ...] [--seed N] [--out DIR] [--floor quasi-static] [--started 2026-12-20T08:00:00Z] [--check]
 
 It runs without a display, validates the folder with emu/check-run-json.py, prints one line for each check and the
 path of the folder. Default output: build/runs/<run id>/. With --check the exit status is 0 only if no check failed
@@ -186,6 +186,8 @@ def write(out, doc, trace, console):
 def main(argv):
     ap = argparse.ArgumentParser(description="Runs a scenario and writes the run folder (schema 1).")
     ap.add_argument("--scenario", required=True)
+    ap.add_argument("--param", action="append", default=[], metavar="KEY=VALUE",
+                    help="a parameter of the scenario (a number), e.g. servo=22 for servo_silent; repeatable")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", help="the folder to write (default: build/runs/<run id>)")
     ap.add_argument("--floor", default="quasi-static", choices=("quasi-static", "mujoco"))
@@ -205,6 +207,17 @@ def main(argv):
         return 2
     sc = scn.load_scenario(a.scenario)
     sim = scn.Sim(a.seed, a.floor)
+    for p in a.param:
+        key, eq, val = p.partition("=")
+        if not eq or not key.isidentifier():
+            ap.error("--param wants KEY=VALUE, found %r" % p)
+        try:
+            sim.params[key] = int(val)
+        except ValueError:
+            try:
+                sim.params[key] = float(val)
+            except ValueError:
+                ap.error("--param %s: %r is not a number" % (key, val))
     sc.script(sim)
     run = sim.finish()
     results = [c(run) for c in sc.CHECKS]

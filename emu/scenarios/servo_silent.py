@@ -1,6 +1,8 @@
-"""servo_silent: the body stands, then one servo stops answering; it lowers itself where its feet are and ends in `fault`
-with the torque off; a `sit` is refused while the fault is there; when the servo answers again and the fault has cleared,
-`sit` leads to `rest`; then the body stands up and sits down again."""
+"""servo_silent: the body stands, then one servo stops answering and holds its last angle (--param servo=N, default 22:
+the femur of R1). The leg of that servo takes its foot off the floor with its joints that still answer (a silent femur: the
+tibia opens; a silent tibia: the femur raises; a silent coxa: nothing special), then the body lowers itself on the others
+and ends in `fault` with the torque off; a `sit` is refused while the fault is there; when the servo answers again and the
+fault has cleared, `sit` leads to `rest`; then the body stands up and sits down again."""
 import brodylib as bl
 import floor
 from scenario import bad, check, ok, skip
@@ -8,8 +10,7 @@ from scenarios.common import joints_in_limits, no_overrun
 
 NAME = "servo_silent"
 DESCRIPTION = "a servo of the standing body stops answering"
-LEG = 1                    # the second leg of the model (R1, bus B) ...
-JOINT = 1                  # ... and its femur
+SERVO = 22                 # the default: the femur (2) of leg 2 of the model (R1, bus B); servo = 10 x leg + joint
 DETECT_WITHIN_S = 0.1
 REFUSE_WITHIN_S = 0.1
 MARGIN_MIN_MM = 20.0       # the margin of gate A: the centre of mass this far inside the support polygon
@@ -19,7 +20,13 @@ RISE_TIME_S = 2.0          # [posture] rise_time: the sequence at its end minus 
 
 
 def script(sim):
-    sim.silent = sim.model["legs"][LEG]["servos"][JOINT]
+    sim.silent = int(sim.params.get("servo", SERVO))
+    leg = next((l for l in sim.model["legs"] if sim.silent in l["servos"]), None)
+    if leg is not None:
+        sim.leg_servos = leg["servos"]
+        sim.other_bus = "A" if leg["bus"] == "B" else "B"     # the bus without the silent servo: it must not fail a packet
+    if leg is None:
+        raise SystemExit("servo_silent: no servo %d (servo = 10 x leg + joint)" % sim.silent)
     sim.keep_alive()
     sim.send("stand")
     sim.wait_state("standing", 15)
@@ -80,11 +87,12 @@ def others_answer(r):
         return skip("the body never reached `fault`")
     down = bl.servo_steps(bl.sequence_goals(bl.sequence_duration() - RISE_TIME_S), r.world.lib)
     i = round(t_fault * 20)
-    off = max(abs(r.series("position", servo=s)[i] - down[s]) for s in down if s != sid)
+    own = set(r.sim.leg_servos)    # the leg of the silent servo moved its foot out of the way on purpose
+    off = max(abs(r.series("position", servo=s)[i] - down[s]) for s in down if s not in own)
     named = {e["servo"] for e in r.events("bus_fault")}
-    a = r.series("failed_packets", bus="A")[-1]
-    detail = "the 23 others are %.1f steps from the pose of the belly down on feet at the standing reach when the body is in `fault`; faults name servo(s) %s; bus A: %d failed packets" % (
-        off, sorted(named), a)
+    a = r.series("failed_packets", bus=r.sim.other_bus)[-1]
+    detail = "the %d servos of the other legs are %.1f steps from the pose of the belly down on feet at the standing reach when the body is in `fault`; faults name servo(s) %s; bus %s: %d failed packets" % (
+        len(down) - len(own), off, sorted(named), r.sim.other_bus, a)
     return (ok if off <= 2 and named == {sid} and a == 0 else bad)(detail, t=t_fault)
 
 

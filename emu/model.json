@@ -412,7 +412,7 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "d80a3aabaa890603a94d125933af49ae5f1826ba647b6f177dd36756d26ecb0b",
+  "params_sha256": "7b46af0d8992fde657dc8853d27cd7e83c3d48657498435c00fa16af6e7f921b",
   "posture": {
     "belly_clearance_min": 10.0,
     "engage_time_min": 0.2,
@@ -423,7 +423,9 @@
     "move_time": 0.6,
     "pose_time_min": 0.5,
     "reverse_ramp_time": 0.25,
-    "rise_time": 2.0
+    "rise_time": 2.0,
+    "stuck_foot_clearance": 15.0,
+    "stuck_foot_lift": 3.0
   },
   "servo": {
     "ambient_temperature": 25.0,

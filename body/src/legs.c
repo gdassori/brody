@@ -137,7 +137,8 @@ static void poll_buses(brody_legs_loop *l, uint64_t now)
     }
 }
 
-/* The readings of this cycle: angles, health, the numbers of the telemetry. Returns 1 if all 24 servos answered. */
+/* The readings of this cycle: angles, which joints were read (`read_mask`: the core is told, it does not guess),
+ * health, the numbers of the telemetry. Returns 1 if all 24 servos answered. */
 static int read_servos(brody_legs_loop *l, brody_core_in *in)
 {
     brody_legs_status *st = &l->st;
@@ -162,6 +163,7 @@ static int read_servos(brody_legs_loop *l, brody_core_in *in)
                 int load = s.load < 0 ? -s.load : s.load;
                 l->miss[idx] = 0;
                 l->angle[idx] = brody_servo_angle_from_step(leg, joint, s.position);
+                in->read_mask |= 1u << idx;
                 if (!any || volts < vmin) {
                     vmin = volts;
                 }
@@ -193,7 +195,7 @@ static int read_servos(brody_legs_loop *l, brody_core_in *in)
                     miss_bus = b;
                 }
             }
-            in->angle_rad[idx] = l->angle[idx];
+            in->angle_rad[idx] = l->angle[idx];   /* a joint that did not answer keeps the last angle read */
         }
     }
     for (i = 0; i < BRODY_LEG_COUNT; i++) {

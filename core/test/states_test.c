@@ -29,6 +29,7 @@ static void rig_init(rig *r)
     brody_core_init(&r->c);
     memcpy(r->in.angle_rad, r->c.goal, sizeof r->in.angle_rad);
     r->in.valid = 1;
+    r->in.read_mask = BRODY_READ_ALL;
     memset(&r->out, 0, sizeof r->out);
 }
 

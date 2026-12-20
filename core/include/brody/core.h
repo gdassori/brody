@@ -1,6 +1,8 @@
 #ifndef BRODY_CORE_H
 #define BRODY_CORE_H
 
+#include <stdint.h>
+
 #include "brody/gait.h"
 #include "brody/params.h"
 #include "brody/posture.h"
@@ -69,8 +71,12 @@ typedef enum {
     BRODY_REPORT_TIPPED
 } brody_report;
 
+/* Bit 3 * leg + joint of `read_mask`: the joint was read in this period. */
+#define BRODY_READ_ALL ((1u << BRODY_SERVO_COUNT) - 1u)
+
 typedef struct {
-    float angle_rad[BRODY_SERVO_COUNT];   /* the angles read from the servos */
+    float angle_rad[BRODY_SERVO_COUNT];   /* the angles read from the servos; for a joint that was not read, the last angle that was */
+    uint32_t read_mask;                   /* the joints that answered in this period (BRODY_READ_ALL: all); 0 if nothing is known */
     int valid;                            /* 0 if they could not be read, or not all of them */
 } brody_core_in;
 
@@ -104,6 +110,16 @@ typedef struct {
     float height_mm;
     float idle_timeout_s;                 /* default BRODY_POSTURE_IDLE_TIMEOUT_S; a test may change it */
     int reports[4], n_reports;
+
+    /* The sitting down after a fault: which joints do not answer, and what the legs with a silent joint do. */
+    int down_plan;                        /* the plan is made at the first step after the fault, from that step's `in` */
+    int clearing;                         /* some foot is being taken off the floor before the body goes down */
+    int clear_stage;                      /* 0 the feet in the air land, 1 the body rises a little, 2 the legs open */
+    float clear_t, clear_T;
+    uint32_t silent;                      /* joints that did not answer when the plan was made (bit 3 * leg + joint) */
+    float held[BRODY_SERVO_COUNT];        /* the last angle read of a silent joint: its goal, so that nothing jumps when it answers */
+    int leg_mode[BRODY_LEG_COUNT];        /* LEG_PLAIN, LEG_OPEN_TIBIA, LEG_RAISE_FEMUR or LEG_COXA_HELD (core.c) */
+    float clear_from[BRODY_LEG_COUNT], clear_to[BRODY_LEG_COUNT];   /* the joint that moves: from the angle read to the one that clears the floor */
 } brody_core;
 
 /* State `rest`, torque off, goals at the rest pose. */

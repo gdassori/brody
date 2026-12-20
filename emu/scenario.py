@@ -109,6 +109,7 @@ class Sim:
         self.floor_events = []       # (t_us, text, part)
         self._step_floor(w.angles())  # the state at t = 0
         self.t_end_us = 0
+        self.params = {}             # --param key=value of run.py, for a scenario that takes parameters
 
     # --- the floor and the battery under the world -------------------------------------------------
     def _floor_step(self, angles):

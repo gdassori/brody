@@ -101,6 +101,7 @@ static int test_poses(int *accepted)
     brody_core_init(&c);
     memcpy(in.angle_rad, c.goal, sizeof in.angle_rad);
     in.valid = 1;
+    in.read_mask = BRODY_READ_ALL;
     brody_event ev = { BRODY_EV_STAND, { 0, 0, 0 }, { 0, 0, 0, 0 } };
     brody_core_event(&c, &ev);
     for (int i = 0; i < 1000 && c.state != BRODY_STATE_STANDING; i++) {
@@ -218,6 +219,7 @@ static int run(const char *what, float sit_at_s, int with_pose, float *max_jump,
     brody_core_init(&c);
     memcpy(in.angle_rad, c.goal, sizeof in.angle_rad);   /* the servos are where the core left them */
     in.valid = 1;
+    in.read_mask = BRODY_READ_ALL;
     brody_core_step(&c, DT, &in, &out);
     CHECK(at_rest_pose(&out, what) == 0, "start");
     brody_event stand = { BRODY_EV_STAND, { 0, 0, 0 }, { 0, 0, 0, 0 } };
@@ -367,6 +369,7 @@ static int fault_case(const char *what, int mode, float arg, brody_event_kind ki
     brody_core_init(&r.c);
     memcpy(r.in.angle_rad, r.c.goal, sizeof r.in.angle_rad);
     r.in.valid = 1;
+    r.in.read_mask = BRODY_READ_ALL;
     fstep(&r);
     CHECK(fsend(&r, BRODY_EV_STAND) == BRODY_EVR_ACCEPTED, "%s: stand", what);
     if (mode == 1) {
