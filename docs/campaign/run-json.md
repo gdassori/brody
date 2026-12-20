@@ -1,0 +1,265 @@
+[brody](../../README.md) › [The plan](tasks.md) › `run.json` contract
+
+# The format of a run (schema 1)
+
+It is the contract between the emulator ([task 2.12](tasks.md)), which writes a run, and the report site ([task 2.13](tasks.md)), which replays it. The log of the real robot will be written in the same format in phase 5, so that a real walk is replayed by the same site. It follows the pattern of [bro's contract](https://github.com/gdassori/bro/blob/main/docs/campaign/run-json.md) and keeps its names wherever the same thing is meant; [what differs](#where-it-differs-from-bros) is at the end. The reasons are in the [emulator design](../emulation.md#a-run).
+
+The writer may add fields; it may not rename the ones listed here or change their meaning. The reader ignores the fields it does not know. The validator is [`emu/check-run-json.py`](../../emu/check-run-json.py); a synthetic run for the tests of the site is written by [`emu/site/make-fixture.py`](../../emu/site/make-fixture.py).
+
+## The folder of a run
+
+| File | Holds | Size |
+|---|---|---|
+| `run.json` | who ran what and what came out of it: the run, the robot, the checks, the timeline, the series | under 200 KB for a minute |
+| `trace.json` | where the body and every joint were, 20 times a second | about 0.5 MB for a minute of walking; the limit is 1 MB |
+| `console.log` | what the body printed, as UTF-8 text; it may be empty but the file is there | |
+
+The folder is named after the id of the run. All three files are written by the emulator and are never edited. A run folder is what CI keeps and what the site reads: nothing in it points outside it.
+
+**Volatile fields.** Three fields are not the same at every run of the same commit and seed: `run.id` (it holds the start time), `run.started_utc` and `run.url` (the link to CI). They live only under `run`. Everything else (the rest of `run`, `robot`, `checks`, `timeline`, `series`, the whole of `trace.json`, `console.log`) must be identical for the same commit and seed, byte for byte once parsed. `check-run-json.py --same RUN_A RUN_B` compares two runs outside the volatile fields: task 2.12 uses it to prove that the same seed gives the same run.
+
+## `run.json`
+
+A small complete example (it goes with the example of the trace below; a real run has far more checks, events and series):
+
+<!-- example: run.json -->
+```json
+{
+  "schema": 1,
+  "run": {
+    "id": "local-20261220T080000Z",
+    "started_utc": "2026-12-20T08:00:00Z",
+    "duration_s": 0.05,
+    "commit": "0000000000000000000000000000000000000000",
+    "branch": "main",
+    "url": null,
+    "scenario": "stand_sit",
+    "seed": 1,
+    "floor": "quasi-static",
+    "controllers": [{"name": "legs", "kind": "native"}]
+  },
+  "robot": {
+    "legs": [
+      {"name": "L1", "number": 1, "bus": "A", "mount": [675, 750], "angle": 5000},
+      {"name": "R1", "number": 2, "bus": "B", "mount": [675, -750], "angle": 5000},
+      {"name": "L2", "number": 3, "bus": "B", "mount": [225, 750], "angle": 1500},
+      {"name": "R2", "number": 4, "bus": "A", "mount": [225, -750], "angle": 1500},
+      {"name": "L3", "number": 5, "bus": "A", "mount": [-225, 750], "angle": -1500},
+      {"name": "R3", "number": 6, "bus": "B", "mount": [-225, -750], "angle": -1500},
+      {"name": "L4", "number": 7, "bus": "B", "mount": [-675, 750], "angle": -5000},
+      {"name": "R4", "number": 8, "bus": "A", "mount": [-675, -750], "angle": -5000}
+    ],
+    "lengths": {"coxa": 450, "femur": 750, "tibia": 1150, "body_length": 1800, "body_width": 1500},
+    "masses": {"servo": 70, "head": 300, "total": 3480},
+    "params_sha256": "cc8c518510a2ce35169fef39c909f64900b9f20dd18c0137ce3fc9b22bbf6f55"
+  },
+  "checks": [
+    {"id": "belly-on-floor", "part": "body", "status": "pass", "detail": "the belly rests on the floor at 0.00 s"},
+    {"id": "stand-up", "part": "body", "status": "skip", "detail": "skipped: the run is 0.05 s long"}
+  ],
+  "timeline": [
+    {"t": 0.0, "actor": "host", "part": "body", "what": "command: stand"}
+  ],
+  "series": {
+    "state": {"unit": "state", "part": "body", "points": [[0.0, 0], [0.05, 0]]}
+  }
+}
+```
+
+| Field | Type | Unit | Meaning |
+|---|---|---|---|
+| `schema` | integer | | Always `1`. |
+| `run.id` | string | | A unique name usable as a folder name (`[A-Za-z0-9._-]`). Locally `local-AAAAMMGGTHHMMSSZ`; in CI the number of the CI run. **Volatile.** |
+| `run.started_utc` | string | | Start, UTC, ISO 8601 with `Z`. **Volatile.** |
+| `run.duration_s` | number | s | Duration of the run on the virtual clock. The trace lasts as long, within one frame. |
+| `run.commit`, `run.branch` | string or null | | Commit and branch of the repository (`null` if there is none). For a run born from a pull request: the head commit and the branch of the pull request, not the temporary merge. |
+| `run.url` | string or null | | Page of the run in CI; `null` locally. **Volatile.** |
+| `run.scenario` | string | | Name of the scenario: `stand_sit`, `servo_silent`, `walk_2m`, and so on ([scenarios](../emulation.md#scenarios)). |
+| `run.seed` | integer | | The seed of the scenario. The same commit and seed give the same run. |
+| `run.floor` | string | | `quasi-static` (the first floor) or `mujoco` (the second). |
+| `run.controllers` | list | | One `{name, kind}` for each emulated controller: `name` says what it runs (`legs`, `link`), `kind` says how (`native` for the C code built for the PC, later `qemu`). |
+| `robot.legs` | list of 8 | | One for each leg, in the order of `trace.json`: `name` (`L1` to `R4`), `number` (1 to 8), `bus` (`A` or `B`), `mount` (`[x, y]` of the coxa axis in the body frame, tenths of a millimetre), `angle` (direction of the leg in the horizontal plane, hundredths of a degree). Same as [`params/robot.toml`](../../params/robot.toml), in the integer units of the trace. |
+| `robot.lengths` | object | 0.1 mm | `coxa`, `femur`, `tibia` (the three segments of a leg), and `body_length`, `body_width` (optional). |
+| `robot.masses` | object | g | `servo`, `head`, `total` (the whole robot, as the emulator takes it). |
+| `robot.params_sha256` | string | | SHA-256 of the bytes of the parameter file the run used, 64 lower-case hex digits. |
+| `checks` | list | | One for each check, in the order the scenario lists them. |
+| `checks[].id` | string | | Unique within the run; the name of the check. |
+| `checks[].part` | string | | The piece it belongs to (see [the `part` field](#the-part-field)). |
+| `checks[].status` | string | | `pass`, `fail` or `skip`. |
+| `checks[].detail` | string | | One line (no newline); for a `skip` it says why. |
+| `checks[].title` | string | | Optional: a short name for people. |
+| `timeline` | list | | What happened, in order of time. |
+| `timeline[].t` | number | s | From the start of the run, between 0 and `run.duration_s`. Never goes back. |
+| `timeline[].actor` | string | | `env` (the fake world acts: a person, the floor, an injected fault), `host` (the server or the scenario gives a command), `body` (the robot does something). |
+| `timeline[].part` | string | | The piece it belongs to. |
+| `timeline[].what` | string | | One line of text. |
+| `series` | object | | One entry for each series, by name. May be empty. |
+| `series.NAME.unit` | string | | Unit of the values (`mm`, `V`, `%`, `state`, ...). |
+| `series.NAME.part` | string | | The piece it belongs to. |
+| `series.NAME.title` | string | | Optional: a name for people. |
+| `series.NAME.points` | list | | `[t, value]` pairs: `t` in seconds, between 0 and `run.duration_s`, never going back; `value` a number, or `null` where there is none. |
+
+### The series
+
+Names the emulator writes (a writer may add others; the site draws what it finds):
+
+| Name | Unit | Meaning |
+|---|---|---|
+| `state` | state | The state of the body: 0 rest, 1 standing up, 2 standing, 3 walking, 4 sitting down. |
+| `stability_margin` | mm | Distance from the centre of mass, seen from above, to the nearest edge of the support polygon; negative outside. |
+| `servo_NN_load` | % | Load of servo NN (its number is 10 times the leg number plus 1 coxa, 2 femur, 3 tibia). |
+| `servo_NN_current` | mA | Current of servo NN. |
+| `servo_NN_temperature` | C | Temperature of servo NN. |
+| `bus_a_exchange_ms`, `bus_b_exchange_ms` | ms | Time of one exchange on the bus. |
+| `bus_a_failed`, `bus_b_failed` | count | Failed packets since the start. |
+| `voltage`, `power` | V, W | At the battery. |
+
+The design also lists the command in force, the pose, the scrub and the force on each foot: they are series with their own names, and a series may be missing.
+
+### The `part` field
+
+It says which piece a check, an event or a series belongs to; the site makes one panel of each. A value not in the table is not an error: the site shows it in a panel with that name.
+
+| `part` | Piece |
+|---|---|
+| `body` | the body as a whole: standing up, sitting down, state |
+| `gait` | walking, turning |
+| `stability` | the centre of mass and the support polygon |
+| `feet` | contact of the feet with the floor |
+| `legs` | the joints of the legs |
+| `servo` | one servo: load, current, temperature |
+| `bus` | the two servo buses |
+| `power` | battery, voltage, current |
+| `people` | people in the room |
+| `safety` | watchdogs, stops, faults |
+| `link` | the link to the server |
+| `system` | anything else of the run itself |
+
+## `trace.json`
+
+A header, then one array of integers for each frame. Frames come at a fixed rate of 20 a second: frame `i` is at `i * 50` ms, from 0, and the trace lasts `(frame_count - 1) / 20` seconds. The site only projects points onto planes: it has no kinematics of its own, so the trace holds **positions**, not joint angles.
+
+**Frame.** x forward, y left, z up, origin on the floor; the room, not the body. Lengths are whole tenths of a millimetre (integer); angles whole hundredths of a degree (integer); time is whole milliseconds. Right-handed rotations: yaw about z (counter-clockwise from above is positive), pitch about y (positive lowers the nose), roll about x (positive raises the left side). The order of the three rotations is yaw, then pitch, then roll. A writer keeps yaw continuous (it is not wrapped at 180 degrees), so that the change between two frames stays small.
+
+**Compact.** The layout of a frame is declared once in the header, in `layout`. A frame is the numbers of the fields one after the other. A field with `"delta": true` holds, in every frame after the first, the **change since the previous frame**, number by number; the first frame holds the absolute values. A foot that stays on the floor then costs a row of zeros. To read a trace: for each frame `k > 0` and each number `j` of a delta field, `value[k][j] = value[k-1][j] + frame[k][j]`. The fields without `delta` are always absolute.
+
+| Field | Size | Delta | Content |
+|---|---|---|---|
+| `t_ms` | 1 | no | The time of the frame in ms; it is `i * 50`. |
+| `pose` | 6 | yes | `x, y, z` of the origin of the body, then `yaw, pitch, roll`. The origin is the centre of the body in plan, on the underside of the lower plate: `z` is the height of the belly above the floor (0 at rest, 600 for 60 mm standing). |
+| `corners` | 12 | yes | The four corners of the belly, each `x, y, z`: front left, front right, rear right, rear left. |
+| `head` | 3 | yes | `x, y, z` of the centre of the head (the camera). |
+| `legs` | 96 | yes | For each leg in the order of `trace.legs`, for each point in the order of `trace.leg_points`, `x, y, z`: 8 x 4 x 3. |
+| `touch` | 8 | no | One flag for each leg: 1 if its foot touches the floor, 0 if not. |
+| `com` | 3 | yes | `x, y, z` of the centre of mass of the whole robot. |
+| `support` | 1 + 2 * `max_support` | no | The polygon of the points that touch the floor, seen from above: first the number `n` of vertices, then `n` pairs `x, y` in counter-clockwise order, then zeros up to the end of the field. For a polygon with fewer than 3 vertices the margin is not defined. |
+| `people_present` | `max_people` | no | One flag for each person slot: 1 if the person is in the room. Present only if `max_people` is more than 0. |
+| `people` | 3 * `max_people` | yes | For each slot `x, y, yaw`: the centre of the person on the floor and where they face. Zeros while absent. |
+
+The four points of a leg, for one leg of the table above:
+
+| Point | What |
+|---|---|
+| `coxa` | a point of the axis of the coxa joint (vertical when the body is level), at the height of the femur axis |
+| `femur` | a point of the axis of the femur joint, in the vertical plane of the leg |
+| `tibia` | a point of the axis of the tibia joint, in the same plane |
+| `foot` | the point of the foot that touches the floor |
+
+Consecutive points are as far apart as the lengths of the leg: `coxa` to `femur` is `robot.lengths.coxa`, `femur` to `tibia` is `femur`, `tibia` to `foot` is `tibia`.
+
+| Header field | Meaning |
+|---|---|
+| `schema` | Always `1`. |
+| `rate_hz` | Always `20`. |
+| `frame_count` | The number of frames. May be 0 or small for a run that stops at once. |
+| `units` | `{"time": "ms", "length": "0.1 mm", "angle": "0.01 deg"}`: a reminder, always these. |
+| `legs` | The 8 leg names, the same as `robot.legs[].name` and in the same order. |
+| `leg_points` | `["coxa", "femur", "tibia", "foot"]`. |
+| `max_support` | The most vertices a support polygon may have (at least 3; 8 is enough for 8 feet). |
+| `max_people` | The number of person slots (0 if the scenario has no people). |
+| `layout` | The fields of a frame in order: `{name, size, delta}`. The ones in the table must all be there (`people_present` and `people` together, or neither). A writer may add fields of its own after them. |
+| `frames` | The frames. |
+
+A complete example of two frames of a body lying on its belly (the first is absolute; in the second nothing has moved, so the deltas are zero):
+
+<!-- example: trace.json -->
+```json
+{"schema":1,"rate_hz":20,"frame_count":2,
+ "units":{"time":"ms","length":"0.1 mm","angle":"0.01 deg"},
+ "legs":["L1","R1","L2","R2","L3","R3","L4","R4"],
+ "leg_points":["coxa","femur","tibia","foot"],
+ "max_support":8,"max_people":1,
+ "layout":[
+  {"name":"t_ms","size":1,"delta":false},
+  {"name":"pose","size":6,"delta":true},
+  {"name":"corners","size":12,"delta":true},
+  {"name":"head","size":3,"delta":true},
+  {"name":"legs","size":96,"delta":true},
+  {"name":"touch","size":8,"delta":false},
+  {"name":"com","size":3,"delta":true},
+  {"name":"support","size":17,"delta":false},
+  {"name":"people_present","size":1,"delta":false},
+  {"name":"people","size":3,"delta":true}],
+ "frames":[
+  [0,0,0,0,0,0,0,900,750,0,900,-750,0,-900,-750,0,-900,750,0,300,0,1055,675,750,200,1020,1039,200,1181,1174,920,1709,1618,0,675,-750,200,1020,-1039,200,1181,-1174,920,1709,-1618,0,225,750,200,341,1185,200,396,1388,920,574,2054,0,225,-750,200,341,-1185,200,396,-1388,920,574,-2054,0,-225,750,200,-341,1185,200,-396,1388,920,-574,2054,0,-225,-750,200,-341,-1185,200,-396,-1388,920,-574,-2054,0,-675,750,200,-1020,1039,200,-1181,1174,920,-1709,1618,0,-675,-750,200,-1020,-1039,200,-1181,-1174,920,-1709,-1618,0,1,1,1,1,1,1,1,1,60,0,350,8,-1709,-1618,-574,-2054,574,-2054,1709,-1618,1709,1618,574,2054,-574,2054,-1709,1618,0,0,0,0],
+  [50,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,0,0,0,8,-1709,-1618,-574,-2054,574,-2054,1709,-1618,1709,1618,574,2054,-574,2054,-1709,1618,0,0,0,0]
+ ]
+}
+```
+
+## `console.log`
+
+Plain UTF-8 text: what the body printed, one line each, in order. It may be empty, and the file must exist. The site shows it as it is.
+
+<!-- example: console.log -->
+```text
+[  0.000] host command: stand
+[  0.000] body state: rest
+```
+
+## What the validator enforces
+
+`python emu/check-run-json.py RUN_DIR` exits 0 on a valid run and 1 otherwise, with one line on standard error for each problem, which starts with the path of the field (`checks[2].status`, `series.power.points[5]`, `trace.frames[4].touch[3]`). A missing file is named too.
+
+- `run.json`, `trace.json` and `console.log` exist; the two JSON files are valid JSON.
+- `schema` is 1 (and so is `trace.schema`).
+- Every field of the tables above is there with its type; `run.floor` is `quasi-static` or `mujoco`; `checks[].status` is `pass`, `fail` or `skip`; `timeline[].actor` is `env`, `host` or `body`.
+- Check ids are unique; a `skip` has a reason; details and event texts are one line.
+- `robot.legs` has 8 legs with distinct names; `trace.legs` has the same names in the same order.
+- `timeline[].t` and the times of every series never go back, and lie between 0 and `run.duration_s`.
+- `trace.rate_hz` is 20; `frame_count` is the number of frames; every frame is an array of integers with exactly the length the layout declares; frame `i` has `t_ms` equal to `i * 50`.
+- Every touch flag and every `people_present` flag is 0 or 1; the number of vertices of the support polygon is between 0 and `max_support`.
+- The duration of the trace, `(frame_count - 1) / 20` seconds, equals `run.duration_s` within one frame (50 ms).
+
+The validator does not check the physics (that the legs are as long as they say, that a foot on the floor stands still): they are checks of the scenario, and the tests of the fixture check them for the fixture.
+
+`python emu/check-run-json.py --same RUN_A RUN_B` exits 0 if the two runs are identical outside the volatile fields. Otherwise it exits 1 and prints, for up to ten fields, the path and the two values (`run.seed: 3 against 4`, `trace.frames[9][20]: 5 against 6`).
+
+## The fixture
+
+`python emu/site/make-fixture.py OUT_DIR --variant walk|walk-failed|empty [--seconds N] [--seed S] [--started TIME]` writes a synthetic run, for the tests of the site. It is not the emulator: its geometry is its own (a leg is three segments in a vertical plane), it reads the lengths and the mounts from the parameter file, and it only has to look like a walk and be self-consistent.
+
+| Variant | What it holds |
+|---|---|
+| `walk` | The body stands up, walks about 2 m on an alternating gait (four feet down, four in the air, with a moment of eight down at each change), sits down. All checks pass. A person crosses the room. |
+| `walk-failed` | The same, with a foot (R3) that slips 14 mm on the floor: the check `no-slip` fails, and the timeline has the event. |
+| `empty` | Three frames, no series, no event, one skipped check. Still valid. |
+
+The same arguments give the same bytes, except the volatile fields; `--started` fixes those too. A walk of one minute (`--seconds 60`) has a `trace.json` of about 0.5 MB.
+
+## Where it differs from bro's
+
+| bro | brody | Why |
+|---|---|---|
+| `run.source` (`ci` or `local`) | not there | `run.url` is `null` locally; one field says it. |
+| `run.scenario` names a camera test | names a body scenario | |
+| `run.seed`, `run.floor`, `run.controllers` | new | A body run needs the seed to be repeated, and says which floor and which controllers made it. |
+| `versions`, `camera`, `boot`, `gpio`, `media` | not there | They are about a camera. |
+| `robot`, `trace.json` | new | The body is drawn from positions in the room. |
+| `timeline[].actor`: `env`, `host`, `guest` | `env`, `host`, `body` | The thing that acts is the body, not a guest. |
+| `checks[].title` required, `evidence` | `title` optional, no `evidence` | A run has no media files. |
+| `series.NAME` has `title`, `part`, `points` | adds `unit` (required) | The unit is shown on the axis. |
+| runs under 5 MB, with media | `run.json` and `trace.json` only, `trace.json` under 1 MB for a minute | |
+| the validator checks the media and the pins | checks the trace | |
+
+See also: [The plan](tasks.md) · [Design](design.md) · [Emulation](../emulation.md)
