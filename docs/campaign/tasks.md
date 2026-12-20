@@ -58,7 +58,7 @@ No code task of this phase starts before decision 1.13. Order of work: 2.1 first
   - What: body height and attitude (roll, pitch, yaw) as foot positions; the two sequences that take the robot from the belly to standing and back; the state machine `rest → standing up → standing → walking → sitting down → rest`, plus `fault`.
   - Done-check: `make -C core test` prints `posture: PASS` and `states: PASS`: every transition of the table in the design is tested, no joint leaves its limits in any sequence, and both sequences start and end with the belly on the floor and the torque off.
   - Out of scope: reactions to sensors.
-- [ ] 2.5 Gaits. Depends: 2.4, 2.12.
+- [ ] 2.5 Gaits. Depends: 2.4, 2.12. **In progress.** The core half is done before 2.12, which it does not need: a241e87, merged on 2026-12-20; `make -C core test` prints `gait: PASS` under the sanitizers and `make check` is green on a clean clone, run by the builder and again by the session; the tetrapod never has fewer than 4 feet on the floor and the wave never fewer than 6, the smallest margin of the centre of mass is 55 mm against the 20 of gate A, no foot on the floor slips more than 0.05 mm, a quick stop has every foot down within 0.18 s; with the turn half integrated the test fails on a slip of 0.14 mm; the tetrapod walks at 72 mm/s (2 m in 28.5 s) and turns 360 degrees in 23 s; finding F4 below. The emulator half (`walk_2m`) waits for task 2.12.
   - What: from a velocity command (forward, sideways, turn) the core produces foot trajectories for two gaits: tetrapod (four legs on the floor) and wave (six or more on the floor).
   - Done-check: `make -C core test` prints `gait: PASS`: at every instant the tetrapod has at least four feet on the floor and the wave at least six; the centre of mass stays inside the support polygon with the margin of gate A at every speed up to the maximum; with a zero command the feet do not move. In the emulator, `python emu/run.py --scenario walk_2m --check` exits 0: the body covers 2 m, and the run has no event of a body that tips.
   - Out of scope: uneven ground, recovery from a push.
@@ -298,6 +298,7 @@ Found on the way and not fixed in the task that found them. Each is closed in th
 - F1 (minor, site, task 2.13): in the oblique view a leg label near the lower edge is cut, and in the front view the names of the four legs of a side are drawn on top of each other. Fix: keep the labels inside the frame and stagger them.
 - F2 (minor, site, task 2.13): the caption of the view from above says "forward is up", but the view keeps the axes of the room: after a turn the caption is wrong. Fix: say what is up, or turn the caption with the mode.
 - F3 (minor, contract, tasks 2.9 and 2.13): a check has no time, so the page guesses "the instant of the first failed check" from the timeline. Fix: an optional time in a check; the emulator of task 2.12 writes it.
+- F4 (major for gate A, gait, task 2.5): with the step of 50 mm and half of the servo speed, the tetrapod meets goal G2 with 5 % to spare (2 m in 28.5 s of the 30 allowed) and the wave does not meet G2 or G3 at all (86 s and 64 s). Fix: gate A (task 2.7) tunes the step length and the share of the servo speed; a step of about 65 mm would give 90 mm/s, if the reach allows it, which was not tried. Until then the wave is the slow and safe gait, not the one of the goals.
 
 ## Diary
 
