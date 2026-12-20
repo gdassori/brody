@@ -512,7 +512,7 @@ def make_svg(b):
     femur, tibia = poses(b.d)["standing"]
     soft = soft_hoses(b, femur, tibia)
     e = hose_ends(b, femur, tibia)
-    W, H = 980, 820
+    W, H = 980, 950
     sc = 2.9
     items = []
     # side view: x, z
@@ -520,8 +520,8 @@ def make_svg(b):
     top = project(b, femur, tibia, "top")
     gside = project(b, femur, tibia, "side", ghost=True)
     gtop = project(b, femur, tibia, "top", ghost=True)
-    ox1, oy1 = 50, 230      # side view origin (x = 0, z = 0)
-    ox2, oy2 = 50, 600      # top view origin (x = 0, y = 0) with y up
+    ox1, oy1 = 50, 315      # side view origin (x = 0, z = 0)
+    ox2, oy2 = 50, 700      # top view origin (x = 0, y = 0) with y up
     # hose paths
     def hose_poly(view, pts, ox, oy):
         if view == "side":
