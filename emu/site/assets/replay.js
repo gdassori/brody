@@ -125,6 +125,34 @@
       return [sum / g.length, g.map(function (it) { return it[1]; }).join(" ")];
     });
   }
+  // the names of the legs: kept in the frame, apart from each other and from the scale (place_labels of proj.py)
+  var LAB_UP = 11.5, LAB_DOWN = 4, LAB_EDGE = 2, LAB_STEPS = [0, 17, -17, 34, -34, 51, -51, 68, -68, 85, -85, 102, -102];
+  function labWidth(text) { var w = 0; for (var c = 0; c < text.length; c++) w += text.charAt(c) === " " ? 4.4 : 7.9; return w; }
+  function labBox(x, y, anchor, text) {
+    var w = labWidth(text), left = anchor === "end" ? x - w : (anchor === "middle" ? x - w / 2 : x);
+    return [left - 1, y - LAB_UP, left + w + 1, y + LAB_DOWN];
+  }
+  function labHit(a, b) { return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]; }
+  function scaleWords(view, s) {
+    if (view === "top") { var bar = s >= 0.3 ? GRID : 5 * GRID; return [16 + bar * s + 8, bar < 1000 ? bar + " mm" : "1 m"]; }
+    if (view === "obl") return [28, "100 mm height; grid cells 100 mm"];
+    return [16 + 100 * s + 8, "100 mm"];
+  }
+  function placeLabels(labs, view, s) {
+    var sw = scaleWords(view, s), placed = [[10, H - 24, sw[0] + 6.6 * sw[1].length, H - 6]], out = [];
+    labs.forEach(function (l) {
+      var x = l[0], y = l[1], a = l[2], b = labBox(x, y, a, l[3]);
+      if (b[0] < LAB_EDGE) x += LAB_EDGE - b[0]; else if (b[2] > W - LAB_EDGE) x -= b[2] - (W - LAB_EDGE);
+      var lo = LAB_EDGE + LAB_UP, hi = H - LAB_EDGE - LAB_DOWN, pick = Math.min(Math.max(y, lo), hi);
+      for (var d = 0; d < LAB_STEPS.length; d++) {
+        var yy = Math.min(Math.max(y + LAB_STEPS[d], lo), hi), bb = labBox(x, yy, a, l[3]);
+        if (!placed.some(function (q) { return labHit(bb, q); })) { pick = yy; break; }
+      }
+      placed.push(labBox(x, pick, a, l[3]));
+      out.push([x, pick, a, l[3]]);
+    });
+    return out;
+  }
   function barPath(x, y, len) {
     return "M" + fmt(x) + " " + fmt(y - 4) + "V" + fmt(y + 4) + "M" + fmt(x) + " " + fmt(y) + "H" + fmt(x + len) +
       "M" + fmt(x + len) + " " + fmt(y - 4) + "V" + fmt(y + 4);
@@ -182,6 +210,7 @@
         labs.push([g[0], FLOOR_Y + 18, "middle", g[1]]);
       });
     }
+    labs = placeLabels(labs, view, s);
     for (k = 0; k < names.length; k++) {
       out["lab-" + k] = k < labs.length
         ? { x: fmt(labs[k][0]), y: fmt(labs[k][1]), "text-anchor": labs[k][2], "#text": labs[k][3], display: "inline" }
@@ -209,8 +238,8 @@
         out["p-face-" + n] = { x1: fmt(q[0]), y1: fmt(q[1]), x2: fmt(q[0] - Math.sin(p[3]) * fl), y2: fmt(q[1] - Math.cos(p[3]) * fl), display: on };
         out["p-lab-" + n] = { x: fmt(q[0]), y: fmt(q[1] - rd - 6), display: on };
       });
-      var bar = s >= 0.3 ? GRID : 5 * GRID;
-      out.scale = { d: barPath(16, H - 16, bar * s), "#text": bar < 1000 ? bar + " mm" : "1 m", x: fmt(16 + bar * s + 8) };
+      var bar = s >= 0.3 ? GRID : 5 * GRID, sw = scaleWords(view, s);
+      out.scale = { d: barPath(16, H - 16, bar * s), "#text": sw[1], x: fmt(sw[0]) };
     } else if (view === "obl") {
       var dd = "";
       for (g = -3; g <= 3; g++) {
@@ -279,6 +308,39 @@
     return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
   }
   function num(v, nd) { var s = v.toFixed(nd); return s.charAt(0) === "-" && !/[1-9]/.test(s) ? s.slice(1) : s; }
+  // the command in force as a sentence with units (command_words of replay.py)
+  function short(v) { var t = num(Math.abs(v), Math.abs(v) >= 10 ? 0 : 1); if (/\.0$/.test(t)) t = t.slice(0, -2); return t === "0" ? "" : t; }
+  function signed(v) { var t = short(v); return (v < 0 && t ? "-" : "") + (t || "0"); }
+  function joinWords(p) { return p.length === 1 ? p[0] : p.slice(0, -1).join(", ") + " and " + p[p.length - 1]; }
+  function subset(args, keys) { return Object.keys(args).every(function (k) { return keys.indexOf(k) >= 0; }); }
+  function words(raw) {
+    var text = raw, tail = "", NT = " (not taken)";
+    if (text.length >= NT.length && text.slice(-NT.length) === NT) { text = text.slice(0, -NT.length); tail = NT; }
+    var sp = text.indexOf(" "), kind = sp < 0 ? text : text.slice(0, sp), rest = sp < 0 ? "" : text.slice(sp + 1), args = {}, bad = false;
+    (rest ? rest.split(", ") : []).forEach(function (part) {
+      var m = /^([a-z][a-z0-9_]*) (-?[0-9]+(?:\.[0-9]*)?(?:e[+-]?[0-9]+)?)$/.exec(part.trim());
+      if (m) args[m[1]] = parseFloat(m[2]); else bad = true;
+    });
+    if (bad) return raw;
+    var fixed = { hello: "open the session", stand: "stand up", sit: "sit down", stop: "stop" }, n = Object.keys(args).length, parts = [];
+    if (fixed.hasOwnProperty(kind) && !n) return fixed[kind] + tail;
+    if (kind === "twist" && subset(args, ["vx_m_s", "vy_m_s", "wz_rad_s"])) {
+      [[args.vx_m_s || 0, "walk forward", "walk backward", " mm/s", 1000], [args.vy_m_s || 0, "step left", "step right", " mm/s", 1000],
+       [args.wz_rad_s || 0, "turn left", "turn right", "\u00b0/s", 180 / Math.PI]].forEach(function (c) {
+        var t = short(c[0] * c[4]);
+        if (t) parts.push((c[0] > 0 ? c[1] : c[2]) + " at " + t + c[3]);
+      });
+      return (parts.length ? joinWords(parts) : "stand still, no motion asked") + tail;
+    }
+    if (kind === "pose" && n && subset(args, ["z_m", "roll_rad", "pitch_rad", "yaw_rad"])) {
+      if (args.hasOwnProperty("z_m")) parts.push("height " + signed(args.z_m * 1000) + " mm");
+      [["roll_rad", "roll"], ["pitch_rad", "pitch"], ["yaw_rad", "yaw"]].forEach(function (c) {
+        if (args.hasOwnProperty(c[0])) parts.push(c[1] + " " + signed(args[c[0]] * 180 / Math.PI) + "\u00b0");
+      });
+      return "hold the body at " + joinWords(parts) + tail;
+    }
+    return raw;
+  }
   var ACTOR = { env: "world", host: "host", body: "body" };
   function readings(t, i) {
     var tx = {}, wd = {}, v;
@@ -289,7 +351,7 @@
     D.events.forEach(function (e) {
       if (e[0] <= t + 1e-9) { ev = e; if (e[3].indexOf("command:") === 0) cmd = e[3].slice(8).trim(); }
     });
-    tx.command = cmd || "none yet";
+    tx.command = cmd ? words(cmd) : "none yet";
     tx.event = ev ? num(ev[0], 2) + " s, " + (ACTOR[ev[1]] || ev[1]) + ": " + ev[3] : "none so far";
     v = seriesAt("stability_margin", t); tx.margin = v === null ? "n/a" : num(v, 1) + " mm";
     ["a", "b"].forEach(function (b) {
@@ -429,6 +491,7 @@
   label();
 
   window.brodyReplay = {
+    words: words,
     duration: T, frames: N, seek: seekTo, play: play, pause: pause, setSpeed: setSpeed, setMode: setMode,
     time: function () { return t; }, speed: function () { return speed; }, playing: function () { return playing; },
     mode: function () { return mode; },
