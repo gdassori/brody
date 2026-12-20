@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>The fake body</title><link rel="stylesheet" href="assets/style.css"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"></head><body><header class="top"><nav aria-label="Site"><span class="brand">brody emulator</span><a href="index.html">Latest run</a><a href="history.html">History</a><a href="body.html" aria-current="page">The fake body</a></nav></header><main><h1>The fake body</h1>
+<p class="lead">What the emulator stands in for, and what it cannot tell. The code of the robot is real; the robot is fake.
+This is a summary of the design page of the emulator; the runs shown on this site come from the
+emulator, or, while the emulator is being built, from a synthetic fixture with its own geometry.</p>
+<section id="real"><h2>Real code, fake machine</h2>
+<div class="tw"><table><caption>The pieces</caption><thead><tr><th>Piece</th><th>Language</th><th>Real or fake</th><th>On the robot it is</th></tr></thead><tbody>
+<tr><th scope="row">core: kinematics, gaits, states, safety</th><td>portable C</td><td><b>real</b>, built for the PC</td><td>the same files</td></tr>
+<tr><th scope="row">bus: the driver of the servo bus</th><td>portable C</td><td><b>real</b>, built for the PC</td><td>the same file</td></tr>
+<tr><th scope="row">body: control loop, protocol, watchdogs</th><td>portable C</td><td><b>real</b>, built for the PC</td><td>the same files, with the serial ports, Wi-Fi and pins behind them</td></tr>
+<tr><th scope="row">24 servos</th><td>Python</td><td><b>fake</b></td><td>the real servos</td></tr>
+<tr><th scope="row">two servo buses</th><td>Python</td><td><b>fake</b></td><td>two serial lines</td></tr>
+<tr><th scope="row">floor, people, server, faults</th><td>Python</td><td><b>fake</b></td><td>the room</td></tr>
+<tr><th scope="row">clock</th><td>Python</td><td><b>fake</b></td><td>the timer of the chip</td></tr>
+</tbody></table></div></section>
+<section id="emulated"><h2>What is emulated</h2>
+<ul>
+<li><b>One clock.</b> Time advances only when the emulator says so; a run of five minutes takes seconds and the same seed gives the same bytes.</li>
+<li><b>The servo.</b> A table of registers at the addresses of the real one and a small motor: packets byte for byte (ping, read, write, the write to many and the read of many, with the checksum), position moving towards the goal inside the limits of speed and acceleration, load and current from the torque the floor asks, a protection that trips, heat that rises with the square of the current, the voltage of the battery minus what the servos draw.</li>
+<li><b>The bus.</b> One wire for each bus, half duplex: every byte is heard by everybody, two speakers at once damage the bytes, each byte takes 10 microseconds, a servo answers after its waiting time. The time of every exchange is written in the run.</li>
+<li><b>The first floor.</b> Quasi-static: it finds the pose in which the body rests on at least three points, holds the feet that stay on the floor, counts the scrub of the others, shares the weight among the points that touch and turns it into load on the joints. It reports a body that tips, a foot that slips, and a belly that touches.</li>
+<li><b>The faults.</b> A servo that stops answering, a fuse that blows (three servos silent), a noisy line, a battery that runs low, a servo that reaches its temperature limit.</li>
+</ul></section>
+<section id="not"><h2>What is not emulated, and what it cannot tell</h2>
+<ul>
+<li>Inertia, impacts, friction and the legs pushing against each other through the floor: the first floor does not know them. A second floor with a physics engine is planned.</li>
+<li>Whether the plastic bends, how much play the gears have, how hot a real servo gets (the two constants of the heat are estimates until a real leg is measured), how the Wi-Fi behaves in the house, how loud the legs are, whether a real foot slips on a real floor.</li>
+<li>The time of the processor: it is measured on a real chip.</li>
+<li>The code of the controller itself runs as a build for the PC, not in a machine emulator.</li>
+</ul>
+<p>Until the real measurements come back, the numbers of a run are good for comparing two gaits, not for saying what a real robot will do.</p></section>
+<section id="replay"><h2>What the replay shows</h2>
+<p>The trace of a run holds positions (every joint and foot, twenty times a second), not angles: the site only projects the points onto planes and has no kinematics of its own that could disagree with the emulator's. The four views are from above (the floor plane), from the side and from the front (vertical planes that turn with the heading of the body and with nothing else: a body that leans is seen leaning) and oblique (a fixed tilted projection). A foot that touches is a full disc, a foot in the air is a ring; the legs on the far side of a view are thinner.</p></section>
+<section id="where" class="drawing"><h2>The robot</h2>
+<p>The drawing of the robot with its dimensions, from the parameter file (the legs L1 to L4 on the left, R1 to R4 on the right).</p>
+<img src="img/brody-drawing.svg" alt="Drawing of the robot in three views with its dimensions" width="1280" height="860"></section>
+</main><footer>The report site of the brody emulator. Everything on this page is in this folder: nothing is fetched.</footer></body></html>

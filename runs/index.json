@@ -1,0 +1,62 @@
+[
+ {
+  "commit": "3b601665c8bb5c7e9069e9db943cb3059f0dade4",
+  "counts": {
+   "fail": 0,
+   "pass": 10,
+   "skip": 0
+  },
+  "duration_s": 39.4,
+  "floor": "quasi-static",
+  "id": "local-20261220T183732Z-turn_360",
+  "result": "passed",
+  "scenario": "turn_360",
+  "seed": 1,
+  "started_utc": "2026-12-20T18:37:32Z"
+ },
+ {
+  "commit": "3b601665c8bb5c7e9069e9db943cb3059f0dade4",
+  "counts": {
+   "fail": 0,
+   "pass": 10,
+   "skip": 1
+  },
+  "duration_s": 46.2,
+  "floor": "quasi-static",
+  "id": "local-20261220T183711Z-walk_2m",
+  "result": "passed",
+  "scenario": "walk_2m",
+  "seed": 1,
+  "started_utc": "2026-12-20T18:37:11Z"
+ },
+ {
+  "commit": "3b601665c8bb5c7e9069e9db943cb3059f0dade4",
+  "counts": {
+   "fail": 0,
+   "pass": 7,
+   "skip": 0
+  },
+  "duration_s": 14.75,
+  "floor": "quasi-static",
+  "id": "local-20261220T183638Z-servo_silent",
+  "result": "passed",
+  "scenario": "servo_silent",
+  "seed": 1,
+  "started_utc": "2026-12-20T18:36:38Z"
+ },
+ {
+  "commit": "3b601665c8bb5c7e9069e9db943cb3059f0dade4",
+  "counts": {
+   "fail": 0,
+   "pass": 10,
+   "skip": 0
+  },
+  "duration_s": 14.2,
+  "floor": "quasi-static",
+  "id": "local-20261220T183629Z-stand_sit",
+  "result": "passed",
+  "scenario": "stand_sit",
+  "seed": 1,
+  "started_utc": "2026-12-20T18:36:29Z"
+ }
+]

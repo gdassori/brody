@@ -1,0 +1,131 @@
+[  0.000] host command: hello version 1
+[  0.000] body state: rest
+[  0.500] host command: stand
+[  0.500] body power on
+[  0.606] body state: standing up
+[  5.746] body state: standing
+[  6.746] host command: twist wz_rad_s 0.279253
+[  6.766] body state: walking
+[  6.946] host command: twist wz_rad_s 0.279253
+[  7.146] host command: twist wz_rad_s 0.279253
+[  7.346] host command: twist wz_rad_s 0.279253
+[  7.546] host command: twist wz_rad_s 0.279253
+[  7.746] host command: twist wz_rad_s 0.279253
+[  7.946] host command: twist wz_rad_s 0.279253
+[  8.146] host command: twist wz_rad_s 0.279253
+[  8.346] host command: twist wz_rad_s 0.279253
+[  8.546] host command: twist wz_rad_s 0.279253
+[  8.746] host command: twist wz_rad_s 0.279253
+[  8.946] host command: twist wz_rad_s 0.279253
+[  9.146] host command: twist wz_rad_s 0.279253
+[  9.346] host command: twist wz_rad_s 0.279253
+[  9.546] host command: twist wz_rad_s 0.279253
+[  9.746] host command: twist wz_rad_s 0.279253
+[  9.946] host command: twist wz_rad_s 0.279253
+[ 10.146] host command: twist wz_rad_s 0.279253
+[ 10.346] host command: twist wz_rad_s 0.279253
+[ 10.546] host command: twist wz_rad_s 0.279253
+[ 10.746] host command: twist wz_rad_s 0.279253
+[ 10.946] host command: twist wz_rad_s 0.279253
+[ 11.146] host command: twist wz_rad_s 0.279253
+[ 11.346] host command: twist wz_rad_s 0.279253
+[ 11.546] host command: twist wz_rad_s 0.279253
+[ 11.746] host command: twist wz_rad_s 0.279253
+[ 11.946] host command: twist wz_rad_s 0.279253
+[ 12.146] host command: twist wz_rad_s 0.279253
+[ 12.346] host command: twist wz_rad_s 0.279253
+[ 12.546] host command: twist wz_rad_s 0.279253
+[ 12.746] host command: twist wz_rad_s 0.279253
+[ 12.946] host command: twist wz_rad_s 0.279253
+[ 13.146] host command: twist wz_rad_s 0.279253
+[ 13.346] host command: twist wz_rad_s 0.279253
+[ 13.546] host command: twist wz_rad_s 0.279253
+[ 13.746] host command: twist wz_rad_s 0.279253
+[ 13.946] host command: twist wz_rad_s 0.279253
+[ 14.146] host command: twist wz_rad_s 0.279253
+[ 14.346] host command: twist wz_rad_s 0.279253
+[ 14.546] host command: twist wz_rad_s 0.279253
+[ 14.746] host command: twist wz_rad_s 0.279253
+[ 14.946] host command: twist wz_rad_s 0.279253
+[ 15.146] host command: twist wz_rad_s 0.279253
+[ 15.346] host command: twist wz_rad_s 0.279253
+[ 15.546] host command: twist wz_rad_s 0.279253
+[ 15.746] host command: twist wz_rad_s 0.279253
+[ 15.946] host command: twist wz_rad_s 0.279253
+[ 16.146] host command: twist wz_rad_s 0.279253
+[ 16.346] host command: twist wz_rad_s 0.279253
+[ 16.546] host command: twist wz_rad_s 0.279253
+[ 16.746] host command: twist wz_rad_s 0.279253
+[ 16.946] host command: twist wz_rad_s 0.279253
+[ 17.146] host command: twist wz_rad_s 0.279253
+[ 17.346] host command: twist wz_rad_s 0.279253
+[ 17.546] host command: twist wz_rad_s 0.279253
+[ 17.746] host command: twist wz_rad_s 0.279253
+[ 17.946] host command: twist wz_rad_s 0.279253
+[ 18.146] host command: twist wz_rad_s 0.279253
+[ 18.346] host command: twist wz_rad_s 0.279253
+[ 18.546] host command: twist wz_rad_s 0.279253
+[ 18.746] host command: twist wz_rad_s 0.279253
+[ 18.946] host command: twist wz_rad_s 0.279253
+[ 19.146] host command: twist wz_rad_s 0.279253
+[ 19.346] host command: twist wz_rad_s 0.279253
+[ 19.546] host command: twist wz_rad_s 0.279253
+[ 19.746] host command: twist wz_rad_s 0.279253
+[ 19.946] host command: twist wz_rad_s 0.279253
+[ 20.146] host command: twist wz_rad_s 0.279253
+[ 20.346] host command: twist wz_rad_s 0.279253
+[ 20.546] host command: twist wz_rad_s 0.279253
+[ 20.746] host command: twist wz_rad_s 0.279253
+[ 20.946] host command: twist wz_rad_s 0.279253
+[ 21.146] host command: twist wz_rad_s 0.279253
+[ 21.346] host command: twist wz_rad_s 0.279253
+[ 21.546] host command: twist wz_rad_s 0.279253
+[ 21.746] host command: twist wz_rad_s 0.279253
+[ 21.946] host command: twist wz_rad_s 0.279253
+[ 22.146] host command: twist wz_rad_s 0.279253
+[ 22.346] host command: twist wz_rad_s 0.279253
+[ 22.546] host command: twist wz_rad_s 0.279253
+[ 22.746] host command: twist wz_rad_s 0.279253
+[ 22.946] host command: twist wz_rad_s 0.279253
+[ 23.146] host command: twist wz_rad_s 0.279253
+[ 23.346] host command: twist wz_rad_s 0.279253
+[ 23.546] host command: twist wz_rad_s 0.279253
+[ 23.746] host command: twist wz_rad_s 0.279253
+[ 23.946] host command: twist wz_rad_s 0.279253
+[ 24.146] host command: twist wz_rad_s 0.279253
+[ 24.346] host command: twist wz_rad_s 0.279253
+[ 24.546] host command: twist wz_rad_s 0.279253
+[ 24.746] host command: twist wz_rad_s 0.279253
+[ 24.946] host command: twist wz_rad_s 0.279253
+[ 25.146] host command: twist wz_rad_s 0.279253
+[ 25.346] host command: twist wz_rad_s 0.279253
+[ 25.546] host command: twist wz_rad_s 0.279253
+[ 25.746] host command: twist wz_rad_s 0.279253
+[ 25.946] host command: twist wz_rad_s 0.279253
+[ 26.146] host command: twist wz_rad_s 0.279253
+[ 26.346] host command: twist wz_rad_s 0.279253
+[ 26.546] host command: twist wz_rad_s 0.279253
+[ 26.746] host command: twist wz_rad_s 0.279253
+[ 26.946] host command: twist wz_rad_s 0.279253
+[ 27.146] host command: twist wz_rad_s 0.279253
+[ 27.346] host command: twist wz_rad_s 0.279253
+[ 27.546] host command: twist wz_rad_s 0.279253
+[ 27.746] host command: twist wz_rad_s 0.279253
+[ 27.946] host command: twist wz_rad_s 0.279253
+[ 28.146] host command: twist wz_rad_s 0.279253
+[ 28.346] host command: twist wz_rad_s 0.279253
+[ 28.546] host command: twist wz_rad_s 0.279253
+[ 28.746] host command: twist wz_rad_s 0.279253
+[ 28.946] host command: twist wz_rad_s 0.279253
+[ 29.146] host command: twist wz_rad_s 0.279253
+[ 29.346] host command: twist wz_rad_s 0.279253
+[ 29.546] host command: twist wz_rad_s 0.279253
+[ 29.746] host command: twist wz_rad_s 0.279253
+[ 29.946] host command: twist wz_rad_s 0.279253
+[ 30.146] host command: twist wz_rad_s 0
+[ 33.466] body state: standing
+[ 33.966] host command: sit
+[ 33.986] body state: sitting down
+[ 35.850] env the belly touches
+[ 38.886] body state: rest
+[ 38.886] body power off
