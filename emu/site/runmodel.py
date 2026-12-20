@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RATE = 20
-STATE_WORDS = {0: "rest", 1: "standing up", 2: "standing", 3: "walking", 4: "sitting down"}
+STATE_WORDS = {0: "rest", 1: "standing up", 2: "standing", 3: "walking", 4: "sitting down", 5: "fault"}
 HOLD_UNITS = ("state", "count")     # series whose value is held until the next point instead of interpolated
 
 
@@ -76,11 +76,14 @@ class Run:
         return s["points"] if s else None
 
     def first_failure_time(self):
-        """The time of the first failed check, as far as the run says: a check has no time of its own, so it is the
-        first event of the same part that is not a command or a state change. None if there is none."""
+        """The time of the first failed check: its own `t` if it has one, else (a check without) the first event of
+        the same part that is not a command or a state change. None if there is none."""
         failed = [c for c in self.run["checks"] if c["status"] == "fail"]
         if not failed:
             return None
+        timed = [float(c["t"]) for c in failed if "t" in c]
+        if timed:
+            return min(timed)
         part = failed[0]["part"]
         for e in self.run["timeline"]:
             if e["part"] == part and not e["what"].startswith(("command:", "state:")):

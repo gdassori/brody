@@ -133,6 +133,11 @@ def check_run(d, r):
             r.add(w + ".detail", "a skipped check must say why")
         if "title" in c and not is_str(c["title"]):
             r.add(w + ".title", "must be a string")
+        if "t" in c:
+            if not (is_num(c["t"]) and c["t"] >= 0):
+                r.add(w + ".t", "must be a number of seconds, 0 or more")
+            elif duration is not None and c["t"] > duration:
+                r.add(w + ".t", "%s is after the end of the run (%s s)" % (c["t"], duration))
 
     tl = r.need(d, "timeline", is_list, "a list", "")
     prev = None

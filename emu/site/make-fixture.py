@@ -25,18 +25,18 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runfmt import MAX_PEOPLE, MAX_SUPPORT, RATE, trace_text  # noqa: E402  (the encoder shared with emu/run.py)
+
 try:
     import tomllib
 except ImportError:  # pragma: no cover
     sys.exit("make-fixture.py needs Python 3.11 or later (tomllib)")
 
 PARAMS = Path(__file__).resolve().parents[2] / "params" / "robot.toml"
-RATE = 20                       # frames a second
 SERVO_EVERY = 10                # the servo series have a point every 10 frames (2 a second): 72 series stay small
 U = 10                          # units of length in a trace: tenths of a millimetre
 CD = 100                        # units of angle: hundredths of a degree
-MAX_SUPPORT = 8
-MAX_PEOPLE = 1
 VARIANTS = ("walk", "walk-failed", "empty")
 
 # the schedule of a walk, in seconds
@@ -306,14 +306,6 @@ class Rest:
 
 # ---------------------------------------------------------------- the frames
 
-LAYOUT = [  # name, size, delta
-    ("t_ms", 1, False), ("pose", 6, True), ("corners", 12, True), ("head", 3, True),
-    ("legs", 96, True), ("touch", 8, False), ("com", 3, True),
-    ("support", 1 + 2 * MAX_SUPPORT, False), ("people_present", MAX_PEOPLE, False),
-    ("people", 3 * MAX_PEOPLE, True),
-]
-
-
 def frame_at(rb, w, i, total):
     t = i / RATE
     x, y, z, yaw, pitch, roll = w.pose(t)
@@ -350,41 +342,6 @@ def frame_at(rb, w, i, total):
     present, px, py, pyaw = w.person(t, total)
     row += [present] + ints([px, py]) + [round(pyaw * CD)]
     return row, angles, margin((com[0] * U, com[1] * U), poly) / U
-
-
-def delta_encode(frames):
-    offs, o = [], 0
-    for _, size, delta in LAYOUT:
-        offs.append((o, size, delta))
-        o += size
-    out, prev = [], None
-    for fr in frames:
-        row = []
-        for o, size, delta in offs:
-            seg = fr[o:o + size]
-            if delta and prev is not None:
-                seg = [a - b for a, b in zip(seg, prev[o:o + size])]
-            row += seg
-        out.append(row)
-        prev = fr
-    return out
-
-
-def trace_text(rb, frames):
-    head = {
-        "schema": 1,
-        "rate_hz": RATE,
-        "frame_count": len(frames),
-        "units": {"time": "ms", "length": "0.1 mm", "angle": "0.01 deg"},
-        "legs": [lg["name"] for lg in rb.legs],
-        "leg_points": ["coxa", "femur", "tibia", "foot"],
-        "max_support": MAX_SUPPORT,
-        "max_people": MAX_PEOPLE,
-        "layout": [{"name": n, "size": s, "delta": d} for n, s, d in LAYOUT],
-    }
-    enc = delta_encode(frames)
-    body = ",\n".join(json.dumps(r, separators=(",", ":")) for r in enc)
-    return json.dumps(head, separators=(",", ":"))[:-1] + ',"frames":[\n' + body + "\n]}\n"
 
 
 # ---------------------------------------------------------------- the rest of the run
@@ -587,7 +544,7 @@ def build(variant, seconds, seed, started):
         "timeline": timeline,
         "series": series,
     }
-    return run, trace_text(rb, frames), "".join(line + "\n" for line in console)
+    return run, trace_text([lg["name"] for lg in rb.legs], frames), "".join(line + "\n" for line in console)
 
 
 def make_run(out_dir, variant, seconds=None, seed=1, started=None):

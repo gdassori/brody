@@ -91,7 +91,7 @@ def charts_html(r):
         out.append(charts.series_chart(i, title, unit, lines, D))
         i += 1
     if "state" in s:
-        add("State (0 rest, 1 standing up, 2 standing, 3 walking, 4 sitting down)", "state", [("state", s["state"]["points"])])
+        add("State (0 rest, 1 standing up, 2 standing, 3 walking, 4 sitting down, 5 fault)", "state", [("state", s["state"]["points"])])
     if "stability_margin" in s:
         add("Stability margin", s["stability_margin"]["unit"], [("margin", s["stability_margin"]["points"])])
     for name, label in (("voltage", "Battery voltage"), ("power", "Power")):

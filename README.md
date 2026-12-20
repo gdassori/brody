@@ -20,6 +20,8 @@ A walking base with eight legs that carries the camera of [bro](https://github.c
 
 `make check` is the one command that checks everything, here and in CI. It creates the pinned Python environment (`.venv/`, Python 3.12), then runs: the C tests of `core`, `bus` and `body` (with sanitizers), the build of the shared library `build/libbrody.so`, the guard that keeps heap and input/output out of the C libraries, the Python tests, the check that the drawing outputs are up to date, and the check that every link and anchor in the Markdown files resolves. It ends with `brody: all checks passed`.
 
+To see the emulated body at work: `make -C emu runs` runs the scenarios (`stand_sit`, `servo_silent`) on the first floor into `build/runs/`, and `python emu/run.py --scenario stand_sit --check` runs one ([how](emu/README.md#running-a-scenario-task-212)).
+
 ## The robot in one table
 
 Every value is the plan's choice, not a measurement. Where the user has not answered yet, the table says so. Prices, masses and electrical numbers are in [`docs/hardware.md`](docs/hardware.md).

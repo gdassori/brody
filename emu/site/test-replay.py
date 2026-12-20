@@ -613,10 +613,15 @@ def main():
         print("FAIL  no Chrome or Chromium found (use --chrome or $CHROME)")
         return 1
     index = json.loads((Path(site) / "runs" / "index.json").read_text(encoding="utf-8"))
-    walk = next((r["id"] for r in index if r["result"] == "passed" and r["duration_s"] >= 10), None)
+    def has_person(rid):
+        return any(F["people"] and F["people"][0][0] for F in load(site, rid).frames())
+    # the run the whole test replays: a passed run of 20 s or more with a person in it (the fixture walk); the other
+    # runs of the site (the scenarios of the emulator) are replayed once each, below
+    walk = next((r["id"] for r in index if r["result"] == "passed" and r["duration_s"] >= 20 and has_person(r["id"])), None)
     failed = next((r["id"] for r in index if r["result"] == "failed"), None)
+    others = [r["id"] for r in index if r["id"] not in (walk, failed) and r["duration_s"] >= 1]
     if not walk:
-        print("FAIL  the site holds no passed run of 10 s or more to test (add one made by make-fixture.py --variant walk)")
+        print("FAIL  the site holds no passed run of 20 s or more with a person to test (add one made by make-fixture.py --variant walk)")
         return 1
     print("== the browser (%s); the walk run is %s" % (chrome, walk))
     srv = serve(site)
@@ -632,6 +637,16 @@ def main():
             br.drain(0.3)
             check(not br.problems, "[%s] the page of the failed run loads and replays without error" % failed, "; ".join(br.problems[:2]))
             nojs_tests(br, base, site, failed, True)
+        for rid in others:
+            run = load(site, rid)
+            br.problems.clear()
+            br.goto(base + "run/%s.html" % rid)
+            for t in (0, run.duration / 2, run.first_failure_time() or run.duration):
+                br.eval("brodyReplay.seek(%r)" % t)
+                check(abs(br.eval("brodyReplay.time()") - t) < 1e-6, "[%s] seeks to %.2f s" % (rid, t))
+            br.drain(0.3)
+            check(not br.problems, "[%s] the page loads and replays without error" % rid, "; ".join(br.problems[:2]))
+            nojs_tests(br, base, site, rid, run.first_failure_time() is not None)
         theme_tests(br, base, walk)
         phone_tests(br, base, walk)
         br.problems.clear()
