@@ -1,0 +1,411 @@
+/* The replay: one clock, four views, the readings, the controls. Plain JavaScript, no request.
+   The projection and scene() repeat proj.py line by line; test-replay.py holds the two together. */
+(function () {
+  "use strict";
+  var theme = /[?&]theme=(dark|light)/.exec(location.search);
+  if (theme) document.documentElement.classList.add(theme[1]);
+  var root = document.querySelector("[data-replay]");
+  if (!root) return;
+  var D = JSON.parse(document.getElementById("rp-data").textContent);
+  var $ = function (s) { return root.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(root.querySelectorAll(s)); };
+
+  // ---- constants of proj.py
+  var W = 420, H = 340, GRID = 100, TOP_S = 0.4, VERT_S = 0.8, FLOOR_Y = 250, OBL_S = 0.55, OBL_Y = 235;
+  var AZ = 35 * Math.PI / 180, EL = 30 * Math.PI / 180, ROOM_MARGIN = 350, PERSON_R = 800;
+  var VIEWS = ["top", "side", "front", "obl"];
+  var HOLD = { state: 1, count: 1 };
+
+  function fmt(v) { var s = v.toFixed(1); return s === "-0.0" ? "0.0" : s; }
+  function pts(a) { return a.map(function (p) { return fmt(p[0]) + "," + fmt(p[1]); }).join(" "); }
+  function hull(points) {
+    var seen = {}, p = [];
+    points.forEach(function (q) { var k = q[0] + "," + q[1]; if (!seen[k]) { seen[k] = 1; p.push(q); } });
+    p.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    if (p.length < 3) return p;
+    function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    var lo = [], up = [], i;
+    for (i = 0; i < p.length; i++) {
+      while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p[i]) <= 0) lo.pop();
+      lo.push(p[i]);
+    }
+    for (i = p.length - 1; i >= 0; i--) {
+      while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p[i]) <= 0) up.pop();
+      up.push(p[i]);
+    }
+    lo.pop(); up.pop();
+    return lo.concat(up);
+  }
+
+  // ---- the trace: sum the changes between frames, then the same dictionaries as runmodel.frame_dict
+  var layout = {}, off = 0;
+  D.layout.forEach(function (e) { layout[e[0]] = { o: off, n: e[1], delta: e[2] }; off += e[1]; });
+  var rows = [], prev = null;
+  D.frames.forEach(function (fr) {
+    var row = fr.slice();
+    if (prev) {
+      D.layout.forEach(function (e) {
+        if (!e[2]) return;
+        for (var j = layout[e[0]].o; j < layout[e[0]].o + e[1]; j++) row[j] = prev[j] + fr[j];
+      });
+    }
+    rows.push(row); prev = row;
+  });
+  function slice(row, name) { var l = layout[name]; return row.slice(l.o, l.o + l.n); }
+  var frames = rows.map(function (row) {
+    var pose = slice(row, "pose"), legs = slice(row, "legs"), sup = slice(row, "support"), co = slice(row, "corners");
+    var f = {
+      pos: [pose[0] / 10, pose[1] / 10, pose[2] / 10], yaw: pose[3] / 100 * Math.PI / 180,
+      corners: [], head: slice(row, "head").map(function (v) { return v / 10; }),
+      legs: [], touch: slice(row, "touch"), com: slice(row, "com").map(function (v) { return v / 10; }),
+      support: [], people: []
+    };
+    for (var k = 0; k < 4; k++) f.corners.push([co[3 * k] / 10, co[3 * k + 1] / 10, co[3 * k + 2] / 10]);
+    for (var i = 0; i < D.names.length; i++) {
+      var l = [];
+      for (k = 0; k < 4; k++) l.push([legs[12 * i + 3 * k] / 10, legs[12 * i + 3 * k + 1] / 10, legs[12 * i + 3 * k + 2] / 10]);
+      f.legs.push(l);
+    }
+    for (var j = 0; j < sup[0]; j++) f.support.push([sup[1 + 2 * j] / 10, sup[2 + 2 * j] / 10]);
+    if (D.max_people && layout.people) {
+      var pp = slice(row, "people_present"), pl = slice(row, "people");
+      for (k = 0; k < D.max_people; k++) f.people.push([pp[k], pl[3 * k] / 10, pl[3 * k + 1] / 10, pl[3 * k + 2] / 100 * Math.PI / 180]);
+    }
+    return f;
+  });
+  var T = D.duration, N = frames.length;
+  function frameIndex(t) { return Math.max(0, Math.min(N - 1, Math.floor(t * D.rate + 1e-6))); }
+
+  function roomFit() {
+    var xs = [], ys = [];
+    frames.forEach(function (F) {
+      xs.push(F.pos[0]); ys.push(F.pos[1]);
+      F.people.forEach(function (p) { if (p[0]) { xs.push(p[1]); ys.push(p[2]); } });
+    });
+    if (!xs.length) return [0, 0, TOP_S];
+    var x0 = Math.min.apply(null, xs) - ROOM_MARGIN, x1 = Math.max.apply(null, xs) + ROOM_MARGIN;
+    var y0 = Math.min.apply(null, ys) - ROOM_MARGIN, y1 = Math.max.apply(null, ys) + ROOM_MARGIN;
+    return [(x0 + x1) / 2, (y0 + y1) / 2, Math.min(TOP_S, (W - 30) / (y1 - y0), (H - 30) / (x1 - x0))];
+  }
+  var room = roomFit();
+
+  function makeView(view, F, mode) {
+    var v = { view: view, x0: F.pos[0], y0: F.pos[1], ch: Math.cos(F.yaw), sh: Math.sin(F.yaw) };
+    if (view === "top") {
+      if (mode === "room") { v.cx = room[0]; v.cy = room[1]; v.s = room[2]; }
+      else { v.cx = v.x0; v.cy = v.y0; v.s = TOP_S; }
+    } else v.s = view === "obl" ? OBL_S : VERT_S;
+    v.xy = function (p) {
+      var s = v.s;
+      if (view === "top") return [W / 2 - s * (p[1] - v.cy), H / 2 - s * (p[0] - v.cx)];
+      var dx = p[0] - v.x0, dy = p[1] - v.y0;
+      if (view === "side") return [W / 2 + s * (dx * v.ch + dy * v.sh), FLOOR_Y - s * p[2]];
+      if (view === "front") return [W / 2 + s * (-dx * v.sh + dy * v.ch), FLOOR_Y - s * p[2]];
+      var u = -Math.sin(AZ) * dx + Math.cos(AZ) * dy;
+      var w = -Math.sin(EL) * Math.cos(AZ) * dx - Math.sin(EL) * Math.sin(AZ) * dy + Math.cos(EL) * p[2];
+      return [W / 2 + s * u, OBL_Y - s * w];
+    };
+    return v;
+  }
+
+  function clusters(items, gap) {
+    items.sort(function (a, b) { return a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0); });
+    var groups = [];
+    items.forEach(function (it) {
+      var g = groups[groups.length - 1];
+      if (g && it[0] - g[g.length - 1][0] < gap) g.push(it); else groups.push([it]);
+    });
+    return groups.map(function (g) {
+      var sum = 0; g.forEach(function (it) { sum += it[0]; });
+      return [sum / g.length, g.map(function (it) { return it[1]; }).join(" ")];
+    });
+  }
+  function barPath(x, y, len) {
+    return "M" + fmt(x) + " " + fmt(y - 4) + "V" + fmt(y + 4) + "M" + fmt(x) + " " + fmt(y) + "H" + fmt(x + len) +
+      "M" + fmt(x + len) + " " + fmt(y - 4) + "V" + fmt(y + 4);
+  }
+
+  // ---- scene(): the attributes of every element of a view at one instant
+  function scene(view, i, mode) {
+    var F = frames[i], v = makeView(view, F, mode), s = v.s, out = {}, names = D.names, feet = [], k;
+    names.forEach(function (nm, n) {
+      var p = F.legs[n].map(v.xy), t = F.touch[n] ? "1" : "0";
+      out["leg-" + nm] = { points: pts(p), "data-touch": t };
+      for (var j = 0; j < 3; j++) out["j-" + nm + "-" + j] = { cx: fmt(p[j][0]), cy: fmt(p[j][1]) };
+      out["foot-" + nm] = { cx: fmt(p[3][0]), cy: fmt(p[3][1]), "data-touch": t };
+      feet.push([p[0], p[3]]);
+    });
+    var bp = F.corners.map(v.xy);
+    if (view !== "top") names.forEach(function (nm, n) { bp.push(v.xy(F.legs[n][0])); });
+    out.body = { points: pts(hull(bp)) };
+    var h = v.xy(F.head);
+    out.head = { cx: fmt(h[0]), cy: fmt(h[1]), r: fmt(Math.max(4, 24 * s)) };
+    var c = v.xy(F.com);
+    out["com-c"] = { cx: fmt(c[0]), cy: fmt(c[1]) };
+    out["com-x"] = {};
+    out["com-x"].d = "M" + fmt(c[0] - 5) + " " + fmt(c[1]) + "H" + fmt(c[0] + 5) + "M" + fmt(c[0]) + " " + fmt(c[1] - 5) + "V" + fmt(c[1] + 5);
+    var labs = [];
+    if (view === "top" || view === "obl") {
+      names.forEach(function (nm, n) {
+        var x1 = feet[n][0][0], y1 = feet[n][0][1], x2 = feet[n][1][0], y2 = feet[n][1][1];
+        if (view === "top") {
+          var dx = x2 - x1, dy = y2 - y1, ln = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / ln, uy = dy / ln;
+          labs.push([x2 + ux * 14, y2 + uy * 14 + 4, ux > 0.4 ? "start" : (ux < -0.4 ? "end" : "middle"), nm]);
+        } else {
+          var far = nm.charAt(0) === "R";
+          labs.push([far ? x2 - 8 : x2 + 8, y2 + 14, far ? "end" : "start", nm]);
+        }
+      });
+    } else {
+      clusters(names.map(function (nm, n) { return [feet[n][1][0], nm]; }), view === "side" ? 34 : 30).forEach(function (g) {
+        labs.push([g[0], FLOOR_Y + 18, "middle", g[1]]);
+      });
+    }
+    for (k = 0; k < names.length; k++) {
+      out["lab-" + k] = k < labs.length
+        ? { x: fmt(labs[k][0]), y: fmt(labs[k][1]), "text-anchor": labs[k][2], "#text": labs[k][3], display: "inline" }
+        : { x: "0", y: "0", "text-anchor": "start", "#text": "", display: "none" };
+    }
+    if (view === "top") {
+      var sup = F.support;
+      out.support = { points: sup.length >= 3 ? pts(sup.map(function (q) { return v.xy([q[0], q[1], 0]); })) : "", display: sup.length >= 3 ? "inline" : "none" };
+      var trail = [];
+      for (k = 0; k <= i; k += 2) trail.push(v.xy([frames[k].pos[0], frames[k].pos[1], 0]));
+      if (!trail.length) trail.push(v.xy([F.pos[0], F.pos[1], 0]));
+      out.path = { points: pts(trail) };
+      var step = s >= 0.3 ? GRID : 5 * GRID, d = "", hx = W / 2 / s, hy = H / 2 / s, g;
+      for (g = Math.ceil((v.cx - hy) / step); g * step <= v.cx + hy; g++) d += "M0 " + fmt(v.xy([g * step, 0, 0])[1]) + "H" + W;
+      for (g = Math.ceil((v.cy - hx) / step); g * step <= v.cy + hx; g++) d += "M" + fmt(v.xy([0, g * step, 0])[0]) + " 0V" + H;
+      out.grid = { d: d };
+      var pc = v.xy([F.pos[0], F.pos[1], 0]), ex = -Math.sin(F.yaw), ey = -Math.cos(F.yaw);
+      var tx = pc[0] + 46 * ex, ty = pc[1] + 46 * ey, bx = tx - 9 * ex, by = ty - 9 * ey;
+      out.heading = { d: "M" + fmt(pc[0]) + " " + fmt(pc[1]) + "L" + fmt(tx) + " " + fmt(ty) + "M" + fmt(bx - 5 * ey) + " " + fmt(by + 5 * ex) +
+        "L" + fmt(tx) + " " + fmt(ty) + "L" + fmt(bx + 5 * ey) + " " + fmt(by - 5 * ex) };
+      F.people.forEach(function (p, n) {
+        var q = v.xy([p[1], p[2], 0]), on = p[0] ? "inline" : "none", rd = Math.max(5, 150 * s), fl = Math.max(14, 400 * s);
+        out["p-ring-" + n] = { cx: fmt(q[0]), cy: fmt(q[1]), r: fmt(PERSON_R * s), display: on };
+        out["p-disc-" + n] = { cx: fmt(q[0]), cy: fmt(q[1]), r: fmt(rd), display: on };
+        out["p-face-" + n] = { x1: fmt(q[0]), y1: fmt(q[1]), x2: fmt(q[0] - Math.sin(p[3]) * fl), y2: fmt(q[1] - Math.cos(p[3]) * fl), display: on };
+        out["p-lab-" + n] = { x: fmt(q[0]), y: fmt(q[1] - rd - 6), display: on };
+      });
+      var bar = s >= 0.3 ? GRID : 5 * GRID;
+      out.scale = { d: barPath(16, H - 16, bar * s), "#text": bar < 1000 ? bar + " mm" : "1 m", x: fmt(16 + bar * s + 8) };
+    } else if (view === "obl") {
+      var dd = "";
+      for (g = -3; g <= 3; g++) {
+        var gx = Math.round(v.x0 / GRID) * GRID + g * GRID, gy = Math.round(v.y0 / GRID) * GRID + g * GRID;
+        var a = v.xy([gx, v.y0 - 300, 0]), b = v.xy([gx, v.y0 + 300, 0]);
+        dd += "M" + fmt(a[0]) + " " + fmt(a[1]) + "L" + fmt(b[0]) + " " + fmt(b[1]);
+        a = v.xy([v.x0 - 300, gy, 0]); b = v.xy([v.x0 + 300, gy, 0]);
+        dd += "M" + fmt(a[0]) + " " + fmt(a[1]) + "L" + fmt(b[0]) + " " + fmt(b[1]);
+      }
+      out.grid = { d: dd };
+      var hg = 100 * Math.cos(EL) * s;
+      out.scale = { d: "M12 " + fmt(H - 16) + "H20M16 " + fmt(H - 16) + "V" + fmt(H - 16 - hg) + "M12 " + fmt(H - 16 - hg) + "H20",
+        "#text": "100 mm height; grid cells 100 mm", x: "28" };
+    } else {
+      var along = view === "side" ? v.x0 * v.ch + v.y0 * v.sh : -v.x0 * v.sh + v.y0 * v.ch, tk = "";
+      for (g = Math.ceil((along - W / 2 / s) / GRID); g * GRID <= along + W / 2 / s; g++) {
+        var xx = W / 2 + s * (g * GRID - along);
+        tk += "M" + fmt(xx) + " " + FLOOR_Y + "V" + (FLOOR_Y + 6);
+      }
+      out.ticks = { d: tk };
+      out.scale = { d: barPath(16, H - 16, 100 * s), "#text": "100 mm", x: fmt(16 + 100 * s + 8) };
+    }
+    return out;
+  }
+
+  // ---- drawing: set what changed
+  var els = {};
+  $$("svg[data-view]").forEach(function (svg) {
+    var m = {};
+    Array.prototype.forEach.call(svg.querySelectorAll("[data-e]"), function (e) { m[e.getAttribute("data-e")] = e; });
+    els[svg.getAttribute("data-view")] = m;
+  });
+  var cache = {};
+  function put(el, ck, name, val) {
+    var k = ck + "|" + name;
+    if (cache[k] === val) return;
+    cache[k] = val;
+    if (name === "#text") el.textContent = val; else el.setAttribute(name, val);
+  }
+  function drawView(view, i, mode) {
+    var sc = scene(view, i, mode), m = els[view], key, name;
+    for (key in sc) {
+      var targets = key === "scale" ? [["scale-bar", ["d"]], ["scale", ["x", "#text"]]] : [[key, null]];
+      targets.forEach(function (tg) {
+        var el = m[tg[0]];
+        if (!el) return;
+        for (name in sc[key]) {
+          if (tg[1] && tg[1].indexOf(name) < 0) continue;
+          put(el, view + tg[0], name, sc[key][name]);
+        }
+      });
+    }
+  }
+
+  // ---- the readings
+  var series = D.series;
+  function seriesAt(name, t) {
+    var s = series[name];
+    if (!s || !s.points.length || t < s.points[0][0]) return null;
+    var p = s.points, lo = 0, hi = p.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (p[mid][0] <= t) lo = mid; else hi = mid - 1; }
+    var v0 = p[lo][1];
+    if (v0 === null || HOLD[s.unit] || lo === p.length - 1) return v0;
+    var t0 = p[lo][0], t1 = p[lo + 1][0], v1 = p[lo + 1][1];
+    if (v1 === null || t1 <= t0) return v0;
+    return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
+  }
+  function num(v, nd) { var s = v.toFixed(nd); return s === "-0" || s === "-0.0" ? s.slice(1) : s; }
+  var ACTOR = { env: "world", host: "host", body: "body" };
+  function readings(t, i) {
+    var tx = {}, wd = {}, v;
+    tx.time = num(t, 2) + " s / " + num(T, 2) + " s";
+    v = seriesAt("state", t);
+    tx.state = v === null ? "not recorded" : (D.state_words[Math.trunc(v)] || "state " + Math.trunc(v));
+    var cmd = null, ev = null;
+    D.events.forEach(function (e) {
+      if (e[0] <= t + 1e-9) { ev = e; if (e[3].indexOf("command:") === 0) cmd = e[3].slice(8).trim(); }
+    });
+    tx.command = cmd || "none yet";
+    tx.event = ev ? num(ev[0], 2) + " s, " + (ACTOR[ev[1]] || ev[1]) + ": " + ev[3] : "none so far";
+    v = seriesAt("stability_margin", t); tx.margin = v === null ? "n/a" : num(v, 1) + " mm";
+    ["a", "b"].forEach(function (b) {
+      var ex = seriesAt("bus_" + b + "_exchange_ms", t), fl = seriesAt("bus_" + b + "_failed", t);
+      tx["bus-" + b] = (ex === null ? "n/a" : num(ex, 2) + " ms") + ", " + (fl === null ? "n/a" : Math.round(fl) + " failed");
+    });
+    v = seriesAt("voltage", t); tx.voltage = v === null ? "n/a" : num(v, 2) + " V";
+    v = seriesAt("power", t); tx.power = v === null ? "n/a" : num(v, 1) + " W";
+    for (var leg = 1; leg <= 8; leg++) for (var j = 1; j <= 3; j++) {
+      var sid = String(leg * 10 + j), ld = seriesAt("servo_" + sid + "_load", t), tp = seriesAt("servo_" + sid + "_temperature", t);
+      tx["ld-" + sid] = ld === null ? "-" : num(ld, 0) + " %";
+      wd["ld-" + sid] = ld === null ? "0" : String(Math.round(Math.max(0, Math.min(100, ld))));
+      tx["tp-" + sid] = tp === null ? "-" : num(tp, 1) + " C";
+    }
+    D.names.forEach(function (nm, n) { tx["ft-" + nm] = frames[i].touch[n] ? "\u25cf on floor" : "\u25cb in the air"; });
+    return { tx: tx, wd: wd };
+  }
+  var rcache = {};
+  var rEls = {}, wEls = {};
+  $$("[data-r]").forEach(function (e) { rEls[e.getAttribute("data-r")] = e; });
+  $$("[data-w]").forEach(function (e) { wEls[e.getAttribute("data-w")] = e; });
+  function drawReadings(t, i) {
+    var r = readings(t, i), k;
+    for (k in r.tx) if (rEls[k] && rcache[k] !== r.tx[k]) { rcache[k] = r.tx[k]; rEls[k].textContent = r.tx[k]; }
+    for (k in r.wd) if (wEls[k] && rcache["w" + k] !== r.wd[k]) { rcache["w" + k] = r.wd[k]; wEls[k].style.width = r.wd[k] + "%"; }
+  }
+
+  // ---- the clock and the controls
+  var t = 0, speed = 1, playing = false, last = 0, raf = 0, mode = "follow", drawnI = -1, drawnMode = "";
+  var seek = $("[data-seek]"), btnPlay = $("[data-play]"), clockEl = $("[data-clock]"), bar = $("[data-bar]");
+  var evList = $("[data-ev]"), speeds = [1, 2, 4, 8, 16];
+  var cursors = Array.prototype.slice.call(document.querySelectorAll("[data-cursor]"));
+  function render() {
+    var i = frameIndex(t);
+    if (i !== drawnI || mode !== drawnMode) {
+      VIEWS.forEach(function (v) { drawView(v, i, mode); });
+      drawnI = i; drawnMode = mode;
+    }
+    drawReadings(t, i);
+    var c = num(t, 2) + " / " + num(T, 2);
+    if (cache.clock !== c) { cache.clock = c; clockEl.textContent = c; }
+    if (document.activeElement !== seek) seek.value = t;
+    cursors.forEach(function (cu) {
+      var x0 = +cu.getAttribute("data-x0"), x1 = +cu.getAttribute("data-x1"), x = fmt(x0 + (x1 - x0) * (T > 0 ? t / T : 0));
+      put(cu, "cur" + cu.getAttribute("data-i"), "x1", x); put(cu, "cur" + cu.getAttribute("data-i"), "x2", x);
+    });
+    if (evList) {
+      var cur = null;
+      Array.prototype.forEach.call(evList.children, function (li) { if (+li.getAttribute("data-t") <= t + 1e-9) cur = li; });
+      Array.prototype.forEach.call(evList.children, function (li) {
+        var on = li === cur;
+        if (li.hasAttribute("aria-current") !== on) { if (on) li.setAttribute("aria-current", "true"); else li.removeAttribute("aria-current"); }
+      });
+      if (cur && cache.evc !== cur) { cache.evc = cur; evList.scrollTop = Math.max(0, cur.offsetTop - evList.offsetTop - 40); }
+    }
+    document.dispatchEvent(new CustomEvent("brody:time", { detail: { t: t, playing: playing } }));
+  }
+  function label() { btnPlay.textContent = playing ? "\u275a\u275a Pause" : t >= T ? "\u21bb Restart" : "\u25b6 Play"; }
+  function frame(now) {
+    if (!playing) return;
+    var dt = (now - last) / 1000;
+    last = now;
+    if (dt > 0.5) dt = 0.5;
+    t += dt * speed;
+    if (t >= T) { t = T; playing = false; label(); }
+    render();
+    if (playing) raf = requestAnimationFrame(frame);
+  }
+  function play() { if (t >= T) t = 0; playing = true; last = performance.now(); label(); cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); }
+  function pause() { playing = false; cancelAnimationFrame(raf); label(); render(); }
+  function seekTo(v) { t = Math.max(0, Math.min(T, +v || 0)); label(); render(); }
+  function setSpeed(s) {
+    speed = s;
+    $$("[data-speed]").forEach(function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-speed") === s ? "true" : "false"); });
+  }
+  function jump(dir) {
+    var best = null;
+    D.events.forEach(function (e) {
+      if (dir > 0 && e[0] > t + 1e-6 && (best === null || e[0] < best)) best = e[0];
+      if (dir < 0 && e[0] < t - 1e-6 && (best === null || e[0] > best)) best = e[0];
+    });
+    if (best !== null) seekTo(best);
+  }
+  function setMode(m) {
+    mode = m;
+    var b = $("[data-follow]");
+    b.setAttribute("aria-pressed", m === "follow" ? "true" : "false");
+    b.textContent = m === "follow" ? "From above: follows the body" : "From above: stays with the room";
+    render();
+  }
+  seek.max = T;
+  btnPlay.addEventListener("click", function () { if (playing) pause(); else play(); });
+  $("[data-prev]").addEventListener("click", function () { jump(-1); });
+  $("[data-next]").addEventListener("click", function () { jump(1); });
+  $("[data-follow]").addEventListener("click", function () { setMode(mode === "follow" ? "room" : "follow"); });
+  $$("[data-speed]").forEach(function (b) { b.addEventListener("click", function () { setSpeed(+b.getAttribute("data-speed")); }); });
+  seek.addEventListener("input", function () { seekTo(seek.value); });
+  function rowClick(ev) { var li = ev.target.closest("li[data-t]"); if (li) seekTo(parseFloat(li.getAttribute("data-t"))); }
+  if (evList) {
+    evList.addEventListener("click", rowClick);
+    evList.addEventListener("keydown", function (ev) { if (ev.key === "Enter") rowClick(ev); });
+  }
+  document.addEventListener("keydown", function (ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) return;
+    var tag = ev.target && ev.target.tagName, k = ev.key;
+    if (tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && ev.target.type !== "range")) return;
+    if (k === " " || k === "Spacebar") {
+      if (tag === "BUTTON" || tag === "A" || tag === "SUMMARY") return;
+      ev.preventDefault();
+      if (playing) pause(); else play();
+    } else if (k === "ArrowLeft" || k === "ArrowRight") {
+      if (tag === "INPUT" && !ev.shiftKey) return;
+      ev.preventDefault();
+      var dir = k === "ArrowRight" ? 1 : -1;
+      if (ev.shiftKey) jump(dir); else seekTo(t + 5 * dir);
+    } else if (k >= "1" && k <= "5") {
+      setSpeed(speeds[+k - 1]);
+    } else if (k === "f" || k === "F") {
+      setMode(mode === "follow" ? "room" : "follow");
+    } else if (k === "Home") { seekTo(0); } else if (k === "End") { seekTo(T); }
+  });
+
+  bar.hidden = false;
+  root.classList.add("live");
+  var qt = /[?&]t=([0-9.]+)/.exec(location.search);
+  if (/[?&]mode=room/.test(location.search)) mode = "room";
+  if (qt) t = Math.max(0, Math.min(T, parseFloat(qt[1])));
+  setMode(mode);
+  label();
+
+  window.brodyReplay = {
+    duration: T, frames: N, seek: seekTo, play: play, pause: pause, setSpeed: setSpeed, setMode: setMode,
+    time: function () { return t; }, speed: function () { return speed; }, playing: function () { return playing; },
+    mode: function () { return mode; },
+    scene: function (view, tt, m) { return scene(view, frameIndex(tt), m || mode); },
+    project: function (view, tt, m, p) { return makeView(view, frames[frameIndex(tt)], m || mode).xy(p); },
+    room: function () { return room; },
+    readings: function (tt) { return readings(tt, frameIndex(tt)); }
+  };
+})();
