@@ -50,6 +50,18 @@ static void send_telemetry(brody_link *k, uint64_t now)
     memcpy(o.cycle_us, k->st.cycle_us, sizeof o.cycle_us);
     memcpy(o.failed_packets, k->st.failed_packets, sizeof o.failed_packets);
     o.overruns = k->st.overruns;
+    o.sensors = k->senses.have;
+    memcpy(o.pressure_kpa, k->senses.pressure_kpa, sizeof o.pressure_kpa);
+    memcpy(o.foot_touch, k->senses.touch, sizeof o.foot_touch);
+    memcpy(o.foot_trusted, k->senses.trusted, sizeof o.foot_trusted);
+    memcpy(o.foot_saturated, k->senses.saturated, sizeof o.foot_saturated);
+    o.cop_x_mm = k->senses.cop_x_mm;
+    o.cop_y_mm = k->senses.cop_y_mm;
+    o.cop_valid = k->senses.cop_valid;
+    o.roll_sensed_rad = k->senses.roll_rad;
+    o.pitch_sensed_rad = k->senses.pitch_rad;
+    o.feet_age_us = k->senses.have ? k->senses.feet_age_us : 0;
+    o.imu_age_us = k->senses.have ? k->senses.imu_age_us : 0;
     o.bus = -1;
     k->m->send(k->m->user, &o);
 }
@@ -115,6 +127,11 @@ int brody_link_push(brody_link *k, const brody_msg_in *msg)
     k->count++;
     k->last_rx_us = now;
     return 0;
+}
+
+void brody_link_senses(brody_link *k, const brody_senses_status *st)
+{
+    k->senses = *st;
 }
 
 void brody_link_status(brody_link *k, const brody_legs_status *st)

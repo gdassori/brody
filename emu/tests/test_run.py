@@ -198,13 +198,13 @@ def test_zero_torques_from_the_floor_are_noticed(monkeypatch):
 # the three variants of the fixture, built at the commit of `plan` (before the encoder moved to emu/runfmt.py), with
 # --started 2026-12-20T08:00:00Z: sha256 of run.json, trace.json, console.log (the failed variant with --seed 2 in the Makefile; here the default seed)
 FIXTURE_SHA = {
-    "walk": ("261521a8fb52992ceaaa5552ee79ef8d2998a70a056cfb74ead448521a5373d7",
+    "walk": ("6673651e47820521f0537a42d9bf9c9c795ee61ef2c23d7ccdac1ce052601a2d",
              "caae7f75b683aae6d8f5b7cabac885fcd1d82ff105c70f315a762bba2876db9c",
              "1f671d83602cdb50f6c40492d16f2c4b75bc8e6c554247703adb181e1804494b"),
-    "walk-failed": ("4aad5faf4d510c1632e05e95c032ac2580fa004d722b2ab46adb691e9d804f97",
+    "walk-failed": ("3ec5a014933f3fbb0e3856b4c5fcb4638187e111fce0ac533ec97f01a5087193",
                     "3e95fb5c8fd57e85cb015223b0feea4556810631de558a0068da97e573a43fd4",
                     "00846444c951243a6f4ca1b259aa9168b752bf95351cfc37f2ba34220ccfc899"),
-    "empty": ("c174d629c668943a2327f53f1efdeacd308ce7aa88d83974569ab447e1e2ec72",
+    "empty": ("b709de928723e463215ae4e59a7158a56f4473ac9077b70010eb69df69d38bbe",
               "5592ec6bd0dc7ea438b60b9b86f21639428af2b3b831fac56d2b59ad204eedee",
               "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
 }

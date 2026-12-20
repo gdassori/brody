@@ -283,6 +283,12 @@ class MsgOut(ctypes.Structure):
                 ("contact", ctypes.c_uint8 * 8), ("load", ctypes.c_int16 * 8),
                 ("cycle_us", ctypes.c_uint32 * 2), ("failed_packets", ctypes.c_uint32 * 2),
                 ("overruns", ctypes.c_uint32),
+                ("sensors", ctypes.c_uint8), ("pressure_kpa", ctypes.c_float * 8),
+                ("foot_touch", ctypes.c_uint8 * 8), ("foot_trusted", ctypes.c_uint8 * 8),
+                ("foot_saturated", ctypes.c_uint8 * 8),
+                ("cop_x_mm", ctypes.c_float), ("cop_y_mm", ctypes.c_float), ("cop_valid", ctypes.c_int),
+                ("roll_sensed_rad", ctypes.c_float), ("pitch_sensed_rad", ctypes.c_float),
+                ("feet_age_us", ctypes.c_uint32), ("imu_age_us", ctypes.c_uint32),
                 ("event", ctypes.c_int), ("servo", ctypes.c_int), ("bus", ctypes.c_int)]
 
 
@@ -293,7 +299,25 @@ class LegsStatus(ctypes.Structure):
                 ("voltage_v", ctypes.c_float), ("hottest_c", ctypes.c_float), ("hottest_servo", ctypes.c_int),
                 ("contact", ctypes.c_uint8 * 8), ("load", ctypes.c_int16 * 8),
                 ("cycle_us", ctypes.c_uint32 * 2), ("failed_packets", ctypes.c_uint32 * 2),
-                ("overruns", ctypes.c_uint32), ("cycles", ctypes.c_uint32)]
+                ("overruns", ctypes.c_uint32), ("cycles", ctypes.c_uint32), ("air_mask", ctypes.c_uint)]
+
+
+class Sense(ctypes.Structure):
+    """brody_sense: the latest readings of the senses and their time."""
+    _fields_ = [("foot_time_us", ctypes.c_uint64), ("imu_time_us", ctypes.c_uint64),
+                ("foot_counts", ctypes.c_int32 * 8), ("foot_seq", ctypes.c_uint32), ("imu_seq", ctypes.c_uint32),
+                ("roll_rad", ctypes.c_float), ("pitch_rad", ctypes.c_float), ("yaw_rad", ctypes.c_float),
+                ("rate_rad_s", ctypes.c_float * 3), ("gravity", ctypes.c_float * 3)]
+
+
+class SensesStatus(ctypes.Structure):
+    """brody_senses_status: what the body makes of the senses."""
+    _fields_ = [("have", ctypes.c_uint8), ("pressure_kpa", ctypes.c_float * 8),
+                ("touch", ctypes.c_uint8 * 8), ("trusted", ctypes.c_uint8 * 8), ("saturated", ctypes.c_uint8 * 8),
+                ("zeroed", ctypes.c_uint8 * 8),
+                ("cop_x_mm", ctypes.c_float), ("cop_y_mm", ctypes.c_float), ("cop_valid", ctypes.c_int),
+                ("roll_rad", ctypes.c_float), ("pitch_rad", ctypes.c_float),
+                ("feet_age_us", ctypes.c_uint32), ("imu_age_us", ctypes.c_uint32)]
 
 
 _BUS_SEND = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_uint8), ctypes.c_size_t)
@@ -301,12 +325,13 @@ _BUS_RECV = ctypes.CFUNCTYPE(ctypes.c_size_t, ctypes.c_void_p, ctypes.c_int, cty
 _NOW_US = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_void_p)
 _POWER = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_int)
 _SEND = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(MsgOut))
+_SENSE = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.POINTER(Sense))
 
 
 class Machine(ctypes.Structure):
-    """brody_machine: the five functions the body asks of its machine."""
+    """brody_machine: the five functions the body asks of its machine, and `sense`, which may be null."""
     _fields_ = [("user", ctypes.c_void_p), ("bus_send", _BUS_SEND), ("bus_recv", _BUS_RECV),
-                ("now_us", _NOW_US), ("power", _POWER), ("send", _SEND)]
+                ("now_us", _NOW_US), ("power", _POWER), ("send", _SEND), ("sense", _SENSE)]
 
 
 def _declare_body(lib):
@@ -316,16 +341,18 @@ def _declare_body(lib):
             ("brody_body_init", None, [vp, ctypes.POINTER(Machine)]),
             ("brody_body_push", ctypes.c_int, [vp, ctypes.POINTER(MsgIn)]),
             ("brody_body_run", u64, [vp]),
-            ("brody_body_status", ctypes.POINTER(LegsStatus), [vp])):
+            ("brody_body_status", ctypes.POINTER(LegsStatus), [vp]),
+            ("brody_body_senses", ctypes.POINTER(SensesStatus), [vp])):
         fn = getattr(lib, name)
         fn.restype, fn.argtypes = res, args
 
 
 class Body:
     """The C body (body/) with its machine given as Python callables:
-    bus_send(bus, bytes), bus_recv(bus, max) -> bytes, now_us() -> int, power(on), send(MsgOut)."""
+    bus_send(bus, bytes), bus_recv(bus, max) -> bytes, now_us() -> int, power(on), send(MsgOut), and
+    sense(Sense) (fills the structure; None for a machine with no sensors, the function is then null)."""
 
-    def __init__(self, bus_send, bus_recv, now_us, power, send, lib=None):
+    def __init__(self, bus_send, bus_recv, now_us, power, send, lib=None, sense=None):
         self.lib = lib or load()
         size = self.lib.brody_body_size()
         self._mem = (ctypes.c_uint64 * ((size + 7) // 8))()
@@ -341,6 +368,10 @@ class Body:
 
         self._cb = (_BUS_SEND(c_send), _BUS_RECV(c_recv), _NOW_US(lambda _u: now_us()),
                     _POWER(lambda _u, on: power(on)), _SEND(lambda _u, m: send(m.contents)))
+        if sense is not None:
+            self._cb += (_SENSE(lambda _u, out: sense(out.contents)),)
+        else:
+            self._cb += (_SENSE(),)   # a null function pointer
         self._machine = Machine(None, *self._cb)
         self.lib.brody_body_init(self.ptr, ctypes.byref(self._machine))
 
@@ -354,3 +385,7 @@ class Body:
 
     def status(self):
         return self.lib.brody_body_status(self.ptr).contents
+
+    def senses(self):
+        """What the body makes of the senses (SensesStatus), live: it changes at the next run."""
+        return self.lib.brody_body_senses(self.ptr).contents

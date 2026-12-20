@@ -87,6 +87,36 @@ bus_margin = 500.0       # us, added to the time an answer should take before th
 bus_recover = 1200.0      # us, quiet time before the next request after a damaged or cut answer, a little above what a servo waits before it drops half a packet: choice
 contact_load = 50.0       # thousandths of the maximum torque: a leg whose femur carries at least this much is taken as on the floor, until the foot sensors of task 6.x: choice
 
+[feet]                    # the pressure of the eight feet: a rubber bulb on each foot, a hose, one sensor each on the body (decision 1.16, design D13; task 2.18)
+# Each value says where it comes from: "datasheet" (the 40 kPa module with the HX710B converter, decision 1.16), "estimate" (nothing measured it; gate B on the test leg does) or "choice" (task 2.18's own).
+range = 40.0              # kPa, datasheet: the sensor reads 0 to 40 kPa above the air around it
+sample_rate = 40.0        # Hz, datasheet: the converter with 27 clock pulses a reading; the eight sensors are read together
+adc_bits = 24             # datasheet: the converter gives a signed 24 bit count
+counts_per_kpa = 100000.0 # counts for one kPa: estimate (40 kPa are 4 million counts, inside the 8.4 million of the converter)
+bulb_area = 4.0           # cm2, estimate: the part of the bulb that touches the floor (decision 1.16: 4 N for each cm2 at the end of the scale)
+wall_share = 0.2          # of the load that the rubber wall carries instead of the air: estimate
+noise = 0.05              # kPa rms of one reading: estimate
+offset = 3.0              # kPa, largest reading of a sensor with no load (each sensor has its own, between a third of this and this): estimate
+drift = 0.1               # kPa per square root of second: estimate; the drift is a random walk of each sensor
+leak_tau = 0.5            # s, a hose that leaks: its pressure falls to zero with this time constant, whatever the load (the fault model)
+touch_on = 1.5            # kPa over the zero of the foot: above it the foot touches: choice
+touch_off = 0.8           # kPa over the zero: below it the foot does not touch: choice
+zero_delay = 0.15         # s, a foot that the core says is in the air is taken as free of load only after this time (the servos lag the core): choice
+zero_tau = 0.05           # s, time constant with which the zero follows the reading of a foot in the air: choice
+zero_refuse = 0.25        # s, a reading far above the zero is not taken into it, for at most this long: choice
+cop_min_sum = 5.0         # kPa, the centre of pressure is valid only when the eight pressures over their zeros sum to more than this: choice
+distrust_time = 1.0       # s, in all, in which a foot should carry and its servos say it does but its pressure stays below the touch threshold: then its sensor is not trusted: choice
+retrust_time = 0.1        # s, after a swing the foot must touch (by its pressure) for this long to be trusted again: choice
+
+[imu]                     # the inertial sensor of the body (decision 1.16, design D13; task 2.18)
+sample_rate = 100.0       # Hz: choice
+attitude_noise = 0.1      # degrees rms of roll and pitch: estimate
+attitude_bias = 0.3       # degrees, largest bias of roll and pitch (each axis has its own, fixed): estimate
+yaw_drift = 0.05          # degrees per second of drift of the yaw: estimate
+rate_noise = 0.5          # degrees per second rms of a turn rate: estimate
+rate_bias = 0.2           # degrees per second, largest bias of a turn rate: estimate
+gravity_noise = 0.002     # rms of each component of the unit vector of gravity: estimate
+
 [posture]                 # standing up, sitting down and the state machine (task 2.4)
 # Every value here is a CHOICE of task 2.4: the design gives none. Gate A and the real servos may change them.
 engage_time_min = 0.2     # s, shortest time to take the goals from the angles read to the rest pose, torque on

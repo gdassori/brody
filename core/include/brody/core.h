@@ -88,6 +88,8 @@ typedef struct {
     brody_report report;                  /* BRODY_REPORT_NONE or one event */
     float height_mm;                      /* height of the femur axes above the floor, as planned */
     brody_pose pose;                      /* the pose being applied (standing, walking) */
+    unsigned air_mask;                    /* bit `leg` (order of brody_legs[]) set: the foot carries nothing, as the goals say: in the air (a swing, a landing,
+                                           * a foot lifted in the sequence), or the body is on its belly (rest, a fault, the engage). The pressure of the foot may be zeroed */
 } brody_core_out;
 
 typedef struct {

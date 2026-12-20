@@ -195,6 +195,26 @@
       83
     ]
   },
+  "feet": {
+    "adc_bits": 24,
+    "bulb_area": 4.0,
+    "cop_min_sum": 5.0,
+    "counts_per_kpa": 100000.0,
+    "distrust_time": 1.0,
+    "drift": 0.1,
+    "leak_tau": 0.5,
+    "noise": 0.05,
+    "offset": 3.0,
+    "range": 40.0,
+    "retrust_time": 0.1,
+    "sample_rate": 40.0,
+    "touch_off": 0.8,
+    "touch_on": 1.5,
+    "wall_share": 0.2,
+    "zero_delay": 0.15,
+    "zero_refuse": 0.25,
+    "zero_tau": 0.05
+  },
   "gait": {
     "accel_ang": 45.0,
     "accel_lin": 200.0,
@@ -213,6 +233,15 @@
     "height": 119.0,
     "mass": 300.0,
     "x": 30.0
+  },
+  "imu": {
+    "attitude_bias": 0.3,
+    "attitude_noise": 0.1,
+    "gravity_noise": 0.002,
+    "rate_bias": 0.2,
+    "rate_noise": 0.5,
+    "sample_rate": 100.0,
+    "yaw_drift": 0.05
   },
   "leg": {
     "coxa": 45.0,
@@ -412,7 +441,7 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "7b46af0d8992fde657dc8853d27cd7e83c3d48657498435c00fa16af6e7f921b",
+  "params_sha256": "723173310cd0bf3dabbbc58003bcc8f75c00e476eb02f69167f386f897bf6d52",
   "posture": {
     "belly_clearance_min": 10.0,
     "engage_time_min": 0.2,

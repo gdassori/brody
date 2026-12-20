@@ -129,6 +129,40 @@ static float rise_start(void)
     return brody_sequence_duration() - BRODY_POSTURE_RISE_TIME_S;
 }
 
+/* A foot of the sequence counts as in the air when its goal is this far above the floor, millimetres (the floor
+ * model touches within 1 mm). */
+#define AIR_CLEAR_MM 2.0f
+
+/* The feet that carry nothing, for the body to take the zero of their pressure sensors (core.h, air_mask). */
+static unsigned air_mask(const brody_core *c)
+{
+    const unsigned all = (1u << BRODY_LEG_COUNT) - 1u;
+    unsigned air = 0;
+    switch (c->state) {
+    case BRODY_STATE_REST:
+    case BRODY_STATE_FAULT:
+        return all;   /* on the belly */
+    case BRODY_STATE_STANDING_UP:
+    case BRODY_STATE_SITTING_DOWN:
+        if (c->sub == SUB_ENGAGE)
+            return all;
+        if (c->sub == SUB_SEQ && c->seq_u < rise_start()) {
+            /* the body lies on its belly: only the feet that are lifted are known to carry nothing */
+            for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+                brody_leg_points pts;
+                if (brody_leg_fk(leg, &c->goal[BRODY_JOINTS_PER_LEG * leg], &pts) == BRODY_KIN_OK &&
+                    brody_sequence_height(c->seq_u) + pts.foot.z > AIR_CLEAR_MM)
+                    air |= 1u << leg;
+            }
+            return air;
+        }
+        break;
+    default:
+        break;
+    }
+    return ~brody_gait_feet_down(&c->gait) & all;
+}
+
 /* ---- the sitting down after a fault, with a joint that does not answer ----------------------------------
  * A silent joint holds its last angle. Lowering the body on feet that stay where they are would hang it on
  * the foot of a leg whose femur holds: the other legs give way and the body turns about that foot. So the
@@ -744,6 +778,7 @@ void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_cor
     else if (c->state != BRODY_STATE_FAULT)
         c->height_mm = c->pose.z_mm;   /* standing, walking, levelling; a fault holds the last height */
     out->height_mm = c->height_mm;
+    out->air_mask = air_mask(c);
     out->pose.z_mm = c->height_mm;   /* in a sequence the pose is flat at the height of the sequence */
     out->report = BRODY_REPORT_NONE;
     if (c->n_reports > 0) {

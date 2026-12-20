@@ -119,6 +119,22 @@ def validate(p):
     for k in ("bus_fault_cycles", "fault_clear_cycles", "battery_low_cycles", "bus_margin", "bus_recover"):
         if p["bodyctl"][k] != int(p["bodyctl"][k]):
             raise ParamError("bodyctl.%s: must be a whole number, found %s" % (k, p["bodyctl"][k]))
+    for k in ("range", "sample_rate", "adc_bits", "counts_per_kpa", "bulb_area", "leak_tau", "touch_on", "touch_off",
+              "zero_delay", "zero_tau", "zero_refuse", "cop_min_sum", "distrust_time", "retrust_time"):
+        _num(p, ("feet", k), positive=True)
+    for k in ("noise", "offset", "drift"):
+        _num(p, ("feet", k), nonneg=True)
+    if not 0 <= _num(p, ("feet", "wall_share")) < 1:
+        raise ParamError("feet.wall_share: must be in [0, 1), found %s" % p["feet"]["wall_share"])
+    if not p["feet"]["touch_off"] < p["feet"]["touch_on"]:
+        raise ParamError("feet.touch_off: must be below feet.touch_on")
+    if p["feet"]["adc_bits"] != int(p["feet"]["adc_bits"]) or not 2 <= p["feet"]["adc_bits"] <= 31:
+        raise ParamError("feet.adc_bits: must be a whole number from 2 to 31, found %s" % p["feet"]["adc_bits"])
+    if p["feet"]["range"] * p["feet"]["counts_per_kpa"] > 2.0 ** (int(p["feet"]["adc_bits"]) - 1) - 1:
+        raise ParamError("feet: range x counts_per_kpa does not fit in the counts of the converter")
+    _num(p, ("imu", "sample_rate"), positive=True)
+    for k in ("attitude_noise", "attitude_bias", "yaw_drift", "rate_noise", "rate_bias", "gravity_noise"):
+        _num(p, ("imu", k), nonneg=True)
     for k in ("body", "coxa", "femur", "tibia"):
         _num(p, ("mass", k), positive=True)
     _num(p, ("head", "mass"), positive=True)
@@ -249,6 +265,17 @@ def header(p, legs):
                        ("battery_low_cycles", "BATTERY_LOW_CYCLES", "i"), ("contact_load", "CONTACT_LOAD_PERMILLE", "f"), ("bus_margin", "BUS_MARGIN_US", "i"),
                        ("bus_recover", "BUS_RECOVER_US", "i")):
         w("#define BRODY_BODYCTL_%s %s" % (n, f(p["bodyctl"][k]) if kind == "f" else int(p["bodyctl"][k])))
+    w("")
+    w("/* The feet (see [feet] of the parameter file): kPa, seconds, hertz. The reading of a foot is a signed count of `ADC_BITS` bits. */")
+    w("#define BRODY_FEET_RANGE_KPA %s" % f(p["feet"]["range"]))
+    w("#define BRODY_FEET_SAMPLE_HZ %s" % f(p["feet"]["sample_rate"]))
+    w("#define BRODY_FEET_ADC_BITS %d" % int(p["feet"]["adc_bits"]))
+    w("#define BRODY_FEET_COUNTS_PER_KPA %s" % f(p["feet"]["counts_per_kpa"]))
+    for k in ("touch_on", "touch_off", "zero_delay", "zero_tau", "zero_refuse", "cop_min_sum", "distrust_time", "retrust_time"):
+        unit = {"touch_on": "KPA", "touch_off": "KPA", "cop_min_sum": "KPA"}.get(k, "S")
+        w("#define BRODY_FEET_%s_%s %s" % (k.upper(), unit, f(p["feet"][k])))
+    w("/* The inertial sensor (see [imu]). */")
+    w("#define BRODY_IMU_SAMPLE_HZ %s" % f(p["imu"]["sample_rate"]))
     w("")
     w("/* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */")
     w("#define BRODY_MASS_BODY_G %s" % f(p["mass"]["body"]))

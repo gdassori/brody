@@ -97,7 +97,7 @@ class Sim:
         if floor not in FLOORS:
             raise ValueError("unknown floor %r" % floor)
         self.floor = floor_mod.QuasiStaticFloor()
-        self.world = world_mod.World(noise_seed=seed, floor=self._floor_step)
+        self.world = world_mod.World(noise_seed=seed, floor=self._floor_step, floor_state=lambda: self.last)
         w = self.world
         self.model = w.model
         self.supply_nominal = self.model["servo"]["voltage_nominal"]

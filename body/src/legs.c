@@ -53,6 +53,7 @@ void brody_legs_init(brody_legs_loop *l, const brody_machine *m)
         }
     }
     l->st.state = l->core.state;
+    l->st.air_mask = (1u << BRODY_LEG_COUNT) - 1u;   /* before the first step the body is on its belly */
     l->st.report_bus = -1;
     l->next_tick_us = NEVER;
 }
@@ -306,6 +307,7 @@ static void process(brody_legs_loop *l, uint64_t now)
     }
     st->state = out.state;
     st->moving = out.moving;
+    st->air_mask = out.air_mask;
     if (out.state == BRODY_STATE_REST) {
         st->fault = 0;
     }

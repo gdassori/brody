@@ -13,7 +13,7 @@ Task 2.12 of [the plan](../docs/campaign/tasks.md) filled it with the two halves
 
 ## The border with the machine (`include/brody/msg.h`, `brody_machine`)
 
-The whole of what the body asks of what it runs on; nothing else is called.
+The whole of what the body asks of what it runs on; nothing else is called. The first five are asked of every machine; `sense` (task 2.18) may be left null, and the body then behaves exactly as it did before it existed (a test holds the bytes it puts on the buses and every old field it sends to a hash taken from the body before the senses).
 
 | Function | Meaning | Controller | Emulator |
 |---|---|---|---|
@@ -22,12 +22,27 @@ The whole of what the body asks of what it runs on; nothing else is called.
 | `now_us(user)` | the time, microseconds from any start | timer | virtual clock |
 | `power(user, on)` | the power of the servos | pin to the leg hub | fake leg hub |
 | `send(user, msg)` | a message to the server (the machine copies it) | WebSocket | the world's timeline |
+| `sense(user, out)` | **optional**: fill a `brody_sense` with the latest readings of the senses and their time; does not wait | the converters of the feet and the inertial sensor | the fake senses (`emu/senses.py`) |
+
+`brody_sense` (`msg.h`) is a plain C struct, single precision, no pointers: `foot_counts[8]` (the raw signed 24-bit counts of the converter, one for each foot in the order of `brody_legs[]`), `foot_seq` (a counter that grows by one for each new sample of the eight together; 0 means none yet) and `foot_time_us` (the time of the machine at which it was taken); `roll_rad`, `pitch_rad`, `yaw_rad`, `rate_rad_s[3]` (turn rates about x, y, z), `gravity[3]` (a unit vector, the direction of gravity in the body axes: 0, 0, -1 when level), `imu_seq` and `imu_time_us`. The body calls `sense` at every run and uses the counters: the control period is 20 ms and the feet give a sample every 25 ms, so some runs see no new sample.
 
 The server's messages go the other way, pushed in: `brody_body_push(body, &msg)`. The machine calls `brody_body_run(body)` whenever time has passed or bytes have arrived; it returns the time at which the body next wants to be called, so that the emulator jumps its clock and a chip can sleep. Nothing waits or loops on a read. At the start the power is off; `brody_body_size()` lets the emulator allocate the struct through `ctypes`.
 
 ## Messages (C structs; JSON is task 2.8)
 
-In (`brody_msg_in`): `hello` (opens the session), `stand`, `sit`, `twist` (m/s, rad/s), `pose` (m, rad), `stop`. Out (`brody_msg_out`): `state` (at every change of state, `moving` or fault, and to a new session), `telemetry` (ten times a second while a session is open: lowest servo voltage, hottest servo, the contact and the load of each leg, the cycle time of each bus, counts of failed packets and overruns), `event` (the reports of the core and the faults: `BRODY_REPORT_*`, with the servo and the bus when there is one). A message before `hello` is refused (`-1`), except `stop`.
+In (`brody_msg_in`): `hello` (opens the session), `stand`, `sit`, `twist` (m/s, rad/s), `pose` (m, rad), `stop`. Out (`brody_msg_out`): `state` (at every change of state, `moving` or fault, and to a new session), `telemetry` (ten times a second while a session is open: lowest servo voltage, hottest servo, the contact and the load of each leg, the cycle time of each bus, counts of failed packets and overruns; and, when the machine has senses: `sensors` (bit 0 the feet, bit 1 the inertial sensor have given a sample), `pressure_kpa[8]` over the zero, `foot_touch[8]` as sensed, `foot_trusted[8]`, `foot_saturated[8]`, the centre of pressure `cop_x_mm`, `cop_y_mm` with `cop_valid`, `roll_sensed_rad`, `pitch_sensed_rad`, and `feet_age_us`, `imu_age_us`; all zero when it has none), `event` (the reports of the core and the faults: `BRODY_REPORT_*`, with the servo and the bus when there is one). A message before `hello` is refused (`-1`), except `stop`.
+
+## The senses (`senses.c`, task 2.18)
+
+The pressure of the eight feet (a rubber bulb on each foot, a hose, one sensor each on the body) and the attitude of the body ([D13](../docs/campaign/design.md#d13-the-senses-are-in-the-software-before-they-are-in-the-hardware)). `senses.c` knows nothing of the machine: it is given the readings, the time, and what the control loop knows (the feet that the core says carry nothing, the load of the servos, where the feet are). Counts become kPa with `BRODY_FEET_COUNTS_PER_KPA`.
+
+- **The zero.** Each foot has a zero, the reading of the sensor with no load. It is taken again whenever the core says that the foot carries nothing (`air_mask` of `brody_core_out`: a swing or a landing of a gait, a foot lifted in the standing-up and sitting-down sequences, the body on its belly) and never while the foot carries. The servos lag the core, so a foot is taken as free only after `zero_delay` (0.15 s) in the air, the zero follows the reading with a time constant of `zero_tau`, and a reading more than the touch threshold above it is kept out of it (for at most `zero_refuse`, then the zero was wrong). A slow drift or a warm hose therefore does not matter: the zero is that of the last swing.
+- **Touch.** On above 1.5 kPa over the zero, off below 0.8 (`touch_on`, `touch_off`): a hysteresis. A reading at the end of the scale (the 40 kPa of the sensor) is marked `foot_saturated` and counts as touch.
+- **Centre of pressure.** The pressures over their zeros weigh the places of the feet in the body frame (from the angles read and the kinematics of the core), in millimetres, x forward, y left. Valid only when the sum is above `cop_min_sum`. A foot whose sensor is not trusted counts as the mean of the feet felt to touch, when its servos say that it carries.
+- **A sensor that is not trusted.** A foot that should carry (the core stands or walks and does not say that the foot is in the air), whose servos say that it carries (`contact`) and whose pressure stays below the touch threshold, for `distrust_time` (1 s) in all, is not trusted: from then on its touch is taken from the load of its servos. It is trusted again after a swing, once its pressure touches again for `retrust_time` in the next stance. The time is counted from the moment the pressure is below the threshold, not from the cause: a hose that leaks with a time constant of 0.5 s takes about 1.2 s to fall below 1.5 kPa, and the second counts after that (measured 2.7 s from the start of the leak, in `emu/tests/test_senses.py`).
+- **Attitude.** Roll and pitch of the inertial sensor are passed on; nothing uses them yet (task 2.19). The ages of both senses are in the telemetry.
+
+The numbers are in `[feet]` and `[imu]` of `params/robot.toml`, each marked as a datasheet fact, an estimate or a choice.
 
 ## Link (`link.c`)
 
@@ -51,8 +66,8 @@ The control loop, every 20 ms (`BRODY_CONTROL_PERIOD_MS`): start the read of pos
 
 ## What crosses between the two halves
 
-Down: the events of the core (`brody_event`, in millimetres), through `brody_link`'s `command` callback; on one controller a function call, on two a serial line with one small message each. Up: `brody_legs_status`, a plain struct (state, `moving`, torque, power, the cause of a fault, the last report with a sequence number, the readings, the cycle times, the counters), given to `brody_link_status` after every run of the legs. Nothing else is shared.
+Down: the events of the core (`brody_event`, in millimetres), through `brody_link`'s `command` callback; on one controller a function call, on two a serial line with one small message each. Up: `brody_legs_status`, a plain struct (state, `moving`, torque, power, the cause of a fault, the last report with a sequence number, the readings, the cycle times, the counters, and the feet that carry nothing), given to `brody_link_status` after every run of the legs, and `brody_senses_status`, given to `brody_link_senses`. Nothing else is shared.
 
 ## Tests
 
-`make -C body test` (under the address and undefined-behaviour sanitizers): `body_link` (the link alone on a scripted clock: units, `stop` ahead of the queue, the watchdogs at 0.5 s and 5 s and not before, ten telemetry a second), `body_legs` (the legs on a small scripted machine with canned answers: power before torque, goals before torque, a cycle every 20 ms, a bus fault after three silent cycles, the mask of the joints read reaches the core and a silent joint keeps its last angle, a hot servo). The rest, against fake servos on fake wires, is `emu/tests/test_body.py`.
+`make -C body test` (under the address and undefined-behaviour sanitizers): `body_link` (the link alone on a scripted clock: units, `stop` ahead of the queue, the watchdogs at 0.5 s and 5 s and not before, ten telemetry a second), `body_legs` (the legs on a small scripted machine with canned answers: power before torque, goals before torque, a cycle every 20 ms, a bus fault after three silent cycles, the mask of the joints read reaches the core and a silent joint keeps its last angle, a hot servo). `body_senses` (the senses alone on made-up readings: the hysteresis of the touch, a drift of 2 kPa over 10 s of walking that gives no false touch because the zero is taken at each swing, the centre of pressure of equal pressures on symmetric feet at the centre within 0.5 mm, the end of the scale, the trust in a sensor, the ages), `body_nosense` (a machine with no `sense`, and one with it, put the same bytes on the buses and send the same old fields, as a hash taken before the senses; the new fields are zero without sensors). The rest, against fake servos on fake wires, is `emu/tests/test_body.py` and, for the senses on the floor, `emu/tests/test_senses.py`.
