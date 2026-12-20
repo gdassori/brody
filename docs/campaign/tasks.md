@@ -4,7 +4,7 @@
 
 States: `[ ]` to do · `[x]` done, with the evidence in parentheses after the number · `[~]` withdrawn. A task that is in progress or blocked stays `[ ]` and says so in its text. The task lines keep the fixed format of bro's plan (`- [ ] N.M Title. … Depends: …`).
 
-**Heartbeat**: after every step this file is committed on `main` with the tick and the evidence. The repository is public on GitHub since 2026-12-21 ([decision 1.15](#phase-1-the-users-decisions)); a heartbeat commit is pushed with the user's go. On 2026-12-21 the history of `main` was rewritten once at the user's request; the commit ids in this file are those of the rewritten history.
+**Heartbeat**: after every step this file is committed on `main` with the tick and the evidence. The repository is public on GitHub since 2026-12-21 ([decision 1.15](#phase-1-the-users-decisions)); a heartbeat commit is pushed at once (the user, 2026-12-21: "sei totalmente autonomo"). On 2026-12-21 the history of `main` was rewritten once at the user's request; the commit ids in this file are those of the rewritten history.
 
 **Where the plan lives**: on `main`. It was the branch `plan` until 2026-12-21, when the user asked to publish everything. Changes to the plan alone are direct commits; code tasks go through a branch and a pull request, as in [bro](https://github.com/gdassori/bro/blob/main/docs/how-we-work.md). The tasks done before the remote existed (2.1 to 2.5, 2.9 to 2.13, 2.17) were local branches `task/N.M-name`, merged after their independent check.
 
