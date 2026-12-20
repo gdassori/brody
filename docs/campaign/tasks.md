@@ -90,7 +90,7 @@ No code task of this phase starts before decision 1.13. Order of work: 2.1 first
   - What: `body/`, the program of the robot without the machine under it (the control loop, the handling of the protocol messages, the watchdogs, in portable C). `emu/run.py` runs a scenario: body, core and driver, built for the PC as one library, drive 24 fake servos on two fake buses, and the quasi-static floor of the [design](design.md#the-emulator) gives the pose of the body, the feet that carry weight, the torque of each joint, the centre of mass and its margin. It writes the run folder of task 2.9. First scenarios: `stand_sit`, and `servo_silent` (one servo stops answering while the body stands).
   - Done-check: `python emu/run.py --scenario stand_sit --check` exits 0 without a display, and `emu/check-run-json.py` accepts its folder; the same seed gives the same bytes in `run.json` and `trace.json`; in `stand_sit` the body starts and ends on its belly with the torque off and no joint leaves its limits; in `servo_silent` the fault is in the timeline within 100 ms and the body does what the [safety rules](design.md#safety) and the state table say.
   - Out of scope: walking (it comes with task 2.5); the second floor (task 2.6).
-- [ ] 2.13 The report site and the replay in three views. Depends: 2.9.
+- [x] 2.13 (a88833c, ff73771, c11e09f, merged; 2026-12-20: on a clean clone `add-run.py` then `check-site.py` exit 0, `test-replay.py` ends with `115 checks, 0 failed` in a headless Chrome and `make check` is green with the replay test run and not skipped, by the builder and again by the session; the views are four: above, side, front, oblique; a view shifted by 3 pixels makes the test fail and name the view, an address of the outside in a template makes `check-site.py` fail (seen by the builder); the session looked at the page of a walk at 1400 px in the light and in the dark theme and at 390 px: readable; the history and the fake-body pages were not looked at; only Chrome; only the fixture, no run of the emulator yet; findings F1 to F3 below) The report site and the replay in three views. Depends: 2.9.
   - What: a generator in Python, standard library only, on the pattern of bro's `emu/site/` (same owner, MIT license): static pages, no request to the outside, charts as SVG. Pages: the last run, one page for each run, the history, the fake body (what is emulated and what is not). The replay of the [design](design.md#the-emulator): one clock; the views from above, from the side and from the front, and the oblique one; the state, the command, the load and the temperature of each servo, the bus, the power; the list of the events; the controls of bro's replay. No start by itself; readable without JavaScript.
   - Done-check: `python emu/site/add-run.py --site /tmp/site --run /tmp/r1 && python emu/site/check-site.py /tmp/site` exits 0; two builds give the same bytes; `python emu/site/test-replay.py /tmp/site` exits 0 with a headless Chrome: in each of the three views, at three instants, the drawn position of every foot equals the one computed from `trace.json` within one pixel; the speeds 2x to 16x are within 10 % of the measured 1x; the keyboard works; the console has no error and no failed request; the page is readable with JavaScript off.
   - Out of scope: publishing the site; real runs (the fixture of task 2.9 is enough).
@@ -290,6 +290,14 @@ Not in the plan. Each would be a new decision of phase 1.
 - A map of the home and "go to the kitchen".
 - Six legs as a lighter second body.
 - The cluster of 32 ESP32, as a project of its own.
+
+## Open findings
+
+Found on the way and not fixed in the task that found them. Each is closed in the diary with its evidence.
+
+- F1 (minor, site, task 2.13): in the oblique view a leg label near the lower edge is cut, and in the front view the names of the four legs of a side are drawn on top of each other. Fix: keep the labels inside the frame and stagger them.
+- F2 (minor, site, task 2.13): the caption of the view from above says "forward is up", but the view keeps the axes of the room: after a turn the caption is wrong. Fix: say what is up, or turn the caption with the mode.
+- F3 (minor, contract, tasks 2.9 and 2.13): a check has no time, so the page guesses "the instant of the first failed check" from the timeline. Fix: an optional time in a check; the emulator of task 2.12 writes it.
 
 ## Diary
 
