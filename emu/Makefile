@@ -5,7 +5,7 @@ SHARED := $(BUILD)/libbrody.so
 LIB_SRCS := $(wildcard ../core/src/*.c ../bus/src/*.c ../body/src/*.c)
 LIB_HDRS := $(wildcard ../core/include/brody/*.h ../bus/include/brody/*.h ../body/include/brody/*.h)
 
-.PHONY: all shared check clean runs site site-check
+.PHONY: all shared check clean runs ci-runs site site-from-runs site-check
 all: shared
 shared: $(SHARED)
 
@@ -22,6 +22,12 @@ runs: shared
 	rm -rf $(RUNS)
 	for s in $(SCENARIOS); do $(PY) run.py --scenario $$s --check --out $(RUNS)/$$s || exit 1; done
 
+# CI: the same scenarios and folders, every one run even if an earlier one failed (make then fails at the end). The
+# environment names the CI run: CI_ID (required; the run id is CI_ID-<scenario>), CI_URL, CI_COMMIT, CI_BRANCH.
+ci-runs: shared
+	rm -rf $(RUNS)
+	rc=0; for s in $(SCENARIOS); do $(PY) run.py --scenario $$s --check --out $(RUNS)/$$s --id "$${CI_ID:?}-$$s" $${CI_URL:+--url "$$CI_URL"} $${CI_COMMIT:+--commit "$$CI_COMMIT"} $${CI_BRANCH:+--branch "$$CI_BRANCH"} || rc=1; done; exit $$rc
+
 # The report site, built from the three variants of the synthetic run and from the runs of the scenarios: build/site/.
 SITE := $(BUILD)/site
 FIX := $(BUILD)/fixtures
@@ -33,6 +39,12 @@ site: runs
 	$(PY) site/make-fixture.py $(FIX)/failed --variant walk-failed --seed 2 --started 2026-12-20T08:10:00Z
 	$(PY) site/make-fixture.py $(FIX)/empty --variant empty --started 2026-12-20T08:20:00Z
 	for r in $(FIX)/walk $(FIX)/failed $(FIX)/empty $(foreach s,$(SCENARIOS),$(RUNS)/$(s)); do $(PY) site/add-run.py --site $(SITE) --run $$r || exit 1; done
+
+# A site from the run folders in RUNS_IN alone, with no fixture run: SITE_OUT (CI and make replay use it).
+site-from-runs:
+	rm -rf $(or $(SITE_OUT),$(error SITE_OUT is not set))
+	for r in $(or $(RUNS_IN),$(error RUNS_IN is not set))/*/; do $(PY) site/add-run.py --site $(SITE_OUT) --run $$r || exit 1; done
+	$(PY) site/check-site.py $(SITE_OUT)
 
 # The site, checked: links, no outside address, two builds with the same bytes, and the replay in a browser.
 site-check: site

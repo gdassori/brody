@@ -143,7 +143,7 @@ def frame_row(i, st):
 
 
 # --- the whole run ----------------------------------------------------------------------------------
-def build(sc, run, results, seed, floor, started):
+def build(sc, run, results, seed, floor, started, ident=None, url=None, commit=None, branch=None):
     model = run.model
     n = len(run.sim.frames)
     duration = (n - 1) / runfmt.RATE
@@ -151,12 +151,12 @@ def build(sc, run, results, seed, floor, started):
     doc = {
         "schema": 1,
         "run": {
-            "id": "local-%s-%s" % (started.replace("-", "").replace(":", ""), sc.NAME),
+            "id": ident or "local-%s-%s" % (started.replace("-", "").replace(":", ""), sc.NAME),
             "started_utc": started,
             "duration_s": duration,
-            "commit": git("rev-parse", "HEAD"),
-            "branch": git("branch", "--show-current"),
-            "url": None,
+            "commit": commit or git("rev-parse", "HEAD"),
+            "branch": branch or git("branch", "--show-current"),
+            "url": url,
             "scenario": sc.NAME,
             "seed": seed,
             "floor": floor,
@@ -190,10 +190,16 @@ def main(argv):
     ap.add_argument("--out", help="the folder to write (default: build/runs/<run id>)")
     ap.add_argument("--floor", default="quasi-static", choices=("quasi-static", "mujoco"))
     ap.add_argument("--started", help="start time, ISO 8601 with Z (default: now); it also fixes the id")
+    ap.add_argument("--id", help="the run id (default: local-<start>-<scenario>); CI gives one that names its own run")
+    ap.add_argument("--url", help="the page of the run in CI (default: none)")
+    ap.add_argument("--commit", help="the commit to record (default: HEAD; in CI a pull request is checked out as a merge)")
+    ap.add_argument("--branch", help="the branch to record (default: the current one)")
     ap.add_argument("--check", action="store_true", help="exit 0 only if no check failed and the folder is valid")
     a = ap.parse_args(argv)
     if a.started and not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", a.started):
         ap.error("--started must look like 2026-12-20T08:00:00Z")
+    if a.id and not re.fullmatch(r"[A-Za-z0-9._-]+", a.id):
+        ap.error("--id may hold only letters, digits, . _ -")
     if a.floor == "mujoco":
         print("run.py: the second floor (mujoco) is task 2.6 of the plan and does not exist yet", file=sys.stderr)
         return 2
@@ -202,7 +208,7 @@ def main(argv):
     sc.script(sim)
     run = sim.finish()
     results = [c(run) for c in sc.CHECKS]
-    doc, trace, console = build(sc, run, results, a.seed, a.floor, a.started)
+    doc, trace, console = build(sc, run, results, a.seed, a.floor, a.started, a.id, a.url or None, a.commit, a.branch)
     out = Path(a.out) if a.out else ROOT / "build" / "runs" / doc["run"]["id"]
     write(out, doc, trace, console)
     problems = _checker().check_run_dir(out)

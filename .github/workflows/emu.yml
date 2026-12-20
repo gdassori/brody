@@ -1,0 +1,155 @@
+name: emu
+
+# The scenarios of the emulator, run on every pull request and on main. The job `runs` makes, validates and
+# summarises the run folders and keeps them, with the built site, for 90 days. The job `publish` adds the runs to the
+# history on the branch gh-pages and, on main only, pushes it and asks GitHub Pages for a build. On a pull request
+# (or any ref but main) it is a dry run: it does everything but commit and push.
+# To look at a run on the PC: make replay RUN=<the number in https://github.com/<repo>/actions/runs/<number>>.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels the run in progress; on main every run finishes.
+concurrency:
+  group: emu-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  runs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # The id of a run is unique per workflow run, attempt and scenario (emu/Makefile adds the scenario).
+      CI_ID: ci-${{ github.run_id }}-${{ github.run_attempt }}
+      CI_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # In a pull request the checkout is a temporary merge commit: record the head of the pull request.
+      CI_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      CI_BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Environment
+        run: make venv
+
+      # Every scenario runs, one folder each in build/runs/, even if an earlier one failed; the step fails if a check did.
+      - name: Scenarios
+        run: make -C emu ci-runs
+
+      - name: Validate the run folders
+        if: ${{ !cancelled() }}
+        run: |
+          rc=0
+          set -- build/runs/*/
+          test -f "$1/run.json" || { echo "no run folder was written"; exit 1; }
+          for d in "$@"; do
+            .venv/bin/python emu/check-run-json.py "$d" || rc=1
+          done
+          exit $rc
+
+      - name: Table of the checks
+        if: ${{ !cancelled() }}
+        run: .venv/bin/python emu/run-summary.py build/runs >> "$GITHUB_STEP_SUMMARY"
+
+      # A site from these runs alone (no fixture run), checked.
+      - name: Site from these runs
+        if: ${{ !cancelled() }}
+        run: make -C emu site-from-runs RUNS_IN="$PWD/build/runs" SITE_OUT="$PWD/build/ci-site"
+
+      # The replay in Chrome is required here: a runner without a browser fails the job instead of skipping the test.
+      - name: Replay in Chrome
+        if: ${{ !cancelled() }}
+        run: |
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$chrome" || { echo "no Chrome or Chromium on the runner" >&2; exit 1; }
+          "$chrome" --version
+          .venv/bin/python emu/site/test-replay.py build/ci-site --chrome "$chrome" --real-runs
+
+      - name: Keep the run folders
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: brody-runs
+          path: build/runs/
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Keep the site
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: brody-site
+          path: build/ci-site/
+          retention-days: 90
+          if-no-files-found: warn
+
+  # Runs also when `runs` is red (a red run belongs in the history), not when the workflow was cancelled.
+  publish:
+    needs: runs
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write   # the push to gh-pages (only on main)
+      pages: write      # the request for a Pages build after the push
+    # Publications on main wait for each other and are never cancelled; a dry run has a group of its own, so that it
+    # cannot push out a publication that is waiting.
+    concurrency:
+      group: emu-publish-${{ github.ref == 'refs/heads/main' && 'main' || github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Run folders of this workflow run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: brody-runs
+          path: runs-in
+
+      - name: Add the runs, check the site, publish (a dry run unless main)
+        id: publish
+        env:
+          PUSH: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+          test -n "$chrome" || { echo "no Chrome or Chromium on the runner" >&2; exit 1; }
+          args=(--site-repo "https://github.com/${GITHUB_REPOSITORY}.git" --runs runs-in --chrome "$chrome" --output "$GITHUB_OUTPUT")
+          if [ "$PUSH" = "true" ]; then
+            # The token is given to git for github.com only, in this step; it is in no URL and no file.
+            header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+            echo "::add-mask::${header#AUTHORIZATION: basic }"
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="$header"
+            args+=(--push --commit-suffix "main ${GITHUB_SHA::7}")
+          else
+            echo "Not main (ref $GITHUB_REF, event $GITHUB_EVENT_NAME): this is a dry run, nothing will be committed or pushed."
+          fi
+          python3 -B emu/site/publish.py "${args[@]}"
+
+      # A push made with the token of the workflow does not start a Pages build, so the build is requested.
+      - name: Request a Pages build
+        if: steps.publish.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api -X POST "repos/${GITHUB_REPOSITORY}/pages/builds" --silent; then
+            echo "::error::The runs are on the branch gh-pages, but GitHub Pages did not accept the request for a build. Is Pages enabled (Settings, Pages, source: the branch gh-pages, folder /)?"
+            exit 1
+          fi
+          echo "Pages build requested: https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"

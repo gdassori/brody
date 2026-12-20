@@ -26,7 +26,8 @@ Open `/tmp/site/index.html` with a double click: the data of a run are inside it
 | `charts.py` | Charts as SVG (lines also differ by dash). |
 | `assets/replay.js` | The other half: the same projection and `scene()`, the clock, the controls. |
 | `assets/style.css` | Light and dark theme (the palette of the drawing page), phone layout. |
-| `test-replay.py` | The browser test (below). |
+| `test-replay.py` | The browser test (below). `--real-runs` for a site with the runs of the emulator only (no fixture person), `--browser-sample N` to replay only the newest N runs of each scenario and the oldest. |
+| `publish.py` | Adds run folders to the history on a branch (`--site-repo`, `--runs`), keeps the newest 100 of each scenario, checks, and with `--push` commits and pushes; a dry run without it. Tested by `../tests/test_publish.py`. |
 | `make-fixture.py` | Synthetic runs for the tests; all 24 servos have load, current and temperature series. |
 
 ## Pages

@@ -11,11 +11,13 @@ export PY
 CHECK_DIRS_BEFORE := core bus body emu tools
 CHECK_DIRS_AFTER := docs
 
-.PHONY: help check venv pytest params clean
+.PHONY: help check venv pytest params clean replay replay-local replay-open
 help:
 	@echo "make check   run every check (ends with: brody: all checks passed)"
 	@echo "make params  regenerate core/include/brody/params.h and emu/model.json from params/robot.toml"
 	@echo "make venv    create .venv with the pinned requirements"
+	@echo "make replay RUN=<n>  download the runs of CI run <n> (the number in https://github.com/gdassori/brody/actions/runs/<n>) and open them in a local site; needs gh, logged in"
+	@echo "make replay-local     the same with the last local runs (build/runs; it runs the scenarios if they are missing), no network"
 	@echo "make clean   remove build/, .venv/ and caches"
 
 venv: $(VENV)/.stamp
@@ -38,6 +40,28 @@ check: venv
 	echo "== pytest"; $(MAKE) --no-print-directory pytest; \
 	for d in $(CHECK_DIRS_AFTER); do echo "== $$d"; $(MAKE) --no-print-directory -C $$d check; done; \
 	echo "brody: all checks passed"
+
+# The runs of CI, replayed on this PC: build/replay/<n>/runs (downloaded) and build/replay/<n>/site (built, checked).
+REPO ?= gdassori/brody
+REPLAY := $(CURDIR)/build/replay
+
+replay: venv
+	@case "$(RUN)" in ""|*[!0-9]*) echo "usage: make replay RUN=<n>; <n> is the number in https://github.com/$(REPO)/actions/runs/<n>" >&2; exit 2;; esac
+	rm -rf $(REPLAY)/$(RUN)
+	mkdir -p $(REPLAY)/$(RUN)
+	gh run download $(RUN) --repo $(REPO) --name brody-runs --dir $(REPLAY)/$(RUN)/runs
+	$(MAKE) --no-print-directory -C emu site-from-runs RUNS_IN=$(REPLAY)/$(RUN)/runs SITE_OUT=$(REPLAY)/$(RUN)/site
+	@$(MAKE) --no-print-directory replay-open SITE=$(REPLAY)/$(RUN)/site
+
+replay-local: venv
+	@if ! ls build/runs/*/run.json >/dev/null 2>&1; then echo "no local runs yet: running the scenarios"; $(MAKE) --no-print-directory -C emu runs; fi
+	$(MAKE) --no-print-directory -C emu site-from-runs RUNS_IN=$(CURDIR)/build/runs SITE_OUT=$(REPLAY)/local/site
+	@$(MAKE) --no-print-directory replay-open SITE=$(REPLAY)/local/site
+
+# Prints the page to look at; opens it only where there is a program to open it and a display to show it on.
+replay-open:
+	@echo "site: $(SITE)/index.html"
+	@if command -v xdg-open >/dev/null 2>&1 && { [ -n "$$DISPLAY" ] || [ -n "$$WAYLAND_DISPLAY" ]; }; then xdg-open "$(SITE)/index.html" >/dev/null 2>&1 & fi; true
 
 clean:
 	rm -rf build $(VENV) .pytest_cache

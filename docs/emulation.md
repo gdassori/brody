@@ -168,17 +168,23 @@ The test of the replay does what bro's does: it opens the built pages in a headl
 
 ## CI and the replay of its runs
 
-On every pull request and on the main branch:
+Two workflows. `check.yml` runs `make check` (the C tests under the sanitizers, the Python tests, the links of the documents). `emu.yml` runs on every pull request and on the main branch, and by hand (`workflow_dispatch`):
 
-1. `make check`: the C tests under the sanitizers, the Python tests, the links of the documents.
-2. The scenarios run on the first floor. Each leaves its run folder.
-3. The folders are validated against the contract; the site is built and its replay is tested.
-4. The table of the checks is written in the summary of the job.
-5. The run folders and the site are kept as artifacts for 90 days.
+1. The job `runs` builds the shared library and runs every scenario of the list in `emu/Makefile` (`make -C emu ci-runs`), each into its own run folder. Every scenario runs even if an earlier one failed; the step is red if a check failed. The id of a run is `ci-<run id>-<attempt>-<scenario>`, and `run.url` is `https://github.com/gdassori/brody/actions/runs/<run id>` (the options `--id` and `--url` of `emu/run.py`; the commit and branch of a pull request are those of its head, not of the temporary merge).
+2. Every folder is validated against the contract (`emu/check-run-json.py`).
+3. The table of the checks, one per scenario with the status and the detail of each check, is written to the summary of the job (`emu/run-summary.py`).
+4. A site is built from these runs alone, with no fixture run, and checked (`check-site.py`, and `test-replay.py` in the Chrome of the runner, which is required: a runner without it fails the job).
+5. Two artifacts are kept for 90 days, also when the job is red: `brody-runs` (the run folders) and `brody-site` (the built site).
 
-To look at a run of CI on the PC: `make replay RUN=<number of the CI run>`. It downloads the artifact, adds the run to a local copy of the site and opens it. `make replay-local` does the same with the last local run.
+To look at a run of CI on the PC: `make replay RUN=<n>`, where `<n>` is the number in the address of the run, `https://github.com/gdassori/brody/actions/runs/<n>` (not the small number of the list). It downloads the artifact `brody-runs` with `gh run download` (so `gh` must be installed and logged in), builds a site from those runs under `build/replay/<n>/site`, checks it, prints the path of its `index.html` and opens it if `xdg-open` and a display exist (it exits 0 without them). `make replay-local` does the same with the last local runs in `build/runs` (it runs the scenarios first if there are none) and touches no network.
 
-**The history.** On the main branch each run is added to a branch that holds only the site, as bro does. Whether that site is also served on the web depends on the repository being public: this is [decision 1.15](campaign/tasks.md#phase-1-the-users-decisions).
+**The history, on GitHub Pages.** The job `publish` runs after `runs`, also when `runs` is red (a red run belongs in the history) but not when the workflow was cancelled. It clones the branch `gh-pages` (if it does not exist or holds only `.nojekyll`, the history starts empty), adds the runs of this workflow run with the generator of this commit, drops the runs beyond the newest 100 of each scenario, builds again and checks the result (`check-site.py`, and the replay in Chrome on a sample: the newest two runs of each scenario and the oldest, so that the time does not grow with the history). The logic is in `emu/site/publish.py`, which runs without GitHub and is tested against a local bare repository (`emu/tests/test_publish.py`).
+
+- **On the main branch** (push or `workflow_dispatch`) it makes one commit as `github-actions[bot]` and one normal push to `gh-pages`, retried from the new tip if the branch moved (never a force push). Then it asks GitHub for a Pages build (`POST /repos/{repo}/pages/builds`), because a push made with the token of a workflow does not start one; if Pages is not enabled the job fails with a message that says so. Publications on main wait for each other and are never cancelled.
+- **On a pull request, or any ref but main, it is a dry run:** the runs are added to a clone, the site is built and checked, and nothing is committed or pushed. It shows that the publication would work, with the generator of the branch.
+- A run id that is already on the site with other content (a re-run of the same workflow run) is skipped with a warning: a run is never changed.
+
+The published site, with the history of the runs of the main branch, is at <https://gdassori.github.io/brody/>. It holds real runs only, no fixture run.
 
 ## Live
 
