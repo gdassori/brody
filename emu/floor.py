@@ -23,6 +23,16 @@ plane, and the inertial sensor reads the attitude of the body against true verti
 A hand (`hold_pose`): the pose of the body is forced, as if someone lifted and turned it: the feet carry nothing, the
 joints feel nothing, and the body is not moved by the floor until `release`.
 
+A ground of pieces (`set_ground`, emu/ground.py): the floor is not one plane but a sill, a step, a ramp that starts at a line, a
+carpet that gives under load. Each of the points that may touch (the eight feet and the four belly corners) rests on the height
+of the ground under it instead of zero, and the pose of the body, the sharing of the weight, the torques, the margin and the
+scrub follow from that. The ground is judged under the points where the body is, so the height under a point is found by a short
+iteration (the point moves a little when the body settles); a carpet sinks a point by its force over its stiffness, up to its
+limit. What the floor cannot know is an event with a count: a foot that meets the ground before the gait puts it down, a foot
+whose path crosses a vertical face (an impact: it is not simulated, the foot is not stopped), a foot put down where the ground is
+lower and finds nothing, a body tilted beyond 5 degrees, a centre of mass that leaves the support. The ground and the global ramp
+do not go together. The flat floor (no piece) runs the code it always had, byte for byte.
+
 The five steps of one call to `QuasiStaticFloor.step`:
   1. where the feet are (forward kinematics from the model),
   2. how the body rests (height, roll, pitch),
@@ -33,6 +43,7 @@ The five steps of one call to `QuasiStaticFloor.step`:
 The numbers marked `estimate` below are not in the parameter file and not in a source.
 """
 import math
+from types import SimpleNamespace
 from dataclasses import dataclass, field
 from itertools import combinations
 
@@ -53,6 +64,13 @@ BODY_COM_Z = 23.0            # mm above the underside, estimate: the body mass a
 MAX_TILT = math.radians(60)  # estimate: a resting pose is looked for only within this angle of level
 POSE_SCALE = 100.0           # mm per radian, estimate: roll and pitch against height when "nearest pose" is judged
 TIP_MIN_JUMP = 2.0           # mm, estimate (same metric): a change of resting pose smaller than this is not called a tip
+EARLY_MIN = 3.0              # mm: a foot that touches this much above the depth the gait puts it down at touched early
+STANCE_TOL = 1.0             # mm: a foot is at the depth of its stance when it is this close to it
+NO_TOUCH_GAP = 2.0           # mm: a foot at the depth of the stance, this far above the ground, found nothing
+HIT_TOL = 0.5                # mm: a foot whose path crosses a face lower than the top of it by this much hits it
+TILT_LIMIT = math.radians(5) # the body is "tilted" beyond this angle against true vertical (D14)
+SINK_ITER = 8                # at most this many rounds to find the height of the ground under the points of a step
+SINK_TOL = 1e-3              # mm: the rounds stop when no height changes by more than this
 _EPS = 1e-6
 
 CORNER_NAMES = ("front left", "front right", "rear right", "rear left")
@@ -135,6 +153,10 @@ class FloorState:
     weight: float = 0.0          # N, the whole robot
     att: tuple = None            # (roll, pitch) of the body against true vertical, what an inertial sensor reads; the
                                  # roll and pitch of `pose` (against the floor) when there is no ramp
+    foot_ground: np.ndarray = None   # (8,) mm, height of the ground under each foot (with what a carpet gives); None on the flat floor
+    tilt: float = 0.0            # rad, angle between the body's up and true vertical (on the ground of pieces)
+    ground_events: tuple = field(default_factory=tuple)   # structured: (kind, leg, value, text), kind in early_touch, hit, no_touch,
+                                 # tilt, com_out; `events` holds the text of each as well
 
     @property
     def feet(self):
@@ -184,6 +206,8 @@ class QuasiStaticFloor(Floor):
         self.m_parts = np.array([ms["coxa"], ms["femur"], ms["tibia"]])           # g, per leg
         self.mass = (self.m_body + self.m_head + self.n_legs * self.m_parts.sum()) / 1000.0   # kg
         self.weight = self.mass * G
+        self.stance_z = -b["underside_standing"]       # plate frame: the depth of a foot of the gait that stands on flat ground
+        self.ground = None
         self.k = np.concatenate([np.ones(self.n_legs), np.full(4, BELLY_STIFFNESS)])
         self.n_pts = self.n_legs + 4
         self._triples = np.array(list(combinations(range(self.n_pts), 3)))
@@ -198,6 +222,10 @@ class QuasiStaticFloor(Floor):
         self.anchor = np.zeros((self.n_pts, 2))
         self.up_f = None             # true up in the frame of the floor; None: the floor is level
         self.hand = None             # (roll, pitch) while a hand holds the body, else None
+        self.prev_feet = None        # (8, 3) feet in the room at the step before (ground of pieces only)
+        self.armed = np.zeros(self.n_legs, dtype=bool)   # a foot that is on its way down to its stance: it may find nothing
+        self.was_tilted = False
+        self.was_out = False
 
     def set_ramp(self, angle, axis=0.0):
         """The floor is a ramp: the plane is turned by `angle` (rad) about the horizontal axis at the angle `axis` (rad,
@@ -207,6 +235,12 @@ class QuasiStaticFloor(Floor):
             self.up_f = None
         else:
             self.up_f = np.array([-math.sin(angle) * math.sin(axis), math.sin(angle) * math.cos(axis), math.cos(angle)])
+
+    def set_ground(self, ground):
+        """The floor is this ground (emu/ground.py), or the flat one if None or with no piece. Not together with a ramp."""
+        if ground is not None and not ground.flat and self.up_f is not None:
+            raise ValueError("a ground of pieces and a ramp of the whole floor do not go together")
+        self.ground = None if ground is None or ground.flat else ground
 
     def hold_pose(self, roll, pitch):
         """A hand holds the body at this roll and pitch (rad) against the floor, clear of it, until `release`."""
@@ -233,9 +267,12 @@ class QuasiStaticFloor(Floor):
         return out
 
     # --- step 2: how the body rests -----------------------------------------------------------------
-    def _support_of(self, P, u, com):
-        """Touching mask, polygon and margin for the resting pose whose world-up, in the body axes, is u."""
+    def _support_of(self, P, u, com, g=None):
+        """Touching mask, polygon and margin for the resting pose whose world-up, in the body axes, is u. `g`: the
+        height of the ground under each point, mm (None: zero everywhere)."""
         rel = P @ u
+        if g is not None:
+            rel = rel - g
         low = rel.min()
         rel = rel - low
         touch = rel <= TOUCH_TOL
@@ -249,7 +286,7 @@ class QuasiStaticFloor(Floor):
         hull = _hull(xy[touch])
         return touch, hull, _margin(hull, cxy), roll, pitch
 
-    def _rest(self, P, com):
+    def _rest(self, P, com, g=None):
         """Find (height, roll, pitch) at which the rigid set of points P (feet and corners, plate frame) rests
         on the floor with the centre of mass `com` above the polygon of the points that touch.
 
@@ -257,16 +294,40 @@ class QuasiStaticFloor(Floor):
         hull; the plane is a pose of rest if the centre of mass projects into the polygon of the points within
         TOUCH_TOL of it. Among the poses of rest, the nearest to the pose of the step before. If the nearest
         supporting plane is not a pose of rest (the centre of mass has left its polygon), the body tips onto
-        the nearest one that is, and the event is raised."""
+        the nearest one that is, and the event is raised.
+
+        `g` (n,) is the height of the ground under each point: the point rests on it instead of on zero. A resting pose
+        is then a unit vector U (the world up in the body axes) with three points at the same height above their ground,
+        U.(B - A) = g_B - g_A and U.(C - A) = g_C - g_A, and no point below its ground; those two equations leave the
+        direction of A, B, C normal to the plane free to be chosen so that U has length 1 (two roots at most). With
+        g = 0 these are the two normals of the plane through A, B, C, as without a ground."""
         T = self._triples
         A, B, C = P[T[:, 0]], P[T[:, 1]], P[T[:, 2]]
         N = np.cross(B - A, C - A)
         nn = np.linalg.norm(N, axis=1)
         good = nn > 1.0                                  # drops collinear triples (area below 0.5 mm^2)
-        U = np.concatenate([N[good] / nn[good, None], -N[good] / nn[good, None]])
-        ref = np.concatenate([A[good], A[good]])
-        dref = np.einsum("ij,ij->i", U, ref)
-        D = P @ U.T                                      # (pts, candidates): height above the plane through the triple
+        if g is None:
+            U = np.concatenate([N[good] / nn[good, None], -N[good] / nn[good, None]])
+            ref = np.concatenate([A[good], A[good]])
+            dref = np.einsum("ij,ij->i", U, ref)
+            D = P @ U.T                                  # (pts, candidates): height above the plane through the triple
+        else:
+            T = T[good]
+            r1, r2 = (B - A)[good], (C - A)[good]
+            nh = N[good] / nn[good, None]
+            d1, d2 = g[T[:, 1]] - g[T[:, 0]], g[T[:, 2]] - g[T[:, 0]]
+            a, b, c = np.einsum("ij,ij->i", r1, r1), np.einsum("ij,ij->i", r1, r2), np.einsum("ij,ij->i", r2, r2)
+            det = a * c - b * b
+            al, be = (c * d1 - b * d2) / det, (a * d2 - b * d1) / det
+            U0 = al[:, None] * r1 + be[:, None] * r2     # the shortest U with the two differences
+            s2 = 1.0 - np.einsum("ij,ij->i", U0, U0)
+            real = s2 >= 0.0
+            U0, nh, s2, Tr = U0[real], nh[real], s2[real], T[real]
+            t = np.sqrt(s2)[:, None] * nh
+            U = np.concatenate([U0 + t, U0 - t])
+            Ta = np.concatenate([Tr[:, 0], Tr[:, 0]])
+            dref = np.einsum("ij,ij->i", U, P[Ta]) - g[Ta]
+            D = P @ U.T - g[:, None]
         ok = (D.min(axis=0) >= dref - _EPS) & (U[:, 2] >= math.cos(MAX_TILT))
         U, dref = U[ok], dref[ok]
         if len(U) == 0:                                  # cannot happen for finite input; stay level on the lowest point
@@ -283,7 +344,7 @@ class QuasiStaticFloor(Floor):
             if key in seen:
                 continue
             seen.append(key)
-            _, hull, margin, _, _ = self._support_of(P, U[i], com)
+            _, hull, margin, _, _ = self._support_of(P, U[i], com, g)
             if first is None:
                 first = i
             if len(hull) >= 3 and margin >= -1e-9:
@@ -370,32 +431,36 @@ class QuasiStaticFloor(Floor):
         push((K + Ft) / 2.0, np.broadcast_to(wt, (self.n_legs, 3)), (0, 1, 2))
         return (tau * self.servo_sign / KGCM_IN_NMM).reshape(-1)
 
-    # --- the step -----------------------------------------------------------------------------------
-    def step(self, angles, dt=None):
-        q = np.nan_to_num(np.asarray(angles, dtype=float).reshape(-1), nan=0.0, posinf=0.0, neginf=0.0)
-        if q.size != 3 * self.n_legs:
-            raise ValueError("expected %d joint angles, got %d" % (3 * self.n_legs, q.size))
+    def _world_xy_prev(self, P):
+        """Where the points would be in plan if the body kept the pose it had at the step before."""
+        Rpr = _rot_pitch_roll(self.roll, self.pitch)
+        return (P @ Rpr[:2].T) @ _rot_z(self.yaw)[:2, :2].T + np.array([self.x, self.y])
+
+    def _ground_under(self, xy, force):
+        """Height of the ground under each of the points at `xy` (n, 2) that carry `force` (n,) N: the rigid ground
+        less what a carpet gives under that force."""
+        gd = self.ground
+        g = np.asarray(gd.height(xy[:, 0]), dtype=float)
+        for c in gd.carpets:
+            on = (xy[:, 0] >= c.x) & (xy[:, 0] < c.x + c.width)
+            if on.any():
+                g[on] -= np.minimum(c.limit, np.maximum(force[on], 0.0) / c.stiffness)
+        return g
+
+    def _settle(self, P, com, g):
+        """Steps 2 to 4 of `step` for the ground heights `g` under the points (None: zero). Changes nothing of the floor."""
         nl = self.n_legs
-
-        # 1. where the feet are
-        core = self.leg_points(q)
-        legs_b = core + np.array([0.0, 0.0, self.axis_above])    # plate frame
-        P = np.concatenate([legs_b[:, 3, :], self.corners_body])  # the rigid set: 8 feet, 4 corners
-        # centre of mass in the plate frame: body, head, three leg parts at the middle of their segments (estimate)
-        mid = np.stack([(legs_b[:, 0] + legs_b[:, 1]) / 2, (legs_b[:, 1] + legs_b[:, 2]) / 2, (legs_b[:, 2] + legs_b[:, 3]) / 2], axis=1)
-        mass_g = self.m_body + self.m_head + nl * self.m_parts.sum()
-        com = (self.m_body * self.body_com + self.m_head * self.head_body
-               + np.einsum("j,ijk->k", self.m_parts, mid)) / mass_g
-
         # 2. how the body rests
         if self.hand is None:
-            h, roll, pitch, tipped = self._rest(P, com)
+            h, roll, pitch, tipped = self._rest(P, com, g)
         else:                                                    # in the air: the lowest point 30 mm up
             roll, pitch, tipped = self.hand[0], self.hand[1], False
             h = 30.0 - float((P @ _rot_pitch_roll(roll, pitch)[2]).min())
         Rpr = _rot_pitch_roll(roll, pitch)
         up = Rpr[2]                                              # world up in the body axes
         hz = h + P @ up
+        if g is not None:
+            hz = hz - g                                          # height above the ground under each point
         touch = hz <= TOUCH_TOL
         q_xy = P @ Rpr[:2].T                                     # the points, tilted, in plan, before the yaw and the shift
 
@@ -438,6 +503,44 @@ class QuasiStaticFloor(Floor):
                 share = np.full(len(idx), normal_weight / len(idx))
             f[idx] = share
 
+        return SimpleNamespace(h=h, roll=roll, pitch=pitch, tipped=tipped, Rpr=Rpr, up=up, touch=touch, yaw=yaw, x0=x0, y0=y0,
+                               world_xy=world_xy, scrub=scrub, slipped=slipped, new_anchor=new_anchor, R=R, f=f, com_xy=com_xy)
+
+    # --- the step -----------------------------------------------------------------------------------
+    def step(self, angles, dt=None):
+        q = np.nan_to_num(np.asarray(angles, dtype=float).reshape(-1), nan=0.0, posinf=0.0, neginf=0.0)
+        if q.size != 3 * self.n_legs:
+            raise ValueError("expected %d joint angles, got %d" % (3 * self.n_legs, q.size))
+        nl = self.n_legs
+
+        # 1. where the feet are
+        core = self.leg_points(q)
+        legs_b = core + np.array([0.0, 0.0, self.axis_above])    # plate frame
+        P = np.concatenate([legs_b[:, 3, :], self.corners_body])  # the rigid set: 8 feet, 4 corners
+        # centre of mass in the plate frame: body, head, three leg parts at the middle of their segments (estimate)
+        mid = np.stack([(legs_b[:, 0] + legs_b[:, 1]) / 2, (legs_b[:, 1] + legs_b[:, 2]) / 2, (legs_b[:, 2] + legs_b[:, 3]) / 2], axis=1)
+        mass_g = self.m_body + self.m_head + nl * self.m_parts.sum()
+        com = (self.m_body * self.body_com + self.m_head * self.head_body
+               + np.einsum("j,ijk->k", self.m_parts, mid)) / mass_g
+
+        # 2 to 4. how the body rests, where it goes, who carries what; on a ground of pieces, with the height of the
+        # ground under each point, found by rounds (the points move a little when the body settles)
+        if self.ground is None or self.hand is not None:
+            r = self._settle(P, com, None)
+            gnd = None
+        else:
+            gnd = self._ground_under(self._world_xy_prev(P), self.prev_force)
+            for it in range(SINK_ITER):
+                r = self._settle(P, com, gnd)
+                new = self._ground_under(r.world_xy, r.f)
+                done = float(np.abs(new - gnd).max()) <= SINK_TOL
+                gnd = new
+                if done:
+                    break
+        h, roll, pitch, tipped, Rpr, up, touch = r.h, r.roll, r.pitch, r.tipped, r.Rpr, r.up, r.touch
+        yaw, x0, y0, world_xy, scrub, slipped, new_anchor = r.yaw, r.x0, r.y0, r.world_xy, r.scrub, r.slipped, r.new_anchor
+        R, f, com_xy = r.R, r.f, r.com_xy
+
         # 5. what each joint feels
         if self.hand is not None:
             torque = np.zeros(3 * nl)
@@ -464,6 +567,12 @@ class QuasiStaticFloor(Floor):
         events.extend("a foot slips: %s" % self.names[i] for i in slipped)
         if belly_touched:
             events.append("the belly touches")
+        foot_ground, tilt, gev = None, 0.0, ()
+        if gnd is not None:
+            foot_ground = gnd[:nl].copy()
+            tilt = math.acos(max(-1.0, min(1.0, float(Rpr[2, 2]))))
+            gev = self._ground_events(room(legs_b[:, 3, :]), legs_b[:, 3, 2], touch, belly_touching, gnd, tilt, float(margin))
+            events.extend(e[3] for e in gev)
         state = FloorState(
             pose=np.array([x0, y0, h, yaw, pitch, roll]),
             corners=room(self.corners_body),
@@ -474,7 +583,8 @@ class QuasiStaticFloor(Floor):
             joint_torque=torque, com=room(com[None, :])[0],
             support=np.array(hull).reshape(-1, 2), margin=float(margin),
             tipped=bool(tipped), slipped=slipped, belly_touched=belly_touched,
-            events=tuple(events), belly_touching=belly_touching, weight=self.weight)
+            events=tuple(events), belly_touching=belly_touching, weight=self.weight,
+            foot_ground=foot_ground, tilt=tilt, ground_events=tuple(gev))
 
         if self.up_f is None:
             att = (float(roll), float(pitch))
@@ -485,4 +595,49 @@ class QuasiStaticFloor(Floor):
         if self.hand is None:        # a hand leaves the memory of the floor as it was: the body goes back to it
             self.x, self.y, self.yaw, self.h, self.roll, self.pitch = x0, y0, yaw, h, roll, pitch
             self.prev_touch, self.prev_force, self.anchor = touch, f, new_anchor
+            self.prev_feet = room(legs_b[:, 3, :]) if gnd is not None else None
         return state
+
+    # --- the events of the ground -------------------------------------------------------------------
+    def _ground_events(self, feet, foot_zb, touch, belly_touching, gnd, tilt, margin):
+        """What the ground does to the body that the body cannot be told: [(kind, leg or -1, value, text)]. `feet` (8, 3):
+        the feet in the room; `foot_zb` (8,): their height in the plate frame (the gait works there); `gnd`: the height of
+        the ground under the points. Changes the memory of the events (the feet on their way down, the tilt, the tip)."""
+        nl = self.n_legs
+        out = []
+        on_feet = not belly_touching and not bool(self.prev_touch[nl:].any())   # not while the body lies on its belly
+        stance = self.stance_z
+        for i in range(nl):
+            above = float(foot_zb[i]) - stance
+            if touch[i]:
+                if on_feet and not self.prev_touch[i] and above > EARLY_MIN:
+                    out.append(("early_touch", i, float(gnd[i]), "a foot touches early: %s, on ground %.1f mm high, %.1f mm above the depth of its stance"
+                                % (self.names[i], gnd[i], above)))
+                self.armed[i] = False
+            elif above > STANCE_TOL:
+                self.armed[i] = True
+            elif self.armed[i] and on_feet:
+                gap = float(feet[i, 2] - gnd[i])
+                if gap > NO_TOUCH_GAP:
+                    out.append(("no_touch", i, gap, "a foot finds nothing: %s is at the depth of its stance and %.1f mm above the ground" % (self.names[i], gap)))
+                    self.armed[i] = False
+        if self.prev_feet is not None:        # a foot that was in the air and now has crossed a vertical face below its top
+            for i in range(nl):
+                if self.prev_touch[i]:
+                    continue
+                p0, p1 = self.prev_feet[i], feet[i]
+                for xf in self.ground.faces():
+                    if (p0[0] - xf) * (p1[0] - xf) < 0.0:
+                        z = p0[2] + (xf - p0[0]) / (p1[0] - p0[0]) * (p1[2] - p0[2])
+                        top = max(float(self.ground.height(xf - 1e-6)), float(self.ground.height(xf + 1e-6)))
+                        if z < top - HIT_TOL:
+                            out.append(("hit", i, top - z, "a foot hits a side face: %s crosses it %.1f mm below its top, and is not stopped" % (self.names[i], top - z)))
+        tilted = tilt > TILT_LIMIT
+        if tilted and not self.was_tilted:
+            out.append(("tilt", -1, math.degrees(tilt), "the body tilts beyond %g degrees: %.1f" % (math.degrees(TILT_LIMIT), math.degrees(tilt))))
+        out_of = margin < 0.0
+        if out_of and not self.was_out:
+            out.append(("com_out", -1, -margin, "the centre of mass leaves the support: %.1f mm outside" % -margin))
+        if self.hand is None:
+            self.was_tilted, self.was_out = tilted, out_of
+        return out
