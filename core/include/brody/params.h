@@ -44,6 +44,8 @@ enum { BRODY_BUS_A, BRODY_BUS_B };
 #define BRODY_POSTURE_JOINT_SPEED_FRACTION 0.5f
 #define BRODY_POSTURE_BELLY_CLEARANCE_MIN_MM 10.0f
 #define BRODY_POSTURE_IDLE_TIMEOUT_S 300.0f
+#define BRODY_POSTURE_STUCK_FOOT_CLEARANCE_MM 15.0f
+#define BRODY_POSTURE_STUCK_FOOT_LIFT_MM 3.0f
 
 /* Gaits (choices of task 2.5, see [gait] of the parameter file). Seconds, millimetres and radians. */
 #define BRODY_GAIT_TETRAPOD_CYCLE_S 1.36f

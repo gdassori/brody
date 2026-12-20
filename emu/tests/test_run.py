@@ -50,10 +50,19 @@ def stand_sit(tmp_path_factory):
     return out, res
 
 
-@pytest.fixture(scope="module")
-def servo_silent(tmp_path_factory):
+SILENT_SERVOS = (22, 23, 21, 32)   # the femur and the tibia of R1, its coxa, the femur of a middle leg (L2)
+
+
+@pytest.fixture(scope="module", params=SILENT_SERVOS)
+def servo_silent(request, tmp_path_factory):
     out = tmp_path_factory.mktemp("servo_silent") / "r"
-    return out, run_cli("servo_silent", out, "--check")
+    return out, run_cli("servo_silent", out, "--check", "--param", "servo=%d" % request.param)
+
+
+@pytest.fixture(scope="module")
+def leg_stuck(tmp_path_factory):
+    out = tmp_path_factory.mktemp("leg_stuck") / "r"
+    return out, run_cli("leg_stuck", out, "--check")
 
 
 def test_stand_sit_passes(stand_sit):
@@ -74,6 +83,18 @@ def test_servo_silent_passes(servo_silent):
     silent = next(e["t"] for e in tl if "silent" in e["what"])
     fault = next(e["t"] for e in tl if e["what"].startswith("event: bus_fault"))
     assert 0 < fault - silent <= 0.1
+    st = {c["id"]: c["status"] for c in doc(out)["checks"]}
+    assert st["safe-sit"] == "pass" and st["sit-no-slip"] == "pass"
+
+
+def test_leg_stuck_reports_and_exits_0(leg_stuck):
+    out, (code, stdout, err) = leg_stuck
+    print(stdout)
+    assert code == 0, stdout + err
+    assert checker.check_run_dir(out) == []
+    st = {c["id"]: c for c in doc(out)["checks"]}
+    assert st["stuck-leg-margin"]["status"] == "skip" and "smallest margin" in st["stuck-leg-margin"]["detail"]
+    assert st["recovers"]["status"] == "pass" and st["ends-in-fault"]["status"] == "pass"
 
 
 def test_same_seed_same_bytes(stand_sit):
@@ -177,13 +198,13 @@ def test_zero_torques_from_the_floor_are_noticed(monkeypatch):
 # the three variants of the fixture, built at the commit of `plan` (before the encoder moved to emu/runfmt.py), with
 # --started 2026-12-20T08:00:00Z: sha256 of run.json, trace.json, console.log (the failed variant with --seed 2 in the Makefile; here the default seed)
 FIXTURE_SHA = {
-    "walk": ("dfb0f44ecc48c7d5781181e93c583c1ff4815b475746ff1d6010d15da1a17653",
+    "walk": ("261521a8fb52992ceaaa5552ee79ef8d2998a70a056cfb74ead448521a5373d7",
              "caae7f75b683aae6d8f5b7cabac885fcd1d82ff105c70f315a762bba2876db9c",
              "1f671d83602cdb50f6c40492d16f2c4b75bc8e6c554247703adb181e1804494b"),
-    "walk-failed": ("7d7c1e7d8d1091f8252bf3f72b9d085d1b1f7a2b7f49823bcfe2a3903d2f1de5",
+    "walk-failed": ("4aad5faf4d510c1632e05e95c032ac2580fa004d722b2ab46adb691e9d804f97",
                     "3e95fb5c8fd57e85cb015223b0feea4556810631de558a0068da97e573a43fd4",
                     "00846444c951243a6f4ca1b259aa9168b752bf95351cfc37f2ba34220ccfc899"),
-    "empty": ("f1e3e5f630ffdd58e18a5894ee979d5c565aa807877b70a9e31514d561be6ecd",
+    "empty": ("c174d629c668943a2327f53f1efdeacd308ce7aa88d83974569ab447e1e2ec72",
               "5592ec6bd0dc7ea438b60b9b86f21639428af2b3b831fac56d2b59ad204eedee",
               "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
 }

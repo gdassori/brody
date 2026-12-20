@@ -11,6 +11,7 @@ typedef struct {
     size_t rx_len[BRODY_BUS_COUNT];
     int silent_id;                     /* a servo that does not answer, 0 for none */
     int hot_id;                        /* a servo that answers with the overheat bit, 0 for none */
+    int pos_id, pos_value;             /* a servo that answers with this position instead of 2048, 0 for none */
     int reads[BRODY_BUS_COUNT];
     int goal_writes[BRODY_BUS_COUNT];
     int torque_on_writes, torque_off_writes;
@@ -38,6 +39,10 @@ static void answer(sim *s, int bus, uint8_t id, uint8_t err)
     p[3] = 10;
     p[4] = err;
     memcpy(p + 5, data, 8);
+    if (id == s->pos_id) {
+        p[5] = (uint8_t)(s->pos_value & 0xFF);
+        p[6] = (uint8_t)(s->pos_value >> 8);
+    }
     sum = 0;
     for (i = 2; i < 13; i++) {
         sum += p[i];
@@ -229,6 +234,41 @@ static void test_silent_servo(void)
     EQ(st->power, 1);                        /* in a fault the power stays on */
 }
 
+/* The core is told which joints were read in every period, and a joint that does not answer keeps the last angle. */
+static void test_read_mask(void)
+{
+    static sim s;
+    static brody_body b;
+    brody_machine m = machine(&s);
+    const brody_legs_status *st;
+    const int idx = 8;                       /* servo 33: leg 3, its tibia */
+    float angle;
+    memset(&s, 0, sizeof s);
+    brody_body_init(&b, &m);
+    say(&b, BRODY_MSG_HELLO);
+    say(&b, BRODY_MSG_STAND);
+    s.pos_id = 33;
+    s.pos_value = 2048 + 200;
+    for (int k = 1; k <= 12; k++) {          /* the body stands (the canned angles are not the standing ones: the core does not look) */
+        run_to(&b, &s, (uint64_t)k * 1000000);
+        say(&b, BRODY_MSG_STOP);             /* a message every second: the link stays up */
+    }
+    st = brody_body_status(&b);
+    EQ(st->state, BRODY_STATE_STANDING);
+    EQ(b.legs.core.silent, 0);               /* every joint read: no silent joint */
+    angle = brody_servo_angle_from_step(2, 2, 2048 + 200);
+    CHECK(angle != 0.0f && b.legs.angle[idx] == angle);
+    s.silent_id = 33;
+    s.pos_value = 2048 - 300;                /* what it would say, if it answered */
+    run_to(&b, &s, s.base.now + 200000);
+    EQ(b.legs.core.silent, 1u << idx);       /* the core was told that joint, and that one only, did not answer */
+    CHECK(b.legs.angle[idx] == angle);       /* it keeps the last angle read */
+    EQ(b.legs.core.leg_mode[2], 2);          /* the tibia of a leg is silent (its femur answers): the femur raises that foot (core.c) */
+    s.silent_id = 0;                         /* it answers again: the mask is full and the angle is the new one */
+    run_to(&b, &s, s.base.now + 100000);
+    CHECK(b.legs.angle[idx] == brody_servo_angle_from_step(2, 2, 2048 - 300));
+}
+
 static void test_hot_servo(void)
 {
     static sim s;
@@ -256,6 +296,7 @@ int main(void)
 {
     test_stand_and_sit();
     test_silent_servo();
+    test_read_mask();
     test_hot_servo();
     printf("body_legs: %s\n", failures ? "FAIL" : "PASS");
     return failures ? 1 : 0;

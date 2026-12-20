@@ -98,6 +98,8 @@ reverse_ramp_time = 0.25  # s, a sequence that changes direction (a sit while st
 pose_time_min = 0.5       # s, shortest time of a change of pose
 joint_speed_fraction = 0.5   # of the no-load speed of the servo: the planned speed of a joint is kept below it
 belly_clearance_min = 10.0   # mm, the lowest point of the underside of the body above the floor, in a pose
+stuck_foot_clearance = 15.0  # mm, CHOICE of F5: a leg whose femur or tibia does not answer takes its foot this far above the floor, for the belly on the floor, before the body goes down (core/README.md)
+stuck_foot_lift = 3.0     # mm, CHOICE of F5: before it opens, the body rises this much on the other legs, so that the foot of a leg with a silent femur leaves the floor without sliding on it (the floor model touches within 1 mm; opening the tibia alone moves the foot almost level, outward: a scrub of 3.3 mm)
 idle_timeout = 300.0      # s, standing still for this long makes the body sit down (D3: standing is allowed for a limited time)
 
 [gait]                    # the two gaits and the limits of the command (task 2.5)

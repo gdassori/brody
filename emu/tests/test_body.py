@@ -19,6 +19,8 @@ US = 1_000_000
 PERIOD_US = 20_000
 STAND = bl.servo_steps(bl.sequence_goals(bl.sequence_duration()))
 REST = bl.servo_steps(bl.sequence_goals(0.0))
+# the body after a fault: belly on the floor, every foot where it was, at the standing reach (a normal sit ends at REST)
+DOWN = bl.servo_steps(bl.sequence_goals(bl.sequence_duration() - 2.0))
 
 
 def standing_world(**kw):
@@ -149,9 +151,11 @@ def test_a_silent_servo_is_a_bus_fault():
     assert delay <= 100_000
     assert [e for e in w.events("bus_fault")][0]["servo"] == 33
     assert state_names(w)[-3:] == ["standing", "sitting down", "fault"]
-    # the others lay the body down all the same
+    # the others lay the body down all the same; the leg of the silent servo took its foot out of the way (the femur, here,
+    # went up: the tibia of that leg is the silent one)
     w.run_for(0.2)
-    assert all(abs(s.position - REST[sid]) <= 2 for sid, s in w.servos.items() if sid != 33)
+    assert all(abs(s.position - DOWN[sid]) <= 2 for sid, s in w.servos.items() if sid not in (31, 32, 33))
+    assert w.servos[32].position > STAND[32] + 100 and abs(w.servos[33].position - STAND[33]) <= 2
     # sit is refused while the cause is there, and stays so
     w.send("sit")
     w.run_for(0.2)
@@ -196,7 +200,7 @@ def test_a_leg_without_power_and_the_others_sit_down():
     assert w.events("bus_fault")[0]["servo"] in (41, 42, 43)
     w.run_for(0.3)
     dead = {41, 42, 43}
-    assert all(abs(s.position - REST[sid]) <= 2 for sid, s in w.servos.items() if sid not in dead)
+    assert all(abs(s.position - DOWN[sid]) <= 2 for sid, s in w.servos.items() if sid not in dead)
     assert all(abs(w.servos[sid].position - STAND[sid]) <= 2 for sid in dead)
 
 
