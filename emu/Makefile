@@ -5,7 +5,7 @@ SHARED := $(BUILD)/libbrody.so
 LIB_SRCS := $(wildcard ../core/src/*.c ../bus/src/*.c ../body/src/*.c)
 LIB_HDRS := $(wildcard ../core/include/brody/*.h ../bus/include/brody/*.h ../body/include/brody/*.h)
 
-.PHONY: all shared check clean site site-check
+.PHONY: all shared check clean runs site site-check
 all: shared
 shared: $(SHARED)
 
@@ -14,17 +14,25 @@ $(SHARED): $(LIB_SRCS) $(LIB_HDRS)
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS_STD) -fPIC -shared -I../core/include -I../bus/include -I../body/include $(LIB_SRCS) -o $@ -lm
 
-# The report site, built from the three variants of the synthetic run: build/site/.
+# The scenarios, run with the first floor under the body: one folder each in build/runs/. A check that fails fails make.
+RUNS := $(BUILD)/runs
+SCENARIOS := stand_sit servo_silent
+
+runs: shared
+	rm -rf $(RUNS)
+	for s in $(SCENARIOS); do $(PY) run.py --scenario $$s --check --out $(RUNS)/$$s || exit 1; done
+
+# The report site, built from the three variants of the synthetic run and from the runs of the scenarios: build/site/.
 SITE := $(BUILD)/site
 FIX := $(BUILD)/fixtures
 CHROME_BIN := $(firstword $(shell command -v google-chrome google-chrome-stable chromium chromium-browser 2>/dev/null))
 
-site:
+site: runs
 	rm -rf $(SITE) $(FIX)
 	$(PY) site/make-fixture.py $(FIX)/walk --variant walk --started 2026-12-20T08:00:00Z
 	$(PY) site/make-fixture.py $(FIX)/failed --variant walk-failed --seed 2 --started 2026-12-20T08:10:00Z
 	$(PY) site/make-fixture.py $(FIX)/empty --variant empty --started 2026-12-20T08:20:00Z
-	for r in walk failed empty; do $(PY) site/add-run.py --site $(SITE) --run $(FIX)/$$r || exit 1; done
+	for r in $(FIX)/walk $(FIX)/failed $(FIX)/empty $(foreach s,$(SCENARIOS),$(RUNS)/$(s)); do $(PY) site/add-run.py --site $(SITE) --run $$r || exit 1; done
 
 # The site, checked: links, no outside address, two builds with the same bytes, and the replay in a browser.
 site-check: site

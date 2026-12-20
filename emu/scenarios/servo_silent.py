@@ -50,9 +50,9 @@ def fault_detected(r):
 @check("sits-then-fault", "body", "The body sits down and ends in fault with the torque off")
 def sits_then_fault(r):
     sid, t0 = _silent(r)
-    seq = [s for t, s in r.state_changes() if t >= t0]
+    seq = [s for t, s in r.state_changes() if t >= t0][:2]
     t_fault = r.first_time("fault", t0)
-    if seq[:2] != ["sitting down", "fault"] or t_fault is None:
+    if seq != ["sitting down", "fault"] or t_fault is None:
         return bad("states after %.3f s: %s" % (t0, ", ".join(seq)), t=t0)
     i = round(t_fault * 20) + 2
     torque = r.series("torque")[i]

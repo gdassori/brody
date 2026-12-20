@@ -88,6 +88,7 @@ A small complete example (it goes with the example of the trace below; a real ru
 | `checks[].status` | string | | `pass`, `fail` or `skip`. |
 | `checks[].detail` | string | | One line (no newline); for a `skip` it says why. |
 | `checks[].title` | string | | Optional: a short name for people. |
+| `checks[].t` | number | s | Optional: the instant the check is about (for a failed check, the first instant where it failed), between 0 and `run.duration_s`. The site shows the replay at this instant for the first failed check; without it, it guesses from the timeline. |
 | `timeline` | list | | What happened, in order of time. |
 | `timeline[].t` | number | s | From the start of the run, between 0 and `run.duration_s`. Never goes back. |
 | `timeline[].actor` | string | | `env` (the fake world acts: a person, the floor, an injected fault), `host` (the server or the scenario gives a command), `body` (the robot does something). |
@@ -224,7 +225,7 @@ Plain UTF-8 text: what the body printed, one line each, in order. It may be empt
 - `run.json`, `trace.json` and `console.log` exist; the two JSON files are valid JSON.
 - `schema` is 1 (and so is `trace.schema`).
 - Every field of the tables above is there with its type; `run.floor` is `quasi-static` or `mujoco`; `checks[].status` is `pass`, `fail` or `skip`; `timeline[].actor` is `env`, `host` or `body`.
-- Check ids are unique; a `skip` has a reason; details and event texts are one line.
+- Check ids are unique; a `skip` has a reason; details and event texts are one line; `checks[].t`, if there, is a number between 0 and `run.duration_s`.
 - `robot.legs` has 8 legs with distinct names; `trace.legs` has the same names in the same order.
 - `timeline[].t` and the times of every series never go back, and lie between 0 and `run.duration_s`.
 - `trace.rate_hz` is 20; `frame_count` is the number of frames; every frame is an array of integers with exactly the length the layout declares; frame `i` has `t_ms` equal to `i * 50`.

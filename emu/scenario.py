@@ -217,7 +217,8 @@ def contract_timeline(sim):
         elif what == "fault":
             add(t, "env", "servo" if "servo" in e["text"] else "system", e["text"])
     for t, text, part in sim.floor_events:
-        add(t, "env", part, text)
+        if t:                        # what the floor says at t = 0 is the body being put down, not an event
+            add(t, "env", part, text)
     out.sort(key=lambda e: e["t"])  # stable: events of one instant keep their order
     return out
 
