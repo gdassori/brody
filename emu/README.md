@@ -90,7 +90,18 @@ python emu/run.py --scenario servo_silent --seed 3 --out /tmp/r --started 2026-1
 make -C emu runs                                        # all four scenarios into build/runs/ (the Makefile's `check` does this, then builds the site with them)
 ```
 
-`run.py --scenario NAME [--seed N] [--out DIR] [--floor quasi-static] [--started ISO_TIME] [--check]` runs the C body in the world of `world.py` with `floor.py` under it, without a display, and writes the folder of [the contract](../docs/campaign/run-json.md) (default `build/runs/<run id>/`, the id being `local-<start time>-<scenario>`), then validates it with `check-run-json.py`. A `skip` is not a failure; with `--check` the exit status is 0 only if no check failed and the folder is valid (1 otherwise); `--floor mujoco` says that the second floor is task 2.6 and exits 2. The same scenario and seed give the same `trace.json` byte for byte, and the same `run.json` once `--started` is fixed. A run of 14 s of emulated time takes about 5 s.
+`run.py --scenario NAME [--seed N] [--out DIR] [--floor quasi-static] [--started ISO_TIME] [--id ID] [--url URL] [--commit SHA] [--branch NAME] [--check]` runs the C body in the world of `world.py` with `floor.py` under it, without a display, and writes the folder of [the contract](../docs/campaign/run-json.md) (default `build/runs/<run id>/`, the id being `local-<start time>-<scenario>`), then validates it with `check-run-json.py`. A `skip` is not a failure; with `--check` the exit status is 0 only if no check failed and the folder is valid (1 otherwise); `--floor mujoco` says that the second floor is task 2.6 and exits 2. The same scenario and seed give the same `trace.json` byte for byte, and the same `run.json` once `--started` is fixed. A run of 14 s of emulated time takes about 5 s. `--id`, `--url`, `--commit` and `--branch` are what CI gives to name its own run (`--id` replaces `local-<start time>-<scenario>`; `--url` fills `run.url`, `null` otherwise).
+
+**In CI and on the PC** ([the whole story](../docs/emulation.md#ci-and-the-replay-of-its-runs)):
+
+```
+CI_ID=ci-1-1 make -C emu ci-runs                        # what CI runs: every scenario, each into build/runs/<scenario>, the run id is CI_ID-<scenario>; red if one check failed
+python emu/run-summary.py build/runs                    # the table of the checks of each run, in Markdown (CI puts it in the summary of the job)
+make -C emu site-from-runs RUNS_IN=$PWD/build/runs SITE_OUT=$PWD/build/x   # a site from these runs alone, checked
+make replay RUN=<n>                                     # top level: the runs of the CI run <n> (the number in .../actions/runs/<n>), in a local site
+make replay-local                                       # the same with build/runs, no network
+python emu/site/publish.py --site-repo PATH_OR_URL --runs DIR [--push] [--keep 100] --no-browser   # the publication to gh-pages, without GitHub (a dry run without --push)
+```
 
 **What is wired under the body.** Every 5 ms of virtual time the floor is given the 24 angles of the fake servos and its torques go back to them as external torque; every 50 ms its state is kept for the trace (the trace is in whole tenths of a millimetre and hundredths of a degree, written by `runfmt.py`, the one encoder of the fixture and the emulator). The servos' supply voltage follows a battery: 12 V (the nominal voltage of the model) minus 0.15 ohm times the total current (`BATTERY_RESISTANCE_OHM` in `scenario.py`: an estimate, nothing measured it). The series `state` has the number 5 for `fault`, which the contract (0 to 4) does not list.
 

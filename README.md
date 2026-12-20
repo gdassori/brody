@@ -22,6 +22,8 @@ A walking base with eight legs that carries the camera of [bro](https://github.c
 
 To see the emulated body at work: `make -C emu runs` runs the scenarios (`stand_sit`, `servo_silent`) on the first floor into `build/runs/`, and `python emu/run.py --scenario stand_sit --check` runs one ([how](emu/README.md#running-a-scenario-task-212)).
 
+The runs of CI, with their history, are published at <https://gdassori.github.io/brody/>; `make replay RUN=<n>` brings one of them to the PC ([how](docs/emulation.md#ci-and-the-replay-of-its-runs)).
+
 ## The robot in one table
 
 Every value is the plan's choice, not a measurement. Where the user has not answered yet, the table says so. Prices, masses and electrical numbers are in [`docs/hardware.md`](docs/hardware.md).

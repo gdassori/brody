@@ -332,7 +332,7 @@ def foot_pixels(br, view, names):
       return {k:r.width/%d,x:r.left,y:r.top,feet:o};})()""" % (js_str(view), json.dumps(names), proj.W))
 
 
-def replay_tests(br, base, site, rid):
+def replay_tests(br, base, site, rid, person=True):
     r = load(site, rid)
     frames = r.frames()
     names = r.trace["legs"]
@@ -410,7 +410,7 @@ def replay_tests(br, base, site, rid):
             check(info["far"] is not None and info["near"] is not None and info["far"] < info["near"],
                   "view %s: the legs of the far side are thinner" % view, "%s against %s" % (info["far"], info["near"]))
         else:
-            check(info["support"] and info["person"], "view top: the polygon, the centre of mass and the person's circle are there")
+            check(info["support"] and (info["person"] or not person), "view top: the polygon, the centre of mass and the person's circle are there")
     # the person: at an instant with a person present, the circle is drawn and has the radius of 0.8 m
     tp = next((k * 0.05 for k, F in enumerate(frames) if F["people"] and F["people"][0][0]), None)
     if tp is not None:
@@ -418,7 +418,7 @@ def replay_tests(br, base, site, rid):
         p = br.eval("""(function(){var svg=document.querySelector('svg[data-view=top]'),e=svg.querySelector('[data-e=p-ring-0]'),
           b=e.getBoundingClientRect();return [b.width/(svg.getBoundingClientRect().width/%d)/2, e.getAttribute('display')];})()""" % proj.W)
         check(abs(p[0] - 800 * proj.TOP_S) < 1.5 and p[1] == "inline", "view top: a person in the room has a circle of 0.8 m (%.1f px for %.1f)" % (p[0], 800 * proj.TOP_S))
-    else:
+    elif person:
         check(False, "the run has a person in some frame")
     # readings
     worst = []
@@ -606,6 +606,12 @@ def main():
     ap.add_argument("site")
     ap.add_argument("--chrome")
     ap.add_argument("--shots", metavar="DIR")
+    ap.add_argument("--real-runs", action="store_true",
+                    help="the site holds the runs of the emulator only, no fixture: the walk run is the longest passed run "
+                         "(any run if none passed) and the checks about a person in the room are left out")
+    ap.add_argument("--browser-sample", type=int, metavar="N",
+                    help="replay only the newest N runs of each scenario and the oldest one of each (default: all), so that the "
+                         "time does not grow with the history")
     a = ap.parse_args()
     site = os.path.abspath(a.site)
     chrome = find_chrome(a.chrome)
@@ -620,6 +626,19 @@ def main():
     walk = next((r["id"] for r in index if r["result"] == "passed" and r["duration_s"] >= 20 and has_person(r["id"])), None)
     failed = next((r["id"] for r in index if r["result"] == "failed"), None)
     others = [r["id"] for r in index if r["id"] not in (walk, failed) and r["duration_s"] >= 1]
+    person = True
+    if a.real_runs and not walk:
+        pool = [r for r in index if r["result"] == "passed"] or index
+        walk = max(pool, key=lambda r: r["duration_s"])["id"] if pool else None
+        person = False
+        failed = next((r["id"] for r in index if r["result"] == "failed" and r["id"] != walk), None)
+        others = [r["id"] for r in index if r["id"] not in (walk, failed) and r["duration_s"] >= 1]
+    if a.browser_sample is not None:
+        keep = set()
+        for sc in {r["scenario"] for r in index}:
+            ids = [r["id"] for r in index if r["scenario"] == sc]   # newest first, as build.py writes the index
+            keep.update(ids[:a.browser_sample] + ids[-1:])
+        others = [i for i in others if i in keep]
     if not walk:
         print("FAIL  the site holds no passed run of 20 s or more with a person to test (add one made by make-fixture.py --variant walk)")
         return 1
@@ -628,8 +647,8 @@ def main():
     base = "http://127.0.0.1:%d/" % srv.server_address[1]
     br = Browser(chrome)
     try:
-        replay_tests(br, base, site, walk)
-        nojs_tests(br, base, site, walk, False)
+        replay_tests(br, base, site, walk, person)
+        nojs_tests(br, base, site, walk, any(r["id"] == walk and r["result"] == "failed" for r in index))
         if failed:
             br.problems.clear()
             br.goto(base + "run/%s.html" % failed)
