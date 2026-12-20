@@ -87,3 +87,22 @@ horn_gap        = { v = 1.0, kind = "choice", note = "between the underside of t
 port_x          = { v = 22.0, kind = "choice", note = "the hose goes up through the bracket plate here (x from the coxa axis)" }
 port_y          = { v = -24.0, kind = "choice", note = "and here (y)" }
 body_plate_t    = { v = 3.0, kind = "choice", note = "thickness of the body plate, for the keep-out of the check only; task 3.2 decides it" }
+
+[body]    # the two plates of the body (task 3.2a); the layout itself (size, mounts, angles) is in layout.toml
+seat_wall        = { v = 3.0,  kind = "choice",   note = "wall round the coxa servo in its seat" }
+shaft_hole_d     = { v = 12.0, kind = "choice",   note = "hole in the lower plate for the collar of the horn side (11 mm, an estimate) with 0.5 on each side" }
+idler_hole_d     = { v = 8.6,  kind = "choice",   note = "blind hole in the upper plate for the stub on the back of the coxa servo: its diameter (8, an estimate) plus 0.6" }
+idler_ring_d     = { v = 16.0, kind = "choice",   note = "outside diameter of the ring under the upper plate that holds the stub" }
+idler_air        = { v = 0.3,  kind = "choice",   note = "gap between the back of the servo and the ring under the upper plate" }
+cut_margin       = { v = 2.0,  kind = "choice",   note = "an opening in a plate is the swept section of the leg plus this" }
+min_web          = { v = 6.0,  kind = "choice",   note = "the plates have no neck or sliver narrower than this" }
+ring_round_seat  = { v = 2.0,  kind = "choice",   note = "the plate keeps at least this much round the outside of a seat and round the shaft hole" }
+corner_r         = { v = 10.0, kind = "choice",   note = "radius of the outer corners of the plates" }
+spacer_od        = { v = 8.0,  kind = "choice",   note = "outside diameter of a spacer between the plates" }
+spacer_pilot     = { v = 2.6,  kind = "choice",   note = "pilot hole of an M3 self-tapping screw in the end of a spacer" }
+spacer_pilot_len = { v = 10.0, kind = "choice",   note = "depth of that hole" }
+countersink_d    = { v = 6.2,  kind = "choice",   note = "head of an M3 flat-head screw: it sits flush in the lower plate, so that nothing sticks out below the belly" }
+grid_pitch       = { v = 15.0, kind = "choice",   note = "pitch of the regular grid of M3 holes in the free middle of both plates (for task 3.2b)" }
+grid_hole        = { v = 3.2,  kind = "choice",   note = "diameter of a hole of the grid (clearance for M3)" }
+grid_margin      = { v = 8.0,  kind = "choice",   note = "the grid keeps this far from a seat, a spacer and the edge" }
+spacer_clear     = { v = 7.0,  kind = "choice",   note = "a spacer keeps this far from the swept legs and the seats" }

@@ -655,7 +655,8 @@ def main(argv=None):
     svg = make_svg(b)
     if a.check:
         bad = []
-        if not REPORT.exists() or not _close(json.loads(REPORT.read_text()), json.loads(rep)):
+        if not REPORT.exists() or not _close({k: v for k, v in json.loads(REPORT.read_text()).items() if k != "body"},
+                                             json.loads(rep)):   # "body" is written by body.py
             bad.append("mech/report.json")
         if not SVG.exists() or not svg_close(SVG.read_text(), svg):
             bad.append("docs/img/leg-cad.svg")
