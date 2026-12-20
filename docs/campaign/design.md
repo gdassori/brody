@@ -48,7 +48,8 @@ Dated, in the user's words, as in bro.
 - 2026-12-20, to the session: "voglio un bell'SVG in page con dimensioni, highlight giunture, componenti, SBOM, etc.". It became the [drawing page](../drawing/index.html) (task 2.17): the robot in three aligned views with its dimensions, the 24 joints, the components, the bill of materials and the list of the software, generated from the parameter file and from the hardware page.
 - 2026-12-20, to the session, after the design of the emulator was explained with its four views: "prosegui". Read as the go of decisions 1.13 and 1.14: the design is accepted as written and the code of phase 2 starts. Decision 1.15 (who can see the repository) is not answered by it: nothing is created on GitHub and nothing is pushed.
 - 2026-12-21, to the session, after the body had walked in the emulator and its replay was shown: "pubblica tutto su github, chiamalo brody, e fai un workflow per le github pages". It answers decision 1.15: the repository is public, its name is `brody`, and the site of the runs is published on GitHub Pages (task 2.14).
-- 2026-12-21, to the session, four messages one after the other: "sensori di pressione pneumatici sulle estremita' ?" "8x Hx710B ?" "8 mini palloncini di gomma rigida, collegati a un tubo" and "e ogni tubo al suo sensore". They are an idea for [D8](#d8-the-floor-is-felt-through-the-servos), not yet a decision: a small bulb of stiff rubber on each foot and a hose to a pressure sensor on the body. It became [decision 1.16](tasks.md#phase-1-the-users-decisions), open.
+- 2026-12-21, to the session, four messages one after the other: "sensori di pressione pneumatici sulle estremita' ?" "8x Hx710B ?" "8 mini palloncini di gomma rigida, collegati a un tubo" and "e ogni tubo al suo sensore". They are an idea for [D8](#d8-the-floor-is-felt-through-the-feet), not yet a decision: a small bulb of stiff rubber on each foot and a hose to a pressure sensor on the body. It became [decision 1.16](tasks.md#phase-1-the-users-decisions), open.
+- 2026-12-21, to the session: "sono previsti accelerometro e altri sensori di equilibrio ?". The answer was the inertial sensor and the distance sensors of phase 6, and the proposal to fake them in the emulator together with the pressure of the feet. The user: "ok, perfetto, includiamoli nel software da subito. dobbiamo trainare una nostra rete o cosa, per brody ?". Decision 1.16 is answered for the software: tasks 2.18 and 2.19, [D13](#d13-the-senses-are-in-the-software-before-they-are-in-the-hardware), which also answers the second question: no network is trained for the body.
 
 ## What runs where
 
@@ -216,13 +217,15 @@ This section is the overview. The design in detail, piece by piece, is the [emul
 
 **Why.** The usual way such a robot goes wrong is a leg that is 80 mm in the code and 85 mm in the plastic. A command checks that the three agree ([task 2.2](tasks.md#phase-2-core-and-emulator-no-hardware-no-money)).
 
-### D8. The floor is felt through the servos
+### D8. The floor is felt through the feet
 
-**Choice.** A foot knows that it has touched the floor from the load that its servos report. There are no switches in the feet.
+**Choice.** Each foot ends in a small hollow bulb of stiff rubber. A thin hose runs inside the leg to a pressure sensor on the body, one for each foot (a 40 kPa sensor read by an HX710B converter). The controller reads eight pressures: it knows which feet carry weight and how much. The load that the servos report stays as a second, coarser sign of the same thing, and takes over for a foot whose hose leaks.
 
-**The measurement.** It is a claim until [gate B](#the-gates), which counts how many touches are detected and how late. If the gate fails, a switch in each foot comes back as a change of plan.
+**Why.** No wire crosses a joint. A force for each foot gives the point where the weight of the body falls, which is what balance is about; the load of a servo can only say that something pushes back. The bulb also grips the floor.
 
-**Under decision.** The user proposed feet that feel the floor by air pressure ([decision 1.16](tasks.md#phase-1-the-users-decisions)): a small hollow bulb of stiff rubber on each foot, a thin hose along the leg, and on the body one pressure sensor module for each foot (a 40 kPa bridge sensor read by an HX710B converter). No wire crosses a joint, and the controller reads a force for each foot instead of deducing a touch. It would replace the switch as the fallback, or come before it.
+**In the software from the start.** The user decided on 2026-12-21 that these sensors and the inertial sensor enter the software now ([D13](#d13-the-senses-are-in-the-software-before-they-are-in-the-hardware)): the emulator has them before any part is bought.
+
+**The measurement.** It is a claim until [gate B](#the-gates), which counts how many touches are detected and how late, with both signs side by side on the real leg: two sensor modules and an assortment of bulbs go on the test leg, bought with the first purchase on the user's go, like every purchase. The eight real feet are decided on that measurement. If the bulbs fail the gate, the load of the servos stays the only sign and a switch in each foot comes back as a change of plan. What is known and what is an estimate about the parts is in [decision 1.16](tasks.md#phase-1-the-users-decisions).
 
 ### D9. The head is a passenger
 
@@ -251,6 +254,33 @@ This section is the overview. The design in detail, piece by piece, is the [emul
 **Rejected.** Only a physics simulator: it answers the question of the torque, but it does not exercise the bus driver, the faults or the protocol, which is where most bugs of a firmware live. A 3D viewer: it needs a display or a graphics card in CI, it shows less than three flat views with numbers on them, and the picture of a run would no longer be something that a test can check. Waiting for the hardware to write the firmware: the user asked for the opposite ("voglio che iniziamo a lavorare anche senza hardware").
 
 **The claim and its measurement.** The claim is that a run in the emulator predicts the real one. It is checked where the hardware arrives: gate B compares the current and the temperature of one real leg with the emulated ones, gate C puts the real walk next to the emulated one, and what differs goes back into the emulator's parameters (task 4.5). Until then every number that comes out of the emulator is an estimate, and the pages say so.
+
+### D13. The senses are in the software before they are in the hardware
+
+**Choice.** Two senses enter the core and the emulator now: the pressure of the eight feet and the attitude of the body from an inertial sensor. The border between the body and its machine grows by one function, `sense`, which gives the latest readings and their age. The firmware will fill it from the converters and from the inertial sensor; the emulator fills it from its floor.
+
+**What the emulator fakes.**
+
+| Sense | Comes from | Model | Rate | Estimates until the real parts |
+|---|---|---|---|---|
+| Pressure of each foot, eight values | the vertical force of the foot on the floor | the part of the force that the air carries, divided by the area that touches, cut at the 40 kPa of the sensor; noise and a slow drift; a hose can be made to leak, as a fault | 40 samples a second, the eight together | the area that touches (4 cm²), the part that the rubber wall carries (20 %), the noise and the drift |
+| Attitude of the body | the pose of the body on the floor | roll, pitch and yaw, the turn rates, the direction of gravity; noise and a small bias | 100 samples a second | the noise and the bias; the first floor has no dynamics, so the accelerations are those of a slow body until the second floor (task 2.6) |
+
+**What the body does with them.**
+
+1. **Touch.** A foot touches when its pressure passes a threshold above its zero. The zero is taken again at every swing, when the foot is known to be in the air, so a slow leak or a warm hose does not matter.
+2. **Where the weight falls.** The centre of pressure, from the eight readings, goes in the telemetry and in the run, next to the true one of the floor.
+3. **Turned over.** The attitude past 45° for 0.2 s is a fault: the torque is off within 0.5 s.
+4. **Level on a slope.** Standing on a floor inclined by 10°, the body turns its posture slowly until the attitude is within 2° of level.
+5. **A foot that finds no floor** when it should carry is reported as an event. What to do about it is decided with the edges (task 6.3).
+
+Points 3 and 4 are the goals of task 6.4, reached here in the emulator first; 6.4 keeps the real sensor.
+
+**No network to train.** Walking and balance are geometry, fixed gaits, a few thresholds and slow loops. With eight legs the body is stable without a learned policy, and every rule can be read and tested in the emulator. What is learned lives in bro (speech, vision, the brain) and comes already trained. Every sense is written in the run folder, so the runs are the data if a learned part is ever wanted, for example to tell a caress from a push.
+
+**Rejected.** Waiting for the hardware to write the balance: the emulator exists to avoid that. A learned gait: nothing to gain on a flat floor, and it cannot be checked rule by rule.
+
+**The measurement.** In the emulator, the checks of [tasks 2.18 and 2.19](tasks.md#phase-2-core-and-emulator-no-hardware-no-money). On the real leg, gate B.
 
 ## The robot in numbers
 
@@ -433,7 +463,7 @@ One round, on 2026-12-20. The addresses of the sources and the date of each read
 **Confirmed.**
 
 - The servo's bus is one wire, half-duplex, at 1 Mbit/s by default, with numbers from 0 to 253, and the maker's library has one command that writes to all servos and one that reads from all. [D1](#d1-one-controller) holds on paper.
-- The servo reports position, speed, load, voltage, temperature and current. [D8](#d8-the-floor-is-felt-through-the-servos) can be tried.
+- The servo reports position, speed, load, voltage, temperature and current. [D8](#d8-the-floor-is-felt-through-the-feet) can be tried.
 - The 12 V variant has a rated torque of 10 kg·cm, and the servo switches its torque off above 70 °C. The thresholds of the gates come from these two numbers.
 - The ESP32-S3 has three serial ports: two buses and one to spare.
 - A ready-made adapter for this bus exists, with a tri-state buffer and an input for an external microcontroller. [D5](#d5-no-custom-board) holds.
