@@ -20,6 +20,7 @@ ALLOWED = {
     "sinf", "cosf", "tanf", "asinf", "acosf", "atanf", "atan2f", "sqrtf",
     "powf", "expf", "logf", "fabsf", "floorf", "ceilf", "fmodf", "hypotf",
     "roundf", "truncf", "copysignf", "fminf", "fmaxf", "lroundf", "lrintf",
+    "sincos", "sincosf",
     # string and memory
     "memcpy", "memset", "memmove", "memcmp", "strlen",
 }

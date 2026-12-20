@@ -39,6 +39,7 @@ model = "STS3215 12 V"
 size = [45.2, 24.7, 35.0]
 mass = 70.0
 steps_per_turn = 4096
+zero_step = 2048          # position of the servo (0..4095) at joint angle 0; the direction of each joint is servo_sign in [[legs]]
 # Limits from the servo table of docs/hardware.md ("The servo"). Voltage is a conflict there
 # (6 to 12.6 V in one source, 4 to 14 V in the other): the narrower range is kept.
 stall_torque_kgcm = 30.0          # at 12 V, Seeed C047 sheet
@@ -92,6 +93,8 @@ mass = 300.0
 # (1 coxa, 2 femur, 3 tibia): servo 52 is the femur of leg 5.
 # mount = place of the coxa axis; angle = direction of the leg in the horizontal plane,
 # measured from the sideways axis towards the front.
+# servo_sign = direction of the coxa, femur, tibia servos: +1 if a positive joint angle (frame above) raises the
+# servo position. All +1 today: to be set at the first assembly (task 4.2).
 # Buses: the four legs that stand together in the gait with four feet down share a bus.
 
 [[legs]]
@@ -100,6 +103,7 @@ number = 1
 mount = [67.5, 75.0]
 angle = 50.0
 bus = "A"
+servo_sign = [1, 1, 1]
 
 [[legs]]
 name = "R1"
@@ -107,6 +111,7 @@ number = 2
 mount = [67.5, -75.0]
 angle = 50.0
 bus = "B"
+servo_sign = [1, 1, 1]
 
 [[legs]]
 name = "L2"
@@ -114,6 +119,7 @@ number = 3
 mount = [22.5, 75.0]
 angle = 15.0
 bus = "B"
+servo_sign = [1, 1, 1]
 
 [[legs]]
 name = "R2"
@@ -121,6 +127,7 @@ number = 4
 mount = [22.5, -75.0]
 angle = 15.0
 bus = "A"
+servo_sign = [1, 1, 1]
 
 [[legs]]
 name = "L3"
@@ -128,6 +135,7 @@ number = 5
 mount = [-22.5, 75.0]
 angle = -15.0
 bus = "A"
+servo_sign = [1, 1, 1]
 
 [[legs]]
 name = "R3"
@@ -135,6 +143,7 @@ number = 6
 mount = [-22.5, -75.0]
 angle = -15.0
 bus = "B"
+servo_sign = [1, 1, 1]
 
 [[legs]]
 name = "L4"
@@ -142,6 +151,7 @@ number = 7
 mount = [-67.5, 75.0]
 angle = -50.0
 bus = "B"
+servo_sign = [1, 1, 1]
 
 [[legs]]
 name = "R4"
@@ -149,6 +159,7 @@ number = 8
 mount = [-67.5, -75.0]
 angle = -50.0
 bus = "A"
+servo_sign = [1, 1, 1]
 
 # Components: a STARTING LAYOUT for the drawing, decided by task 3.2.
 # at = centre in the body frame (x, y); level = "between" the two plates or "top" of the upper plate.

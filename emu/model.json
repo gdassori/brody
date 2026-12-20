@@ -208,6 +208,11 @@
       ],
       "name": "L1",
       "number": 1,
+      "servo_sign": [
+        1,
+        1,
+        1
+      ],
       "servos": [
         11,
         12,
@@ -223,6 +228,11 @@
       ],
       "name": "R1",
       "number": 2,
+      "servo_sign": [
+        1,
+        1,
+        1
+      ],
       "servos": [
         21,
         22,
@@ -238,6 +248,11 @@
       ],
       "name": "L2",
       "number": 3,
+      "servo_sign": [
+        1,
+        1,
+        1
+      ],
       "servos": [
         31,
         32,
@@ -253,6 +268,11 @@
       ],
       "name": "R2",
       "number": 4,
+      "servo_sign": [
+        1,
+        1,
+        1
+      ],
       "servos": [
         41,
         42,
@@ -268,6 +288,11 @@
       ],
       "name": "L3",
       "number": 5,
+      "servo_sign": [
+        1,
+        1,
+        1
+      ],
       "servos": [
         51,
         52,
@@ -283,6 +308,11 @@
       ],
       "name": "R3",
       "number": 6,
+      "servo_sign": [
+        1,
+        1,
+        1
+      ],
       "servos": [
         61,
         62,
@@ -298,6 +328,11 @@
       ],
       "name": "L4",
       "number": 7,
+      "servo_sign": [
+        1,
+        1,
+        1
+      ],
       "servos": [
         71,
         72,
@@ -313,6 +348,11 @@
       ],
       "name": "R4",
       "number": 8,
+      "servo_sign": [
+        1,
+        1,
+        1
+      ],
       "servos": [
         81,
         82,
@@ -345,7 +385,7 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "747cc702c96cfb09ce110d918bd0c002d14362621230643e983f12e16907dfb8",
+  "params_sha256": "2d15555b550d7d4134f6eabb0a7c5194d20552c7e3c25aa54d3366e0987ae3ae",
   "servo": {
     "ambient_temperature": 25.0,
     "answer_delay_ms": 0.3,
@@ -374,6 +414,7 @@
     "voltage_max": 12.6,
     "voltage_min": 6.0,
     "voltage_nominal": 12.0,
-    "winding_resistance": 4.4
+    "winding_resistance": 4.4,
+    "zero_step": 2048
   }
 }
