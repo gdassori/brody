@@ -39,6 +39,48 @@ model = "STS3215 12 V"
 size = [45.2, 24.7, 35.0]
 mass = 70.0
 steps_per_turn = 4096
+# Limits from the servo table of docs/hardware.md ("The servo"). Voltage is a conflict there
+# (6 to 12.6 V in one source, 4 to 14 V in the other): the narrower range is kept.
+stall_torque_kgcm = 30.0          # at 12 V, Seeed C047 sheet
+rated_torque_kgcm = 10.0          # Seeed C047 sheet
+no_load_speed_s_per_60deg = 0.222 # 45 RPM, Waveshare page
+voltage_nominal = 12.0            # V, the 12 V variant
+voltage_min = 6.0                 # V, Waveshare wiki
+voltage_max = 12.6                # V, Waveshare wiki; a full 3S pack
+current_stall = 2.7               # A, Waveshare page
+current_no_load = 0.2             # A, Waveshare page
+current_idle = 0.03               # A, DFRobot listing
+current_limit = 2.0               # A, over-current protection above 2 A for 2 s (Feetech datasheet C001, docs/hardware.md)
+current_limit_time = 2.0          # s, same row
+overload_fraction = 0.8           # of the locked-rotor torque, for 2 s (Feetech datasheet C001, docs/hardware.md)
+overload_time = 2.0               # s
+temperature_limit = 70.0          # degrees C, torque off above it (Feetech datasheet C001, docs/hardware.md)
+temperature_operating_max = 60.0  # degrees C (Feetech datasheet, docs/hardware.md)
+answer_delay_ms = 0.3             # time a servo waits before it answers: estimate (docs/campaign/design.md, "Time on the bus")
+# Thermal model of one servo: all estimates; the sources give none (design.md says so; gate B measures).
+ambient_temperature = 25.0        # degrees C, estimate
+thermal_capacity = 20.0           # J per K, estimate
+thermal_resistance = 8.0          # K per W to the air, estimate
+winding_resistance = 4.4          # ohm, estimate: 12 V / 2.7 A stall current of docs/hardware.md
+
+[bus]
+baud = 1000000            # bit/s, default of the servo (docs/hardware.md); design.md "Time on the bus"
+bits_per_byte = 10        # estimate: 8N1 serial, one start and one stop bit
+names = ["A", "B"]        # the two buses; which servos are on which is derived from [[legs]].bus
+
+[control]
+period_ms = 20.0          # the control loop (docs/campaign/design.md, "Time on the bus")
+
+# Masses of the rigid parts a centre of mass needs, in grams. They sum, with [head] mass, to the
+# 3,460 g of the mass budget of docs/hardware.md (a test holds the two together).
+# A leg part is its servo ([servo] mass, 70 g) plus its printed part. The budget gives 700 g of
+# printed parts, "eight legs of about 65 g and a body of about 180 g"; the split of 65 g into
+# 15 + 25 + 25 is an estimate. The CAD replaces all of it (task 3.4).
+[mass]
+body = 960.0              # body with what is fixed to it, head not included: battery 400 + controller, hub, converter, sensors, wiring 280 + printed body 180 + screws and inserts 100 (docs/hardware.md)
+coxa = 85.0               # one leg: servo 70 + printed part 15 (estimate)
+femur = 95.0              # one leg: servo 70 + printed part 25 (estimate)
+tibia = 95.0              # one leg: servo 70 + printed part 25 (estimate)
 
 [head]                    # the larger of the two candidate cameras (docs/hardware.md)
 diameter = 74.0

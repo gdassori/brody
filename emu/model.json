@@ -1,0 +1,379 @@
+{
+  "body": {
+    "length": 180.0,
+    "plate_gap": 40.0,
+    "plate_thickness": 3.0,
+    "underside_rest": 0.0,
+    "underside_standing": 60.0,
+    "width": 150.0
+  },
+  "bus": {
+    "baud": 1000000,
+    "bits_per_byte": 10,
+    "names": [
+      "A",
+      "B"
+    ]
+  },
+  "components": [
+    {
+      "at": [
+        30.0,
+        0.0
+      ],
+      "key": "head",
+      "level": "top",
+      "name": "Head: bro's camera",
+      "note": "Not modified. It gets 5 V on a USB cable and a plate to sit on.",
+      "shape": "cylinder",
+      "size": [
+        74.0,
+        74.0,
+        119.0
+      ],
+      "size_from": "maker's wiki, the larger of the two candidate cameras (docs/hardware.md)"
+    },
+    {
+      "at": [
+        0.0,
+        0.0
+      ],
+      "key": "battery",
+      "level": "between",
+      "name": "Battery, 3S",
+      "note": "The heaviest single part: low and in the middle.",
+      "shape": "box",
+      "size": [
+        160.0,
+        45.0,
+        23.0
+      ],
+      "size_from": "placeholder: the size of a 3S 5 Ah pack in a shop listing; the pack is chosen at phase 6"
+    },
+    {
+      "at": [
+        -50.0,
+        0.0
+      ],
+      "key": "hub",
+      "level": "top",
+      "name": "Leg hub",
+      "note": "Main fuse 20 A, main switch, the switch of the servos' power, eight leg ports with a fuse of about 5 A each, two 5 V converters.",
+      "shape": "box",
+      "size": [
+        70.0,
+        90.0,
+        15.0
+      ],
+      "size_from": "placeholder: the board is hand-wired in task 5.3"
+    },
+    {
+      "at": [
+        30.0,
+        56.0
+      ],
+      "key": "controller",
+      "level": "top",
+      "name": "Controller: ESP32-S3",
+      "note": "Runs the legs and talks to the home server over Wi-Fi. A second one is allowed if a measurement asks for it.",
+      "shape": "box",
+      "size": [
+        70.0,
+        28.0,
+        12.0
+      ],
+      "size_from": "placeholder: the size of the board was not read in the sources"
+    },
+    {
+      "at": [
+        53.0,
+        -56.0
+      ],
+      "key": "adapter_a",
+      "level": "top",
+      "name": "Bus adapter A",
+      "note": "Data only, between a serial port of the controller and bus A: legs L1, R2, L3, R4.",
+      "shape": "box",
+      "size": [
+        42.0,
+        33.0,
+        12.0
+      ],
+      "size_from": "placeholder: the size of the board was not read in the sources"
+    },
+    {
+      "at": [
+        8.0,
+        -56.0
+      ],
+      "key": "adapter_b",
+      "level": "top",
+      "name": "Bus adapter B",
+      "note": "Data only, between a serial port of the controller and bus B: legs R1, L2, R3, L4.",
+      "shape": "box",
+      "size": [
+        42.0,
+        33.0,
+        12.0
+      ],
+      "size_from": "placeholder: the size of the board was not read in the sources"
+    }
+  ],
+  "control": {
+    "period_ms": 20.0
+  },
+  "derived": {
+    "buses": {
+      "A": [
+        11,
+        12,
+        13,
+        41,
+        42,
+        43,
+        51,
+        52,
+        53,
+        81,
+        82,
+        83
+      ],
+      "B": [
+        21,
+        22,
+        23,
+        31,
+        32,
+        33,
+        61,
+        62,
+        63,
+        71,
+        72,
+        73
+      ]
+    },
+    "servo_count": 24,
+    "servo_numbers": [
+      11,
+      12,
+      13,
+      21,
+      22,
+      23,
+      31,
+      32,
+      33,
+      41,
+      42,
+      43,
+      51,
+      52,
+      53,
+      61,
+      62,
+      63,
+      71,
+      72,
+      73,
+      81,
+      82,
+      83
+    ]
+  },
+  "head": {
+    "diameter": 74.0,
+    "height": 119.0,
+    "mass": 300.0,
+    "x": 30.0
+  },
+  "leg": {
+    "coxa": 45.0,
+    "femur": 75.0,
+    "femur_axis_height": 80.0,
+    "foot_lift": 30.0,
+    "foot_reach": 135.0,
+    "rest_femur_axis_height": 20.0,
+    "rest_foot_reach": 150.0,
+    "step_length": 50.0,
+    "tibia": 115.0
+  },
+  "legs": [
+    {
+      "angle": 50.0,
+      "bus": "A",
+      "mount": [
+        67.5,
+        75.0
+      ],
+      "name": "L1",
+      "number": 1,
+      "servos": [
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "angle": 50.0,
+      "bus": "B",
+      "mount": [
+        67.5,
+        -75.0
+      ],
+      "name": "R1",
+      "number": 2,
+      "servos": [
+        21,
+        22,
+        23
+      ]
+    },
+    {
+      "angle": 15.0,
+      "bus": "B",
+      "mount": [
+        22.5,
+        75.0
+      ],
+      "name": "L2",
+      "number": 3,
+      "servos": [
+        31,
+        32,
+        33
+      ]
+    },
+    {
+      "angle": 15.0,
+      "bus": "A",
+      "mount": [
+        22.5,
+        -75.0
+      ],
+      "name": "R2",
+      "number": 4,
+      "servos": [
+        41,
+        42,
+        43
+      ]
+    },
+    {
+      "angle": -15.0,
+      "bus": "A",
+      "mount": [
+        -22.5,
+        75.0
+      ],
+      "name": "L3",
+      "number": 5,
+      "servos": [
+        51,
+        52,
+        53
+      ]
+    },
+    {
+      "angle": -15.0,
+      "bus": "B",
+      "mount": [
+        -22.5,
+        -75.0
+      ],
+      "name": "R3",
+      "number": 6,
+      "servos": [
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "angle": -50.0,
+      "bus": "B",
+      "mount": [
+        -67.5,
+        75.0
+      ],
+      "name": "L4",
+      "number": 7,
+      "servos": [
+        71,
+        72,
+        73
+      ]
+    },
+    {
+      "angle": -50.0,
+      "bus": "A",
+      "mount": [
+        -67.5,
+        -75.0
+      ],
+      "name": "R4",
+      "number": 8,
+      "servos": [
+        81,
+        82,
+        83
+      ]
+    }
+  ],
+  "limits": {
+    "coxa": [
+      -35.0,
+      35.0
+    ],
+    "femur": [
+      -60.0,
+      90.0
+    ],
+    "tibia": [
+      -150.0,
+      -20.0
+    ]
+  },
+  "mass": {
+    "body": 960.0,
+    "coxa": 85.0,
+    "femur": 95.0,
+    "tibia": 95.0
+  },
+  "meta": {
+    "date": "2026-12-20",
+    "schema": 1,
+    "status": "starting values, not measured"
+  },
+  "params_sha256": "747cc702c96cfb09ce110d918bd0c002d14362621230643e983f12e16907dfb8",
+  "servo": {
+    "ambient_temperature": 25.0,
+    "answer_delay_ms": 0.3,
+    "current_idle": 0.03,
+    "current_limit": 2.0,
+    "current_limit_time": 2.0,
+    "current_no_load": 0.2,
+    "current_stall": 2.7,
+    "mass": 70.0,
+    "model": "STS3215 12 V",
+    "no_load_speed_s_per_60deg": 0.222,
+    "overload_fraction": 0.8,
+    "overload_time": 2.0,
+    "rated_torque_kgcm": 10.0,
+    "size": [
+      45.2,
+      24.7,
+      35.0
+    ],
+    "stall_torque_kgcm": 30.0,
+    "steps_per_turn": 4096,
+    "temperature_limit": 70.0,
+    "temperature_operating_max": 60.0,
+    "thermal_capacity": 20.0,
+    "thermal_resistance": 8.0,
+    "voltage_max": 12.6,
+    "voltage_min": 6.0,
+    "voltage_nominal": 12.0,
+    "winding_resistance": 4.4
+  }
+}

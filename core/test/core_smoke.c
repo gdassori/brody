@@ -2,10 +2,11 @@
 #include <string.h>
 
 #include "brody/core.h"
+#include "brody/params.h"
 
 int main(void)
 {
-    if (strcmp(brody_core_version(), "0.0.0") != 0) {
+    if (strcmp(brody_core_version(), "0.0.0") != 0 || BRODY_LEG_COUNT != 8) {
         printf("core_smoke: FAIL\n");
         return 1;
     }

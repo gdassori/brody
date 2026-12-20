@@ -11,9 +11,10 @@ export PY
 CHECK_DIRS_BEFORE := core bus body emu tools
 CHECK_DIRS_AFTER := docs
 
-.PHONY: help check venv pytest clean
+.PHONY: help check venv pytest params clean
 help:
 	@echo "make check   run every check (ends with: brody: all checks passed)"
+	@echo "make params  regenerate core/include/brody/params.h and emu/model.json from params/robot.toml"
 	@echo "make venv    create .venv with the pinned requirements"
 	@echo "make clean   remove build/, .venv/ and caches"
 
@@ -27,6 +28,9 @@ $(VENV)/.stamp: requirements.txt .python-version
 
 pytest: venv
 	$(PY) -m pytest -q
+
+params: venv
+	$(PY) tools/gen_params.py
 
 check: venv
 	@set -e; \
