@@ -189,7 +189,7 @@ No code task of this phase starts before decision 1.13. Order of work: 2.1 first
 
 ## Phase 5: the body walks on a cable (second purchase; blocked until gate B and the go of 1.8)
 
-- [ ] 5.1 Firmware skeleton. Depends: 2.5, 1.3. It does not wait for the hardware.
+- [ ] 5.1 Firmware skeleton. Depends: 2.5, 1.3. It does not wait for the hardware. Done in two parts (change of plan of 2026-12-21: one builder for the whole task would not fit in its limit, and the first part answers the opening question of task 2.15). **Part a is in progress** since 2026-12-21 on the branch `task/5.1a-firmware-skeleton`: the ESP-IDF project that links `core/`, `bus/` and `body/`, the control task with the six functions of the machine (the buses and the senses as stubs), the same tests as the PC built for the chip and run in Espressif's QEMU for the ESP32-S3, in CI, and what QEMU can and cannot do for this chip, with the sources. Part b, after it: the Wi-Fi, the server of the body protocol (the codec of task 2.8), the update over the air.
   - What: an ESP-IDF project for the ESP32-S3 that links the core, joins the Wi-Fi, speaks the body protocol and can be updated over the air. It is built in CI.
   - Done-check: `make -C firmware build` produces the image; the CI job is green; the core's tests are the same files that task 2.3 to 2.5 run on the host.
   - Out of scope: the servo bus.
