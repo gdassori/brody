@@ -1,4 +1,5 @@
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -644,46 +645,90 @@ static int test_sit_walking(const rig *base, obs *o)
     return 0;
 }
 
-/* The command changes while walking: reversals and changes of mix at every instant of the cycle. */
+/* The command changes while walking: reversals and changes of mix at every instant of the cycle. The generator
+ * has a fixed width, so that the chip walks the same sequences as the PC (an `unsigned long` is 64 bits on one
+ * and 32 on the other, finding F27). Three seeds, since a sequence meets the hard instants only by chance. */
+static uint32_t rnd(uint32_t *state)
+{
+    *state = *state * 1103515245u + 12345u;
+    return *state >> 16;
+}
+
 static int test_changes(const rig *base, obs *o)
 {
+    static const uint32_t seeds[3] = { 12345u, 2024u, 777u };
     brody_gait_kind kind = base->c.gait.kind;
-    unsigned long seed = 12345u;
     int changes = 0;
-    for (int run = 0; run < 12; run++) {
-        rig r = *base;
-        snprintf(o->label, sizeof o->label, "%s changing command, run %d", kind_name(kind), run);
-        obs_begin(o, &r);
-        for (int k = 0; k < 24; k++) {
-            float f[3];
-            for (int i = 0; i < 3; i++) {
-                seed = seed * 1103515245u + 12345u;
-                int v = (int)((seed >> 16) & 7u);   /* -1, -0.5, 0, 0.5, 1, 1, ... of the limit */
-                f[i] = v < 5 ? (float)(v - 2) * 0.5f : (v == 5 ? 1.0f : -1.0f);
+    for (int si = 0; si < 3; si++) {
+        uint32_t seed = seeds[si];
+        for (int run = 0; run < 8; run++) {
+            rig r = *base;
+            snprintf(o->label, sizeof o->label, "%s changing command, seed %d, run %d", kind_name(kind), si, run);
+            obs_begin(o, &r);
+            for (int k = 0; k < 24; k++) {
+                float f[3];
+                for (int i = 0; i < 3; i++) {
+                    int v = (int)(rnd(&seed) & 7u);   /* -1, -0.5, 0, 0.5, 1, 1, ... of the limit */
+                    f[i] = v < 5 ? (float)(v - 2) * 0.5f : (v == 5 ? 1.0f : -1.0f);
+                }
+                if (run < 4 && k % 2 == 1) {   /* a plain reversal of the last one */
+                    for (int i = 0; i < 3; i++)
+                        f[i] = -f[i];
+                }
+                brody_twist cmd = { f[0] * BRODY_GAIT_MAX_VX_MM_S, f[1] * BRODY_GAIT_MAX_VY_MM_S, f[2] * BRODY_GAIT_MAX_WZ_RAD_S };
+                if (f[0] == 0.0f && f[1] == 0.0f && f[2] == 0.0f)
+                    cmd.vx_mm_s = BRODY_GAIT_MAX_VX_MM_S;
+                CHECK(send_twist(&r, cmd) == BRODY_EVR_ACCEPTED, "%s: refused", o->label);
+                int n = 5 + (int)(rnd(&seed) % (unsigned)(brody_gait_cycle_s(kind) / DT * 1.5f));
+                if (stepo(&r, o, n))
+                    return 1;
+                changes++;
             }
-            if (run < 4 && k % 2 == 1) {   /* a plain reversal of the last one */
-                for (int i = 0; i < 3; i++)
-                    f[i] = -f[i];
-            }
-            brody_twist cmd = { f[0] * BRODY_GAIT_MAX_VX_MM_S, f[1] * BRODY_GAIT_MAX_VY_MM_S, f[2] * BRODY_GAIT_MAX_WZ_RAD_S };
-            if (f[0] == 0.0f && f[1] == 0.0f && f[2] == 0.0f)
-                cmd.vx_mm_s = BRODY_GAIT_MAX_VX_MM_S;
-            CHECK(send_twist(&r, cmd) == BRODY_EVR_ACCEPTED, "%s: refused", o->label);
-            seed = seed * 1103515245u + 12345u;
-            int n = 5 + (int)((seed >> 16) % (unsigned)(brody_gait_cycle_s(kind) / DT * 1.5f));
-            if (stepo(&r, o, n))
-                return 1;
-            changes++;
+            brody_twist zero = { 0.0f, 0.0f, 0.0f };
+            send_twist(&r, zero);
+            int k = 0;
+            while (r.c.state == BRODY_STATE_WALKING && k++ < 1000)
+                if (stepo(&r, o, 1))
+                    return 1;
+            CHECK(r.c.state == BRODY_STATE_STANDING && feet_at_neutral(&r, 0.1), "%s: not at the neutral places at the end", o->label);
         }
-        brody_twist zero = { 0.0f, 0.0f, 0.0f };
-        send_twist(&r, zero);
-        int k = 0;
-        while (r.c.state == BRODY_STATE_WALKING && k++ < 1000)
-            if (stepo(&r, o, 1))
-                return 1;
-        CHECK(r.c.state == BRODY_STATE_STANDING && feet_at_neutral(&r, 0.1), "%s: not at the neutral places at the end", o->label);
     }
     printf("gait: %s: %d changes of the command at random instants (reversals included)\n", kind_name(kind), changes);
+    return 0;
+}
+
+/* The command swings back and forth between a diagonal and its opposite, with a half period from 0.4 to 1 cycle:
+ * the feet are left far from their places at the instants of their lifts, the swings are longer than a step and
+ * the joints would go past their fraction of the servo's speed (finding F27, found with this rhythm). */
+static int test_alternating(const rig *base, obs *o)
+{
+    brody_gait_kind kind = base->c.gait.kind;
+    const float cycle_steps = brody_gait_cycle_s(kind) / DT;
+    int runs = 0;
+    for (int diag = 0; diag < 2; diag++) {
+        for (int i = 0; i < 7; i++) {
+            int half = (int)(cycle_steps * (0.4f + 0.1f * (float)i) + 0.5f);
+            rig r = *base;
+            snprintf(o->label, sizeof o->label, "%s alternating %s, half period %d steps", kind_name(kind), diag ? "forward-right" : "forward-left", half);
+            obs_begin(o, &r);
+            for (int k = 0; k < 10; k++) {
+                float sg = k % 2 ? -1.0f : 1.0f;
+                brody_twist cmd = { sg * BRODY_GAIT_MAX_VX_MM_S, sg * (diag ? -1.0f : 1.0f) * BRODY_GAIT_MAX_VY_MM_S, 0.0f };
+                CHECK(send_twist(&r, cmd) == BRODY_EVR_ACCEPTED, "%s: refused", o->label);
+                if (stepo(&r, o, half))
+                    return 1;
+            }
+            brody_twist zero = { 0.0f, 0.0f, 0.0f };
+            send_twist(&r, zero);
+            int k = 0;
+            while (r.c.state == BRODY_STATE_WALKING && k++ < 1000)
+                if (stepo(&r, o, 1))
+                    return 1;
+            CHECK(r.c.state == BRODY_STATE_STANDING && feet_at_neutral(&r, 0.1), "%s: not at the neutral places at the end", o->label);
+            runs++;
+        }
+    }
+    printf("gait: %s: %d runs of a command that alternates between two diagonals\n", kind_name(kind), runs);
     return 0;
 }
 
@@ -757,6 +802,7 @@ int main(void)
         bad |= test_goals(&base, o);
         o->check_apex = 0;
         bad |= test_changes(&base, o);
+        bad |= test_alternating(&base, o);
         bad |= test_quick(&base, o);
         bad |= test_sit_walking(&base, o);
         if (bad)
