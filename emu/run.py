@@ -156,7 +156,11 @@ def frame_row(i, st, sf=None):
     row = [i * (1000 // runfmt.RATE)]
     x, y, z, yaw, pitch, roll = st.pose
     row += ints([x, y, z], U) + [round(math.degrees(a) * CD) for a in (yaw, pitch, roll)]
-    row += ints(st.corners.reshape(-1), U) + ints(st.head, U) + ints(st.legs.reshape(-1), U)
+    legs = st.legs.copy()
+    for k, down in enumerate(st.touch_feet):    # a foot that carries is drawn where its bulb meets the ground: the give of the foot (a millimetre or more) is not drawn
+        if down:
+            legs[k, 3, 2] = 0.0 if st.foot_ground is None else st.foot_ground[k]
+    row += ints(st.corners.reshape(-1), U) + ints(st.head, U) + ints(legs.reshape(-1), U)
     row += [int(v) for v in st.touch_feet]
     row += ints(st.com, U)
     poly = _clip([(round(px * U), round(py * U)) for px, py in st.support], runfmt.MAX_SUPPORT)
