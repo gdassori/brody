@@ -272,6 +272,115 @@ static brody_twist mean_twist(brody_gait_kind kind, const brody_twist *a, const 
     return m;
 }
 
+/* How near the fastest joint of a foot in the air came, in this period, to the planned fraction of the servo's
+ * speed (1 = at it), seen on the feet before (`o`) and after (`n`) with the body at the standing height. */
+static float swing_speed_ratio(const brody_gait *o, const brody_gait *n, float dt)
+{
+    const float limit = 0.995f * BRODY_POSTURE_JOINT_SPEED_FRACTION * BRODY_SERVO_MAX_SPEED_RAD_S * dt;
+    float worst = 0.0f;
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+        if (o->leg_state[leg] != ST_SWING && n->leg_state[leg] != ST_SWING)
+            continue;
+        brody_vec3 fo = { o->p[leg][0], o->p[leg][1], o->p[leg][2] - BRODY_FEMUR_AXIS_HEIGHT_MM };
+        brody_vec3 fn = { n->p[leg][0], n->p[leg][1], n->p[leg][2] - BRODY_FEMUR_AXIS_HEIGHT_MM };
+        float qo[3], qn[3];
+        brody_kin_status so = brody_leg_ik(leg, &fo, qo), sn = brody_leg_ik(leg, &fn, qn);
+        if ((so != BRODY_KIN_OK && so < BRODY_KIN_COXA_LIMIT) || (sn != BRODY_KIN_OK && sn < BRODY_KIN_COXA_LIMIT))
+            continue;   /* out of reach: the posture refuses it before the joints would move */
+        for (int j = 0; j < 3; j++)
+            worst = fmaxf(worst, fabsf(qn[j] - qo[j]) / limit);
+    }
+    return worst;
+}
+
+/* One control period of `dt` seconds with the swing clock running at `rate` (0 to 1) of the time: the twist
+ * ramps and the body moves in the whole of `dt`; the cycle clock and the profiles of the feet in the air
+ * (the same path, only slower) advance by rate * dt. */
+static void advance(brody_gait *g, float dt, float rate, const brody_twist *planp)
+{
+    const brody_gait_kind kind = g->kind;
+    const brody_twist plan = *planp;
+    const float sdt = rate * dt;
+    ramp(kind, &g->applied, &plan, dt, 1.0f);
+    ramp(kind, &g->ahead, &plan, dt, AHEAD_GAIN);   /* the feet in the air plan for this, not for the raw command */
+
+    /* the cycle clock, and the legs that lift in this period */
+    const float T = brody_gait_swing_s(kind) * g->tscale, cycle = brody_gait_cycle_s(kind) * g->tscale;
+    int wrapped = 0;
+    if (g->walking || g->returning) {
+        float old = g->phase_fresh ? -1.0f : g->phase;
+        float nw = (g->phase_fresh ? 0.0f : g->phase) + sdt / cycle;
+        g->phase_fresh = 0;
+        if (nw >= 1.0f) {
+            nw -= 1.0f;
+            wrapped = 1;
+        }
+        for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+            float s = slot(kind, leg);
+            int crossed = wrapped ? (s > old || s <= nw) : (s > old && s <= nw);
+            if (g->returning && wrapped && s <= nw)
+                crossed = 0;   /* the cycle of the return ends at the clock's turn */
+            if (g->leg_state[leg] == ST_STANCE && crossed && (g->walking || off_neutral(g, leg))) {
+                g->leg_state[leg] = ST_SWING;
+                g->leg_t[leg] = 0.0f;
+                g->tgt_set[leg] = 0;
+            }
+        }
+        g->phase = nw;
+        if (g->returning && wrapped)
+            g->returning = 0;
+    }
+
+    /* the body moves: every foot moves in the frame of the body as a point of the floor does */
+    {
+        float dx, dy, c, s;
+        motion(&g->applied, dt, &dx, &dy, &c, &s);
+        for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+            float x = g->p[leg][0] - dx, y = g->p[leg][1] - dy;
+            g->p[leg][0] = c * x + s * y;
+            g->p[leg][1] = -s * x + c * y;
+            x = g->tgt[leg][0] - dx;
+            y = g->tgt[leg][1] - dy;
+            g->tgt[leg][0] = c * x + s * y;
+            g->tgt[leg][1] = -s * x + c * y;
+        }
+    }
+
+    /* the feet in the air: a step of the profile, towards the place where the stance will be centred */
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+        if (g->leg_state[leg] != ST_SWING)
+            continue;
+        float t0 = g->leg_t[leg], t1 = t0 + sdt;
+        int last = t1 >= T - 1e-6f;
+        float rem = last ? 0.0f : T - t1;
+        float tau = rem + 0.5f * stance_s(kind);
+        if (!g->tgt_set[leg] || t1 < FREEZE_U * T) {
+            float dx, dy, c, s, nx, ny;
+            brody_twist mean = mean_twist(kind, &g->applied, &g->ahead, tau);
+            motion(&mean, tau, &dx, &dy, &c, &s);
+            neutral(leg, &nx, &ny);
+            g->tgt[leg][0] = dx + c * nx - s * ny;
+            g->tgt[leg][1] = dy + s * nx + c * ny;
+            g->tgt_set[leg] = 1;
+        }
+        float lx = g->tgt[leg][0], ly = g->tgt[leg][1];
+        if (last) {
+            g->p[leg][0] = lx;
+            g->p[leg][1] = ly;
+            g->p[leg][2] = 0.0f;
+            g->leg_state[leg] = ST_STANCE;
+            g->leg_t[leg] = 0.0f;
+        } else {
+            float s0 = ease(t0 / T, RAMP), s1 = ease(t1 / T, RAMP);
+            float f = (s1 - s0) / (1.0f - s0);
+            g->p[leg][0] += f * (lx - g->p[leg][0]);
+            g->p[leg][1] += f * (ly - g->p[leg][1]);
+            g->p[leg][2] = lift_of(t1 / T);
+            g->leg_t[leg] = t1;
+        }
+    }
+}
+
 int brody_gait_step(brody_gait *g, float dt, const brody_twist *cmd_in, brody_vec3 feet[BRODY_LEG_COUNT])
 {
     if (!(dt > 0.0f) || !isfinite(dt))
@@ -318,84 +427,20 @@ int brody_gait_step(brody_gait *g, float dt, const brody_twist *cmd_in, brody_ve
     if (g->walking && !nz)
         g->walking = 0;   /* wind down: the steps that are begun finish, the body slows, then the return */
     const brody_twist plan = g->walking ? cmd : (brody_twist){ 0.0f, 0.0f, 0.0f };
-    ramp(kind, &g->applied, &plan, dt, 1.0f);
-    ramp(kind, &g->ahead, &plan, dt, AHEAD_GAIN);   /* the feet in the air plan for this, not for the raw command */
 
-    /* the cycle clock, and the legs that lift in this period */
-    const float T = brody_gait_swing_s(kind) * g->tscale, cycle = brody_gait_cycle_s(kind) * g->tscale;
-    int wrapped = 0;
-    if (g->walking || g->returning) {
-        float old = g->phase_fresh ? -1.0f : g->phase;
-        float nw = (g->phase_fresh ? 0.0f : g->phase) + dt / cycle;
-        g->phase_fresh = 0;
-        if (nw >= 1.0f) {
-            nw -= 1.0f;
-            wrapped = 1;
-        }
-        for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
-            float s = slot(kind, leg);
-            int crossed = wrapped ? (s > old || s <= nw) : (s > old && s <= nw);
-            if (g->returning && wrapped && s <= nw)
-                crossed = 0;   /* the cycle of the return ends at the clock's turn */
-            if (g->leg_state[leg] == ST_STANCE && crossed && (g->walking || off_neutral(g, leg))) {
-                g->leg_state[leg] = ST_SWING;
-                g->leg_t[leg] = 0.0f;
-                g->tgt_set[leg] = 0;
-            }
-        }
-        g->phase = nw;
-        if (g->returning && wrapped)
-            g->returning = 0;
+    /* The swings are paced so that no joint passes its planned speed: the step is tried at the full rate of the
+     * swing clock and, if a joint of a foot in the air would go too fast, again at a rate low enough for it. */
+    brody_gait trial;
+    float rate = 1.0f;
+    for (int attempt = 0;; attempt++) {
+        trial = *g;
+        advance(&trial, dt, rate, &plan);
+        float ratio = swing_speed_ratio(g, &trial, dt);
+        if (ratio <= 1.0f || rate == 0.0f)
+            break;
+        rate = attempt < 7 ? rate * fminf(0.95f, 0.98f / ratio) : 0.0f;
     }
-
-    /* the body moves: every foot moves in the frame of the body as a point of the floor does */
-    {
-        float dx, dy, c, s;
-        motion(&g->applied, dt, &dx, &dy, &c, &s);
-        for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
-            float x = g->p[leg][0] - dx, y = g->p[leg][1] - dy;
-            g->p[leg][0] = c * x + s * y;
-            g->p[leg][1] = -s * x + c * y;
-            x = g->tgt[leg][0] - dx;
-            y = g->tgt[leg][1] - dy;
-            g->tgt[leg][0] = c * x + s * y;
-            g->tgt[leg][1] = -s * x + c * y;
-        }
-    }
-
-    /* the feet in the air: a step of the profile, towards the place where the stance will be centred */
-    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
-        if (g->leg_state[leg] != ST_SWING)
-            continue;
-        float t0 = g->leg_t[leg], t1 = t0 + dt;
-        int last = t1 >= T - 1e-6f;
-        float rem = last ? 0.0f : T - t1;
-        float tau = rem + 0.5f * stance_s(kind);
-        if (!g->tgt_set[leg] || t1 < FREEZE_U * T) {
-            float dx, dy, c, s, nx, ny;
-            brody_twist mean = mean_twist(kind, &g->applied, &g->ahead, tau);
-            motion(&mean, tau, &dx, &dy, &c, &s);
-            neutral(leg, &nx, &ny);
-            g->tgt[leg][0] = dx + c * nx - s * ny;
-            g->tgt[leg][1] = dy + s * nx + c * ny;
-            g->tgt_set[leg] = 1;
-        }
-        float lx = g->tgt[leg][0], ly = g->tgt[leg][1];
-        if (last) {
-            g->p[leg][0] = lx;
-            g->p[leg][1] = ly;
-            g->p[leg][2] = 0.0f;
-            g->leg_state[leg] = ST_STANCE;
-            g->leg_t[leg] = 0.0f;
-        } else {
-            float s0 = ease(t0 / T, RAMP), s1 = ease(t1 / T, RAMP);
-            float f = (s1 - s0) / (1.0f - s0);
-            g->p[leg][0] += f * (lx - g->p[leg][0]);
-            g->p[leg][1] += f * (ly - g->p[leg][1]);
-            g->p[leg][2] = lift_of(t1 / T);
-            g->leg_t[leg] = t1;
-        }
-    }
+    *g = trial;
     write_feet(g, feet);
     return 0;
 }
