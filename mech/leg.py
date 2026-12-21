@@ -8,6 +8,7 @@ Reads params/robot.toml (lengths, travel, masses) and mech/dims.toml (the mechan
 parts.py; the checks are in check.py, which uses the functions below.
 """
 import argparse
+import tomllib
 import warnings
 import json
 import math
@@ -32,9 +33,18 @@ PRINTED = ["coxa_bracket", "cover_femur", "femur_link", "cover_tibia", "tibia", 
 BOUGHT = ["femur_servo", "femur_horn", "tibia_servo", "tibia_horn"]
 # task 3.5: stub_cap is printed once (the hip instance); the knee instance (stub_cap_tibia) is the same shape,
 # translated, added only to the moving-parts/overlap system (Built.solids()), not to the report or the exports.
-GROUP_FEMUR = {"femur_link", "cover_tibia", "tibia_servo", "femur_horn", "tibia", "foot", "tibia_horn",
-               "stub_cap", "stub_cap_tibia"}
-GROUP_TIBIA = {"tibia", "foot", "tibia_horn", "stub_cap_tibia"}
+#
+# The three groups of solids that move as one piece, written once, from how the parts are screwed together:
+#   coxa:  the coxa bracket (on the coxa horn), its cover, the femur servo (in the bracket) and the body keep-out;
+#   femur: the femur link (on the femur horn, with the hip's stub_cap in its arm B), the femur horn, the cover of
+#          the link's ring and the tibia servo (in the ring);
+#   tibia: the tibia (on the tibia horn, with the knee's stub_cap in its arm B), the foot, the bulb, the tibia horn.
+# Two solids in different groups move relative to each other (across a joint); two in one group do not.
+GROUP_COXA = {"coxa_bracket", "cover_femur", "femur_servo", "body"}
+GROUP_FEMUR = {"femur_link", "cover_tibia", "tibia_servo", "femur_horn", "stub_cap"}
+GROUP_TIBIA = {"tibia", "foot", "bulb", "tibia_horn", "stub_cap_tibia"}
+GROUP_OF = {n: g for g, names in (("coxa", GROUP_COXA), ("femur", GROUP_FEMUR), ("tibia", GROUP_TIBIA)) for n in names}
+MOVE_WITH_FEMUR = GROUP_FEMUR | GROUP_TIBIA
 
 
 # ------------------------------------------------------------------ building
@@ -73,9 +83,9 @@ def pose_solids(b, femur, tibia, coxa=0.0):
             out[n] = s
             continue
         sh = s
-        if n in GROUP_TIBIA or n == "bulb":
+        if n in GROUP_TIBIA:
             sh = _rot(sh, (b.leg.tx, 0, 0), tibia)
-        if n in GROUP_FEMUR or n == "bulb":
+        if n in MOVE_WITH_FEMUR:
             sh = _rot(sh, (b.leg.fx, 0, 0), femur)
         if coxa:
             sh = sh.rotate(V(0, 0, 0), V(0, 0, 1), coxa)
@@ -279,32 +289,63 @@ def overlaps(b, femur, tibia, coxa=0.0, only=None):
     return out
 
 
-CLOSE_MM = 3.0
+GAP_MM = 1.0        # across a joint, two solids that move relative to each other stay at least this far apart
+TIBIA_STEP = 5.0    # degrees, the grid of the tibia in the travel table and in the commanded check
+
+# Pairs across a joint that sit against each other by design, at the axis, whatever the angle: they are tested for
+# overlap but not for the gap. Anything else across a joint has to keep GAP_MM.
+JOINT_FIT = {
+    frozenset(p): why for p, why in [
+        (("femur_servo", "stub_cap"), "the hip's stub_cap holds the servo's idler stub, 0.3 mm clearance"),
+        (("tibia_servo", "stub_cap_tibia"), "the knee's stub_cap holds the servo's idler stub, 0.3 mm clearance"),
+        (("coxa_bracket", "femur_horn"), "the femur horn turns against the outer face of the bracket's wall"),
+        (("femur_link", "tibia_horn"), "the tibia horn turns against the outer face of the ring's wall"),
+    ]
+}
 
 
 def _grid(lo, hi, step):
-    n = int(round((hi - lo) / step))
+    n = max(int(round((hi - lo) / step)), 1)
     return [round(lo + i * (hi - lo) / n, 2) for i in range(n + 1)]
 
 
-def close_pairs(b, femur, tibia, close_mm=CLOSE_MM):
-    """Pairs of solids of the leg (its printed and bought parts, the bulb, and the body keep-out as a whole,
-    not separated into the coxa servo and the plate) that overlap by more than OVERLAP_MM3, or whose solids come
-    closer than close_mm, at a pose (coxa 0); each as [a, b, 'overlap'|'close', value]. A bounding-box prefilter
-    (the true lower bound on the distance between two boxes) skips any pair that cannot be this close."""
+def commanded_table():
+    """The tibia range that the software commands by femur band (mech/commanded.toml, widened by 3 degrees):
+    a list of (femur_lo, femur_hi, tibia_lo, tibia_hi)."""
+    with open(HERE / "commanded.toml", "rb") as f:
+        data = tomllib.load(f)
+    return [(r["femur"][0], r["femur"][1], r["tibia"][0], r["tibia"][1]) for r in data["band"]]
+
+
+def commanded_at(femur):
+    """The tibia range to be free at a femur angle: the widest of the bands that contain it, or None outside them."""
+    rows = [r for r in commanded_table() if r[0] - 1e-9 <= femur <= r[1] + 1e-9]
+    return (min(r[2] for r in rows), max(r[3] for r in rows)) if rows else None
+
+
+def scan_pose(b, femur, tibia):
+    """Every pair of solids of the leg in different groups (across a joint) at a pose, coxa 0, that overlaps by more
+    than OVERLAP_MM3 or, if not a JOINT_FIT, comes closer than GAP_MM; each as [a, b, 'overlap'|'close', value].
+    BY_DESIGN pairs (a horn on its own servo's shaft, the bulb in the foot) are the one thing left out. The bounding
+    boxes decide first (the gap between two boxes is a lower bound on the gap between the solids). Memoised."""
+    key = (round(femur, 3), round(tibia, 3))
+    cache = b.__dict__.setdefault("_scan", {})
+    if key in cache:
+        return cache[key]
     sol = pose_solids(b, femur, tibia)
     names = sorted(sol)
     bbs = {n: sol[n].BoundingBox() for n in names}
     out = []
     for i, a in enumerate(names):
         for c in names[i + 1:]:
-            if frozenset((a, c)) in BY_DESIGN:
+            if GROUP_OF[a] == GROUP_OF[c] or frozenset((a, c)) in BY_DESIGN:
                 continue
             A, B = bbs[a], bbs[c]
+            fit = frozenset((a, c)) in JOINT_FIT
             gx = max(A.xmin - B.xmax, B.xmin - A.xmax, 0.0)
             gy = max(A.ymin - B.ymax, B.ymin - A.ymax, 0.0)
             gz = max(A.zmin - B.zmax, B.zmin - A.zmax, 0.0)
-            if math.sqrt(gx * gx + gy * gy + gz * gz) > close_mm:
+            if math.sqrt(gx * gx + gy * gy + gz * gz) >= (0.0 if fit else GAP_MM) + 1e-9:
                 continue
             try:
                 v = sol[a].intersect(sol[c]).Volume()
@@ -312,56 +353,69 @@ def close_pairs(b, femur, tibia, close_mm=CLOSE_MM):
                 v = float("inf")
             if v > OVERLAP_MM3:
                 out.append([a, c, "overlap", round(v, 1)])
-                continue
-            dist = sol[a].distance(sol[c])
-            if dist < close_mm:
-                out.append([a, c, "close", round(dist, 2)])
+            elif not fit:
+                dist = sol[a].distance(sol[c])
+                if dist < GAP_MM:
+                    out.append([a, c, "close", round(dist, 2)])
+    cache[key] = out
     return out
 
 
-def travel_table(b, step=15.0):
-    """Finding F13: over the travel of params/robot.toml (femur and tibia limits, coxa 0), on a grid of `step`
-    degrees, for each femur angle the smallest (most negative) tibia angle that is free of overlap and of the
-    3 mm closeness test, plus every blocked pose and the pair that blocks it. The body keep-out here is the coxa
-    servo and its plate together (not separated); see mech/README.md.
+def _fmt_pairs(pairs):
+    return sorted({"%s/%s" % (p[0], p[1]) for p in pairs})
 
-    A pair that is within the 3 mm test (or overlapping) at EVERY pose of the grid is a fixed clearance of the
-    design (typically a part close to its own servo's housing, which is as close at every angle the servo can
-    turn to), not a travel-dependent risk: it would make every femur angle show no free tibia angle at all,
-    hiding the travel-dependent pairs the table is for. Such pairs are reported once, apart, as `always_close`,
-    and left out of `by_femur` and `blocked` (which stay about pairs that only touch or come close at some poses).
-    Memoised like travel_status."""
+
+def travel_table(b, step=15.0):
+    """The travel of params/robot.toml (femur and tibia limits, coxa 0), the femur on a grid of `step` degrees and the
+    tibia on one of TIBIA_STEP: for each femur angle the contiguous run of free tibia angles (no overlap, and at
+    least GAP_MM between any two solids on different sides of a joint, scan_pose) that holds the middle of what the
+    software commands there (mech/commanded.toml), or the longest run where nothing is commanded; the pairs that
+    stop it at each end; and the margin of that run to the commanded range, in degrees (smallest of the two ends).
+    No pair across a joint is left out: the JOINT_FIT pairs are in the overlap test, the others in both. Pairs
+    inside one group are not in the table. The body keep-out is the coxa servo and its plate together. Memoised."""
     if not hasattr(b, "_travel_table"):
         d = b.d
         fs = _grid(d.limits["femur"][0], d.limits["femur"][1], step)
-        ts = _grid(d.limits["tibia"][0], d.limits["tibia"][1], step)
-        raw = {}
-        seen = {}
+        ts = _grid(d.limits["tibia"][0], d.limits["tibia"][1], TIBIA_STEP)
+        by_femur = []
         for f in fs:
+            pairs_at = {t: scan_pose(b, f, t) for t in ts}
+            runs, cur = [], []
             for t in ts:
-                pairs = close_pairs(b, f, t)
-                raw[(f, t)] = pairs
-                for a, c, kind, v in pairs:
-                    seen.setdefault(frozenset((a, c)), []).append(v if kind == "close" else 0.0)
-        n_poses = len(fs) * len(ts)
-        always = {pair: vals for pair, vals in seen.items() if len(vals) == n_poses}
-        always_close = [{"pair": sorted(pair), "min_mm": round(min(vals), 2), "max_mm": round(max(vals), 2)}
-                         for pair, vals in sorted(always.items(), key=lambda kv: sorted(kv[0]))]
-        by_femur, blocked = [], []
-        for f in fs:
-            free = None
-            for t in ts:
-                pairs = [p for p in raw[(f, t)] if frozenset((p[0], p[1])) not in always]
-                if pairs:
-                    blocked.append({"femur_deg": f, "tibia_deg": t, "pairs": pairs})
-                elif free is None:
-                    free = t      # ts is ascending, so the first free one is the smallest
-            by_femur.append({"femur_deg": f, "min_free_tibia_deg": free})
+                if pairs_at[t]:
+                    if cur:
+                        runs.append(cur)
+                    cur = []
+                else:
+                    cur.append(t)
+            if cur:
+                runs.append(cur)
+            cmd = commanded_at(f)
+            if cmd:
+                mid = (cmd[0] + cmd[1]) / 2
+                run = next((r for r in runs if r[0] <= mid <= r[-1]), None)
+            else:
+                run = max(runs, key=len) if runs else None
+            row = {"femur_deg": f, "free_tibia_deg": None, "commanded_tibia_deg": list(cmd) if cmd else None,
+                   "margin_deg": None, "stopped_below_by": [], "stopped_above_by": []}
+            if run:
+                row["free_tibia_deg"] = [run[0], run[-1]]
+                if run[0] > ts[0]:
+                    row["stopped_below_by"] = _fmt_pairs(pairs_at[ts[ts.index(run[0]) - 1]])
+                if run[-1] < ts[-1]:
+                    row["stopped_above_by"] = _fmt_pairs(pairs_at[ts[ts.index(run[-1]) + 1]])
+                if cmd:
+                    row["margin_deg"] = round(min(cmd[0] - run[0], run[-1] - cmd[1]), 2)
+            elif cmd:
+                row["margin_deg"] = None
+            by_femur.append(row)
         b._travel_table = {
-            "step_deg": step, "close_mm": CLOSE_MM, "by_femur": by_femur, "blocked": blocked,
-            "always_close": always_close,
-            "note": "the body keep-out is the coxa servo and its plate together, not separated; always_close "
-                    "pairs are left out of by_femur and blocked (see the docstring of travel_table in leg.py)",
+            "step_deg": step, "tibia_step_deg": TIBIA_STEP, "gap_mm": GAP_MM,
+            "by_femur": by_femur,
+            "joint_fit": [{"pair": sorted(p), "why": why} for p, why in sorted(JOINT_FIT.items(), key=lambda kv: sorted(kv[0]))],
+            "note": "free = no overlap and at least gap_mm between two solids on different sides of a joint; the pairs "
+                    "in joint_fit sit against each other by design and are in the overlap test only; the body keep-out "
+                    "is the coxa servo and its plate together, not separated",
         }
     return b._travel_table
 
@@ -739,13 +793,13 @@ def svg_close(a, b, tol=0.25):
 
 
 # ------------------------------------------------------------------ main
-def main(argv=None):
+def main(argv=None, built=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="exit 0 if the committed report and drawing are up to date")
     ap.add_argument("--no-export", action="store_true", help="write only the report and the drawing")
     ap.add_argument("--out-only", action="store_true", help="write only the files in mech/out (for the check)")
     a = ap.parse_args(argv)
-    b = Built()
+    b = built or Built()
     if a.out_only:
         export(b)
         print("mech: wrote the files in %s" % OUT.relative_to(ROOT))

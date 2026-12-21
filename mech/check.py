@@ -8,7 +8,8 @@
   3. every part fits 180 x 180 x 180 mm in its printing orientation and has its mass in report.json;
   4. the distances between the joint axes in the parts equal params/robot.toml within 0.05 mm;
   5. each servo fits its pocket with the clearance of dims.toml;
-  6. no two parts of the leg overlap at the standing pose, at the rest pose and at the corners and edges of the travel;
+  6. no two parts of the leg overlap at the standing pose, at the rest pose and at the corners and edges of the travel,
+     except the leg against the body keep-out and the foot or the tibia against the hip outside the commanded table (notes);
   7. the foot holds each of the three bulbs; the point of the foot is at the tibia length;
   8. the hose: the bores exist, no bend is tighter than the hose allows, the soft pieces are clear of the parts.
   9. (task 3.5) the leg, standing and at rest with the coxa at 0, is at most dims.toml's print.leg_width_max across the
@@ -17,8 +18,12 @@
  10. (task 3.5) the point of the foot (measured from the bulb solid) is on the plane within 0.1 mm;
  11. (task 3.5) each of the femur and tibia joints has material on the horn side beyond the servo, and its stub_cap
      surrounds the idler stub with the servo clearance and no overlap;
- 12. (task 3.5, finding F13) the travel table (mech/report.json travel_table) is printed as notes: not a pass/fail
-     check (the cut of the travel is decided later), only the blocked poses and the always-close pairs, honestly.
+ 12. (task 3.5, finding F13) the travel table (mech/report.json travel_table): for each femur angle the free tibia
+     range (no overlap, 1 mm across a joint) and its margin to the commanded table, printed as notes, and the one
+     pass/fail line that it agrees with check 13;
+ 13. (task 3.5, second attempt) the leg can do what the software commands: over every band of mech/commanded.toml, at
+     coxa 0, no two solids overlap and no two solids on different sides of a joint (groups in leg.py) are closer
+     than 1 mm.
 """
 import json
 import math
@@ -80,7 +85,7 @@ def main():
 
     # 1. not stale
     try:
-        ok(L.main(["--check"]) == 0, "report.json and leg-cad.svg are up to date")
+        ok(L.main(["--check"], built=b) == 0, "report.json and leg-cad.svg are up to date")
     except Exception as e:  # a dimension that the drawing cannot cope with is a failure, not a crash
         ok(False, "report.json and leg-cad.svg can be made", "%s: %s" % (type(e).__name__, e))
 
@@ -171,46 +176,69 @@ def main():
            "the %s joint's stub_cap surrounds the idler stub with the clearance %g and no overlap" % (joint, c),
            "overlap %.3f mm3, smallest gap %.3f" % (inter, dist))
 
-    # 6. no overlaps
+    # 6. no overlaps. Any overlap of two parts of the leg at a named pose fails. Only two kinds of overlap are notes,
+    # each listed with its reason: the leg against the body keep-out (a pose the body forbids, task 3.3 cuts it), and
+    # the foot, the bulb or the tibia against the hip (coxa bracket, its cover, the femur servo) at a pose outside what
+    # the software commands (mech/commanded.toml). Inside the commanded table nothing is excused (check 13).
+    hip = {"coxa_bracket", "cover_femur", "femur_servo"}
+    reach = {"foot", "bulb", "tibia"}
     for name, st in L.travel_status(b).items():
         f, t = st["femur_deg"], st["tibia_deg"]
-        legp, body = st["leg_overlaps"], st["body_overlaps"]
-        if body:
-            # a pose the body forbids (the foot or the bulb goes up into the plate): not a pose of the leg. It is
-            # reported with what the leg's own parts do there, so that nothing is hidden.
-            print("note  %s (femur %.1f, tibia %.1f): not a pose of the leg, it goes into the body keep-out: %s; "
-                  "leg parts touching there, not counted: %s" % (name, f, t, body, legp))
-            continue
-        if legp and name not in ("standing", "rest"):
-            # task 3.5: the tibia servo is turned on its side so its housing clears the strut (design I), which
-            # makes the knee's inner holder (the ring) taller than the hip's own outer arms; very close to the
-            # ends of the tibia's travel (-150, -20 in params/robot.toml) the fork's own arms graze the ring, and
-            # at the most extended poses the foot swings close to the hip. Not fixed here (both ends of a
-            # corner/edge pose, never standing or rest): a smaller or differently shaped ring, or a cut travel
-            # (as the body keep-out already cuts corner1), is left to the next worker on this leg.
-            print("note  %s (femur %.1f, tibia %.1f): known clearance issue at this travel extreme, not fixed in "
-                  "task 3.5 (see mech/README.md): %s" % (name, f, t, legp))
-            continue
-        ok(not legp, "no overlap at %s (femur %.1f, tibia %.1f)" % (name, f, t), ", ".join("%s/%s %.1f mm3" % tuple(p) for p in legp))
+        cmd = L.commanded_at(f)
+        commanded = cmd is not None and cmd[0] <= t <= cmd[1]
+        if st["body_overlaps"]:
+            print("note  %s (femur %.1f, tibia %.1f): the leg meets the body keep-out (%s), a pose the body forbids"
+                  % (name, f, t, ", ".join("%s/%s %.1f mm3" % tuple(p) for p in st["body_overlaps"])))
+        fails, notes = [], []
+        for p in st["leg_overlaps"]:
+            if not commanded and ((p[0] in hip and p[1] in reach) or (p[1] in hip and p[0] in reach)):
+                notes.append(p)
+            else:
+                fails.append(p)
+        if notes:
+            print("note  %s (femur %.1f, tibia %.1f): the foot or the tibia meets the hip, a pose outside what the "
+                  "software commands (mech/commanded.toml): %s" % (name, f, t, ", ".join("%s/%s %.1f mm3" % tuple(p) for p in notes)))
+        ok(not fails, "no overlap at %s (femur %.1f, tibia %.1f)" % (name, f, t), ", ".join("%s/%s %.1f mm3" % tuple(p) for p in fails))
 
-    # 12. (task 3.5, finding F13) the travel table, as notes only (not a pass/fail check)
+    # 13. (task 3.5, second attempt) the leg can do what the software commands: at coxa 0, on a grid of 5 degrees in
+    # the tibia (and at both ends) over each band of mech/commanded.toml, at the two ends and the middle of the band's
+    # femur angles, no two solids overlap and no two solids on different sides of a joint (the groups of leg.py) come
+    # closer than 1 mm. Pairs inside one group are not tested here.
+    print("note  the commanded table (mech/commanded.toml, widened by 3 degrees): femur band -> tibia range")
+    for lo, hi, tlo, thi in L.commanded_table():
+        bad, n = {}, 0
+        for fe in (lo, (lo + hi) / 2, hi):
+            ts = sorted({round(tlo + k * L.TIBIA_STEP, 3) for k in range(int((thi - tlo) // L.TIBIA_STEP) + 1)} | {tlo, thi})
+            for te in ts:
+                n += 1
+                for pr in L.scan_pose(b, fe, te):
+                    bad.setdefault("%s/%s" % (pr[0], pr[1]), []).append((fe, te, pr[2], pr[3]))
+        detail = "; ".join("%s at %d poses, first femur %.1f tibia %.1f (%s %s)" % (k, len(v), v[0][0], v[0][1], v[0][2], v[0][3])
+                           for k, v in sorted(bad.items()))
+        ok(not bad, "the leg turns through femur %g..%g, tibia %.1f..%.1f (%d poses) with no overlap and every gap >= %g mm"
+           % (lo, hi, tlo, thi, n, L.GAP_MM), detail)
+
+    # 12. (task 3.5, finding F13) the travel table over the whole travel of params/robot.toml, informational: where
+    # the leg is free (no overlap, at least 1 mm across a joint) and by how much that holds the commanded table
     tt = L.travel_table(b)
-    print("note  travel table (femur/tibia, step %g deg, coxa 0): smallest free tibia angle by femur angle, "
-          "where free means no overlap and no part closer than %g mm" % (tt["step_deg"], tt["close_mm"]))
+    print("note  travel table (coxa 0, femur step %g, tibia step %g degrees): the run of free tibia angles by femur angle, "
+          "free = no overlap and %g mm across a joint; margin = smallest distance in degrees from that run's ends to "
+          "the commanded range" % (tt["step_deg"], tt["tibia_step_deg"], tt["gap_mm"]))
     for row in tt["by_femur"]:
-        free = "%.1f" % row["min_free_tibia_deg"] if row["min_free_tibia_deg"] is not None else "none free on this grid"
-        print("note    femur %+6.1f: smallest free tibia %s" % (row["femur_deg"], free))
-    if tt["always_close"]:
-        print("note  pairs within %g mm (or overlapping) at every pose of the grid, a fixed clearance of the design, "
-              "not a travel-dependent risk, so left out of the table above:" % tt["close_mm"])
-        for a in tt["always_close"]:
-            print("note    %s / %s: %.2f to %.2f mm" % (a["pair"][0], a["pair"][1], a["min_mm"], a["max_mm"]))
-    if tt["blocked"]:
-        print("note  %d poses on the grid are blocked by a travel-dependent pair:" % len(tt["blocked"]))
-        for row in tt["blocked"]:
-            print("note    femur %+6.1f, tibia %+6.1f: %s" % (
-                row["femur_deg"], row["tibia_deg"],
-                ", ".join("%s/%s %s %s" % (p[0], p[1], p[2], p[3]) for p in row["pairs"])))
+        fr = row["free_tibia_deg"]
+        print("note    femur %+6.1f: free tibia %s, commanded %s, margin %s%s%s" % (
+            row["femur_deg"], "%.1f .. %.1f" % tuple(fr) if fr else "none",
+            "%.1f .. %.1f" % tuple(row["commanded_tibia_deg"]) if row["commanded_tibia_deg"] else "-",
+            "%.1f" % row["margin_deg"] if row["margin_deg"] is not None else "-",
+            ("; below: " + ", ".join(row["stopped_below_by"])) if row["stopped_below_by"] else "",
+            ("; above: " + ", ".join(row["stopped_above_by"])) if row["stopped_above_by"] else ""))
+    ms = [r["margin_deg"] for r in tt["by_femur"] if r["margin_deg"] is not None]
+    ok(all(r["free_tibia_deg"] for r in tt["by_femur"] if r["commanded_tibia_deg"]) and (not ms or min(ms) >= 0.0),
+       "the travel table agrees with the commanded check: every commanded range is inside a free run",
+       "smallest margin %s deg" % (("%.1f" % min(ms)) if ms else "-"))
+    print("note  pairs across a joint that sit against each other by design (overlap test only, no gap test):")
+    for j in tt["joint_fit"]:
+        print("note    %s / %s: %s" % (j["pair"][0], j["pair"][1], j["why"]))
 
     # 7. the foot and the bulbs
     over_min, over_max = d("foot.barb_over_min"), d("foot.barb_over_max")

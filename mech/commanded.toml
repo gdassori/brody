@@ -1,0 +1,40 @@
+# The joint angles that the software commands, and what the leg has to be able to do (task 3.5, second attempt).
+#
+# Measured on 2026-12-21 with main at 10332ec: the traces of the eleven scenarios of the emulator (make -C emu runs),
+# femur and tibia of every leg in the body frame, by tools/commanded-angles.py; the tibia is the angle of the tibia
+# from the line of the femur (negative = folded down), taken over each band of femur angle. The table below is that
+# range widened by 3 degrees at both ends of the tibia range (not of the femur band). check.py walks it at coxa 0.
+#
+#   femur band   measured tibia
+#    0 to  20    -101.8 ..  -63.0
+#   20 to  30    -125.7 ..  -44.9
+#   30 to  40    -130.2 ..  -63.0
+#   40 to  50    -133.2 ..  -80.9
+#   50 to  60    -134.2 ..  -92.3
+#   60 to  90    -128.7 .. -109.7
+#
+# Walking folds the tibia to -133, sitting passes femur 88 with tibia -128.6, freeing a stuck leg opens the tibia to -45.
+
+[[band]]
+femur = [0.0, 20.0]
+tibia = [-104.8, -60.0]
+
+[[band]]
+femur = [20.0, 30.0]
+tibia = [-128.7, -41.9]
+
+[[band]]
+femur = [30.0, 40.0]
+tibia = [-133.2, -60.0]
+
+[[band]]
+femur = [40.0, 50.0]
+tibia = [-136.2, -77.9]
+
+[[band]]
+femur = [50.0, 60.0]
+tibia = [-137.2, -89.3]
+
+[[band]]
+femur = [60.0, 90.0]
+tibia = [-131.7, -106.7]
