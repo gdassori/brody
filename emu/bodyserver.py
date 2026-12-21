@@ -8,12 +8,13 @@ of the firmware) into the link of the body, and what the link sends comes back t
 clock of the body is the virtual clock, advanced in step with the wall clock times `speed`: with speed 1 the body
 lives in real time; a large speed makes the body's seconds short (the machine may not keep up, and then the body
 runs as fast as it can: a client counts in the body's time, which is in every message, never in its own). What this
-layer does and the C link does not: the roles (one commander, the others read), the token, the order (a hello
-first), the errors of the contract. Everything else is the C body, untouched.
+layer does and the C link does not (the roles, the token, the order of a hello first, the errors of the contract, who gets
+which message, which client is too slow) is decided by the C layer of the firmware too (body/src/session.c, through
+bodysession.py): this file keeps the sockets, the clock, the pump and a queue for each client, and does what the layer says.
+Everything else is the C body, untouched.
 
 Not here: TLS, a real secret, limits on how often a client may send. The token is a fixed word (default `emu`)."""
 import asyncio
-import hmac
 import pathlib
 import sys
 import threading
@@ -21,25 +22,25 @@ import time
 import traceback
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import bodycodec as codec  # noqa: E402
+import bodysession  # noqa: E402
 import brodylib as bl  # noqa: E402
 import world as world_mod  # noqa: E402
 
 HOST = "127.0.0.1"          # the only address the emulated body listens on
 DEFAULT_PORT = 8765
 DEFAULT_TOKEN = "emu"
-MAX_CLIENTS = 4
+MAX_CLIENTS = bodysession.MAX_CLIENTS
 MAX_FRAME = 4096            # a larger frame closes the connection (1009); between 1024 and 4096 it is `too_long`
-LINK_TIMEOUT_US = 5_000_000  # body/src/link.c: the session closes after this much silence
 STEP_US = 20_000            # the most virtual time run before the loop gives the other tasks a turn
 QUEUE = 4000                # messages waiting for one client
 
 
 class _Client:
-    def __init__(self, ws):
+    def __init__(self, ws, number):
         self.ws = ws
-        self.hello = False
+        self.number = number         # the place the C layer gave it
         self.queue = asyncio.Queue(QUEUE)
+        self.closer = None           # the task that closes the connection, when the layer asks
 
 
 class BodyServer:
@@ -57,10 +58,10 @@ class BodyServer:
             self.sim = None
             self.world = world_mod.World(noise_seed=seed)
         self.world.on_out = self._on_out
-        self.clients = []
-        self.commander = None
+        self.clients = {}            # place (given by the C layer) -> _Client
+        self.session = bodysession.Session(lambda: self.world.clock.now, self._send, self._to_body, self._close, token)
+        self._last_rx_us = None      # the clock of the body when it last took a message (a record: the 5 s rule is the link's)
         self._pending = []
-        self._last_rx_us = None      # the clock of the body when the commander last spoke
         self._wall0 = None
         self._server = None
         self._pump_task = None
@@ -79,7 +80,7 @@ class BodyServer:
             if time.monotonic() > end:
                 break
         if self.sim is not None:   # what the scenarios keep for their run folder: not wanted here
-            del self.sim.ticks[:], self.sim.frames[:], self.sim.floor_events[:]
+            del self.sim.ticks[:], self.sim.frames[:], self.sim.floor_events[:], self.sim.ground_events[:]
         self._flush()
         return w.clock.now >= target
 
@@ -92,101 +93,78 @@ class BodyServer:
             raise
         except Exception:
             traceback.print_exc()   # a body that stopped must not look like a body that is alive and silent
-            for c in list(self.clients):
+            for c in list(self.clients.values()):
                 await c.ws.close(1011, "the emulated body failed")
             raise
 
     # --- messages out ----------------------------------------------------------------------------
     def _on_out(self, m):
-        self._pending.append((m.kind == bl.MSG_TELEMETRY, codec.encode(m)))
+        self._pending.append(bl.MsgOut.from_buffer_copy(m))   # (the body is run inside the world: the C layer is called after it)
 
     def _flush(self):
         pending, self._pending = self._pending, []
-        for is_telemetry, text in pending:
-            for c in self.clients:
-                if c.hello:
-                    self._put(c, text, droppable=is_telemetry)
+        for m in pending:
+            self.session.out(m)
 
-    def _put(self, c, text, droppable=False):
+    @property
+    def commander(self):
+        """The client that commands, or None (the C layer decides; this only looks)."""
+        return self.clients.get(self.session.commander())
+
+    # --- what the C layer asks of the sockets ----------------------------------------------------
+    def _send(self, number, text):
+        c = self.clients.get(number)
+        if c is None:
+            return bodysession.FULL
         try:
-            c.queue.put_nowait(text)
+            c.queue.put_nowait(text.decode("ascii"))
         except asyncio.QueueFull:
-            if not droppable:   # a state or an event that cannot be delivered: the client is too slow, it must start again
-                c.queue.put_nowait(None)
+            return bodysession.FULL   # the layer decides: telemetry is dropped, anything else closes this client
+        return bodysession.SENT
+
+    def _to_body(self, kind, fields):
+        taken = self.world.send_result(kind, **fields)
+        if taken == 0:
+            self._last_rx_us = self.world.clock.now
+        return taken
+
+    def _close(self, number):
+        c = self.clients.get(number)
+        if c is not None and c.closer is None:
+            c.closer = asyncio.ensure_future(c.ws.close(1013, "too slow"))
 
     async def _writer(self, c):
         try:
             while True:
-                text = await c.queue.get()
-                if text is None:
-                    await c.ws.close(1013, "too slow")
-                    return
-                await c.ws.send(text)
+                await c.ws.send(await c.queue.get())
         except Exception:   # the connection went away: the handler sees it too
             return
 
     # --- one client ------------------------------------------------------------------------------
     async def _handler(self, ws):
-        if len(self.clients) >= MAX_CLIENTS:
+        number = self.session.connect()
+        if number < 0:
             await ws.close(1013, "too many clients")
             return
-        c = _Client(ws)
-        self.clients.append(c)
+        c = _Client(ws, number)
+        self.clients[number] = c
         writer = asyncio.create_task(self._writer(c))
         try:
             async for frame in ws:
                 self._advance()
-                self._on_frame(c, frame)
+                if isinstance(frame, bytes):
+                    self.session.binary(number)
+                else:
+                    self.session.text(number, frame)
                 self.world.run_until(self.world.clock.now)   # what the message does at once (the state it makes)
                 self._flush()
         except Exception as e:  # noqa: BLE001  (a closed connection ends the loop; nothing else may stop the server)
             if type(e).__module__.split(".")[0] != "websockets":
                 raise
         finally:
-            self.clients.remove(c)
-            if self.commander is c:
-                self.commander = None
+            del self.clients[number]
+            self.session.left(number)
             writer.cancel()
-
-    def _reply(self, c, text):
-        self._put(c, text)
-
-    def _error(self, c, code, field=None):
-        self._reply(c, codec.encode_error(code, field))
-
-    def _on_frame(self, c, frame):
-        if isinstance(frame, bytes):
-            return self._error(c, "bad_json")
-        try:
-            d = codec.decode(frame)
-        except codec.Refused as e:
-            return self._error(c, e.code, e.field or None)
-        if d.kind == "hello":
-            return self._on_hello(c, d)
-        if not c.hello:
-            return self._error(c, "no_session")
-        if c is not self.commander:
-            return self._error(c, "not_commander")
-        self._to_body(c, d)
-
-    def _on_hello(self, c, d):
-        if not hmac.compare_digest(d.token.encode(), self.token.encode()):
-            return self._error(c, "bad_token", "token")
-        c.hello = True
-        if self.commander is None and not d.watch:
-            self.commander = c
-        self._reply(c, codec.encode_hello(self.commander is not c, "emu", self.world.clock.now))   # every hello is answered, with the time
-        if self.commander is c:
-            self._to_body(c, d)
-
-    def _to_body(self, c, d):
-        now = self.world.clock.now
-        if self.world.send(d.kind, **d.fields):
-            self._last_rx_us = now
-        elif self._last_rx_us is None or now - self._last_rx_us >= LINK_TIMEOUT_US:
-            self._error(c, "no_session")   # the body closed the session (5 s of silence): a hello opens it again
-        else:
-            self._error(c, "queue_full")
 
     # --- life ------------------------------------------------------------------------------------
     async def start(self):

@@ -64,7 +64,7 @@ The body asks five things of the machine it runs on, and may ask a sixth, the se
 | which bytes have arrived on a bus | the same port | the fake bus |
 | what time it is | the chip's timer | the virtual clock |
 | switch the power of the servos on or off | a pin on the leg hub | the fake leg hub |
-| send a protocol message, and be given the ones that arrive | a WebSocket over Wi-Fi ([the contract](campaign/body-protocol.md)) | the scenario, or a WebSocket on 127.0.0.1 (`emu/bodyserver.py`, task 2.8) |
+| send a protocol message, and be given the ones that arrive | a WebSocket over Wi-Fi ([the contract](campaign/body-protocol.md)) | the scenario, or a WebSocket on 127.0.0.1 (`emu/bodyserver.py`, task 2.8: the sockets and the clock are Python, the rules of the connections are the firmware's own C layer, `body/src/session.c`) |
 | optional: the latest readings of the senses (the pressure of the eight feet, the attitude) and their age | the converters of the feet and the inertial sensor | the fake senses, fed by the floor (below) |
 
 **Nothing waits.** The body and the driver never block on a read. They are given the time and the bytes that have arrived, and they answer with what to send. Two buses therefore overlap in time without threads, as they will on two serial ports of the chip, and the emulator can stop the world between any two bytes.

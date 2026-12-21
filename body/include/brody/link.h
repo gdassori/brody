@@ -10,6 +10,13 @@
 
 #define BRODY_LINK_QUEUE 8
 
+/* What brody_link_push answers. The three refusals are different faults of different senders, and the layer that
+ * carries the texts (session.c) turns each into its own error of the contract. */
+#define BRODY_LINK_OK 0
+#define BRODY_LINK_NO_SESSION (-1)    /* no session is open (none opened, or the 5 s ran out): a hello opens it */
+#define BRODY_LINK_QUEUE_FULL (-2)    /* the queue of BRODY_LINK_QUEUE is full: try again later */
+#define BRODY_LINK_BAD_MESSAGE (-3)   /* null, or not a message that the link takes */
+
 typedef struct {
     const brody_machine *m;
     void (*command)(void *user, const brody_event *ev);   /* down: to the legs half */
@@ -35,7 +42,8 @@ typedef struct {
 
 void brody_link_init(brody_link *k, const brody_machine *m, void (*command)(void *user, const brody_event *ev), void *user);
 /* A message from the server. `stop` acts at once, ahead of the queue (and drops the queued twists);
- * the rest wait for brody_link_run. Returns 0, or -1 if it was not taken (no session, queue full). */
+ * the rest wait for brody_link_run. Returns BRODY_LINK_OK, or why it was not taken: BRODY_LINK_BAD_MESSAGE,
+ * BRODY_LINK_NO_SESSION, BRODY_LINK_QUEUE_FULL (checked in this order). */
 int brody_link_push(brody_link *k, const brody_msg_in *msg);
 /* Status from the legs half, up. */
 void brody_link_status(brody_link *k, const brody_legs_status *st);
