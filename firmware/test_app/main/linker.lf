@@ -1,0 +1,12 @@
+# The static state of some tests is large (body/test/link_test.c alone has 5.3 MB of .bss: a record of up to 4096 messages
+# in each of several static simulators), far beyond the 336 KB of internal RAM of the chip. The .bss of this component
+# (the test sources and the runner, nothing of the firmware) is placed in external RAM, which QEMU provides with -m 16M.
+[scheme:brody_ext_bss]
+entries:
+    bss -> extern_ram
+    common -> extern_ram
+
+[mapping:brody_tests]
+archive: libmain.a
+entries:
+    * (brody_ext_bss)

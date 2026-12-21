@@ -1,0 +1,47 @@
+# The firmware of the body controller (task 5.1): build, test build, the tests in QEMU. See README.md.
+#   make -C firmware build       the firmware image (build/brody_firmware.bin), prints its size
+#   make -C firmware test-build  the test application (test_app/build)
+#   make -C firmware qemu-test   boots the test application in Espressif's QEMU; exits 0 only if every test passed, but for the ones listed in test_app/known.txt
+#   make -C firmware clean
+# With `idf.py` on the PATH (an installed ESP-IDF, IDF_PATH set) it is used as it is; otherwise the commands run in the
+# official Docker image below, as the user of this PC, in this repository mounted at /work.
+
+# The one place where the ESP-IDF release is written: the version, and the image that holds it (pinned by digest).
+IDF_VERSION := v6.1.1
+IDF_IMAGE := espressif/idf@sha256:2b4f966c37eaedc19542b0637a5f850b2eff9478d8e858192aa0073d92c2dc91
+# Seconds that the tests may run in QEMU.
+QEMU_TIMEOUT ?= 1800
+
+HERE := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+ROOT := $(abspath $(HERE)/..)
+PYTHON ?= python3
+
+ifneq ($(shell command -v idf.py 2>/dev/null),)
+# An installed SDK: run in the folder of the project.
+RUN = cd $(HERE)$(1) &&
+IN = $(HERE)
+else
+# A HOME that the user of this PC can write (the SDK wants one): no file of the worktree is root's.
+DOCKER_HOME := $(ROOT)/build/idf-home
+RUN = mkdir -p $(DOCKER_HOME) && docker run --rm --user $$(id -u):$$(id -g) -e HOME=/work/build/idf-home \
+	-v $(ROOT):/work -w /work/firmware$(if $(1),/$(1)) $(IDF_IMAGE)
+endif
+
+.PHONY: build test-build qemu-test clean print-image
+print-image:
+	@echo $(IDF_IMAGE)
+
+build:
+	$(call RUN,) idf.py -DIDF_TARGET=esp32s3 build
+	$(call RUN,) idf.py -DIDF_TARGET=esp32s3 size
+	@ls -l build/brody_firmware.bin | awk '{print "image: build/brody_firmware.bin, " $$5 " bytes"}'
+
+test-build:
+	$(call RUN,test_app) idf.py -DIDF_TARGET=esp32s3 build
+	@ls -l test_app/build/brody_tests.bin | awk '{print "test image: test_app/build/brody_tests.bin, " $$5 " bytes"}'
+
+qemu-test: test-build
+	$(call RUN,) python3 tools/qemu-test.py test_app/build --timeout $(QEMU_TIMEOUT) --log test_app/build/console.log --summary test_app/build/summary.md
+
+clean:
+	rm -rf build test_app/build sdkconfig sdkconfig.old test_app/sdkconfig test_app/sdkconfig.old
