@@ -31,7 +31,7 @@ endif
 QEMU_BUILD := build-qemu
 QEMU_IDF := -B $(QEMU_BUILD) -DSDKCONFIG=$(QEMU_BUILD)/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.qemu" -DIDF_TARGET=esp32s3
 
-.PHONY: build test-build qemu-test qemu-build clean print-image
+.PHONY: build test-build qemu-test qemu-build qemu-net-test clean print-image
 print-image:
 	@echo $(IDF_IMAGE)
 
@@ -50,6 +50,13 @@ qemu-build:
 	$(call RUN,) python3 -m esptool --chip esp32s3 merge-bin --pad-to-size 4MB -o $(QEMU_BUILD)/flash_image.bin --flash-mode dio --flash-freq 80m --flash-size 4MB \
 		0x0 $(QEMU_BUILD)/bootloader/bootloader.bin 0x8000 $(QEMU_BUILD)/partition_table/partition-table.bin 0x10000 $(QEMU_BUILD)/brody_firmware.bin
 	@ls -l $(QEMU_BUILD)/brody_firmware.bin | awk '{print "image: $(QEMU_BUILD)/brody_firmware.bin, " $$5 " bytes"}'
+
+# The test of the server: the firmware of the QEMU configuration in QEMU, judged with the client of client/ (it runs on this PC,
+# with the packages of requirements.txt: `make venv` at the root makes them). QEMU runs in the Docker image, with its port
+# forwarded to 127.0.0.1.
+NET_PY := $(if $(wildcard $(ROOT)/.venv/bin/python),$(ROOT)/.venv/bin/python,$(PYTHON))
+qemu-net-test: qemu-build
+	$(NET_PY) tools/qemu-net-test.py $(QEMU_BUILD) $(if $(DOCKER_HOME),--docker-image $(IDF_IMAGE)) --log $(QEMU_BUILD)/console.log
 
 qemu-test: test-build
 	$(call RUN,) python3 tools/qemu-test.py test_app/build --timeout $(QEMU_TIMEOUT) --log test_app/build/console.log --summary test_app/build/summary.md
