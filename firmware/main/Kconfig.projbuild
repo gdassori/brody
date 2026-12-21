@@ -22,6 +22,12 @@ menu "Brody"
             For the QEMU configuration (sdkconfig.qemu) only: the emulated OpenCores Ethernet controller and DHCP,
             instead of the Wi-Fi station of the board.
 
+    config BRODY_NAME
+        string "Name of the body in the hello answer"
+        default "brody"
+        help
+            At most 16 characters (a longer name is cut).
+
     config BRODY_TOKEN
         string "Token of the body protocol"
         default ""

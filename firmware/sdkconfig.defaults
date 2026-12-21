@@ -6,3 +6,6 @@ CONFIG_FREERTOS_HZ=1000
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 # Fewer surprises in the control task: a hung task is reported, not hidden.
 CONFIG_ESP_TASK_WDT_EN=y
+# The WebSocket server (main/server.c): the hook after the handshake is where a fifth connection is refused.
+CONFIG_HTTPD_WS_SUPPORT=y
+CONFIG_HTTPD_WS_POST_HANDSHAKE_CB_SUPPORT=y
