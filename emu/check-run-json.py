@@ -185,7 +185,63 @@ def check_run(d, r):
                 r.add(pw, "time %s is outside the run (0 to %s s)" % (p[0], duration))
                 break
     senses = check_senses(d, r, legs)
+    check_ground(d, r, legs)
     return duration, legs, senses
+
+
+# The ground (optional): the pieces of the floor, in metres and degrees (the stiffness in N/m), and the words of the events of
+# the floor on it (docs/campaign/run-json.md, "The ground"). Each kind of piece: its fields and what each must be.
+GROUND_PIECES = {
+    "sill": {"x": "any", "width": "positive", "height": "positive"},
+    "step": {"x": "any", "height": "nonzero"},
+    "ramp": {"x": "any", "angle": "angle", "length?": "positive"},
+    "carpet": {"x": "any", "width": "positive", "stiffness": "positive", "limit": "positive"},
+}
+GROUND_EVENT = re.compile(r"a foot (?:touches early|hits a side face|finds nothing): (\w+)[ ,]|the body tilts beyond|the centre of mass leaves the support")
+GROUND_FIELD = {"any": lambda v: is_num(v), "positive": lambda v: is_num(v) and v > 0, "nonzero": lambda v: is_num(v) and v != 0,
+                "angle": lambda v: is_num(v) and 0 < v < 45}
+GROUND_WHAT = {"any": "a number of metres", "positive": "a positive number", "nonzero": "a number other than zero",
+               "angle": "an angle in degrees above 0 and below 45"}
+
+
+def check_ground(d, r, legs):
+    """The member `ground` (optional) and the events that only a ground can have."""
+    tl = d.get("timeline") if isinstance(d.get("timeline"), list) else []
+    if "ground" not in d:
+        for i, e in enumerate(tl):
+            if isinstance(e, dict) and isinstance(e.get("what"), str) and GROUND_EVENT.match(e["what"]):
+                r.add("timeline[%d].what" % i, "is an event of a ground of pieces but the run has no `ground`")
+                break
+        return
+    g = r.need(d, "ground", is_obj, "an object", "")
+    if g is None:
+        return
+    pieces = r.need(g, "pieces", lambda x: is_list(x) and len(x) > 0, "a list of at least one piece", "ground")
+    for i, p in enumerate(pieces or []):
+        w = "ground.pieces[%d]" % i
+        if not is_obj(p):
+            r.add(w, "must be an object")
+            continue
+        kind = p.get("kind")
+        spec = GROUND_PIECES.get(kind) if isinstance(kind, str) else None
+        if spec is None:
+            r.add(w + ".kind", "must be one of %s, got %s" % (", ".join(sorted(GROUND_PIECES)), short(kind)))
+            continue
+        for k, how in spec.items():
+            opt = k.endswith("?")
+            k = k.rstrip("?")
+            if k not in p:
+                if not opt:
+                    r.add(w + "." + k, "missing")
+            elif not GROUND_FIELD[how](p[k]):
+                r.add(w + "." + k, "must be %s, got %s" % (GROUND_WHAT[how], short(p[k])))
+        extra = sorted(set(p) - {k.rstrip("?") for k in spec} - {"kind"})
+        if extra:
+            r.add(w, "has fields that a %s has not: %s" % (kind, ", ".join(extra)))
+    for i, e in enumerate(tl):
+        m = GROUND_EVENT.match(e["what"]) if isinstance(e, dict) and isinstance(e.get("what"), str) else None
+        if m and m.group(1) and legs is not None and m.group(1) not in legs:
+            r.add("timeline[%d].what" % i, "names the foot %r, which is not a leg of the robot" % m.group(1))
 
 
 def check_senses(d, r, legs):

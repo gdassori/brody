@@ -94,6 +94,8 @@ def series_block(run):
         add("bus_%s_failed" % b, "Bus %s, failed packets" % name, "count", "bus", pts(ws["failed_packets"][name]))
     add("voltage", "Battery voltage", "V", "power", pts([f[2] for f in sim.frames], nd=3))
     add("power", "Power", "W", "power", pts([f[2] * f[3] for f in sim.frames], nd=2))
+    if sim.ground is not None:          # a run on flat ground has no series of the ground
+        add("body_tilt", "Tilt of the body against true vertical", "deg", "stability", pts([math.degrees(f[1].tilt) for f in sim.frames], nd=3))
     sf = sim.sense.frames
     assert len(sf) == n, "the senses and the floor sampled at different instants"
     for k, leg in enumerate(w.legs):
@@ -197,6 +199,8 @@ def build(sc, run, results, seed, floor, started, ident=None, url=None, commit=N
         "senses": senses_block(model),
         "series": series_block(run),
     }
+    if run.sim.ground is not None:       # optional: a run on flat ground has no such member (run-json.md, "The ground")
+        doc["ground"] = {"pieces": run.sim.ground.describe()}
     for e in doc["timeline"]:
         e["t"] = min(e["t"], duration)
     frames = [frame_row(i, f[1], run.sim.sense.frames[i]) for i, f in enumerate(run.sim.frames)]
@@ -236,7 +240,7 @@ def main(argv):
         print("run.py: the second floor (mujoco) is task 2.6 of the plan and does not exist yet", file=sys.stderr)
         return 2
     sc = scn.load_scenario(a.scenario)
-    sim = scn.Sim(a.seed, a.floor)
+    sim = scn.Sim(a.seed, a.floor, getattr(sc, "GROUND", None))
     for p in a.param:
         key, eq, val = p.partition("=")
         if not eq or not key.isidentifier():
