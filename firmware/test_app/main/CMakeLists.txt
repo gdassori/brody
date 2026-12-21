@@ -2,6 +2,8 @@
 # to brody_test_<library>_<file>, which runner.c calls.
 set(test_srcs "")
 set(test_defs "")
+# A change of the list configures the build again: without this a build folder made with another list keeps its sources.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/../tests.def")
 file(STRINGS "${CMAKE_CURRENT_LIST_DIR}/../tests.def" lines REGEX "^T\\(")
 foreach(line IN LISTS lines)
     string(REGEX MATCH "^T\\(([a-z]+), *([a-z_]+), *([a-z_]+)\\)" _ "${line}")

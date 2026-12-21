@@ -1,7 +1,7 @@
 # The firmware of the body controller (task 5.1): build, test build, the tests in QEMU. See README.md.
 #   make -C firmware build       the firmware image (build/brody_firmware.bin), prints its size
 #   make -C firmware test-build  the test application (test_app/build)
-#   make -C firmware qemu-test   boots the test application in Espressif's QEMU; exits 0 only if every test passed
+#   make -C firmware qemu-test   boots the test application in Espressif's QEMU; exits 0 only if every test passed, but for the ones listed in test_app/known.txt
 #   make -C firmware clean
 # With `idf.py` on the PATH (an installed ESP-IDF, IDF_PATH set) it is used as it is; otherwise the commands run in the
 # official Docker image below, as the user of this PC, in this repository mounted at /work.
