@@ -1,0 +1,185 @@
+[  0.000] host command: hello version 1
+[  0.000] body state: rest
+[  0.500] host command: stand
+[  0.500] body power on
+[  0.606] body state: standing up
+[  5.746] body state: standing
+[  6.746] host command: twist vx_m_s 0.072
+[  6.766] body state: walking
+[  6.946] host command: twist vx_m_s 0.072
+[  7.146] host command: twist vx_m_s 0.072
+[  7.346] host command: twist vx_m_s 0.072
+[  7.546] host command: twist vx_m_s 0.072
+[  7.746] host command: twist vx_m_s 0.072
+[  7.946] host command: twist vx_m_s 0.072
+[  8.146] host command: twist vx_m_s 0.072
+[  8.346] host command: twist vx_m_s 0.072
+[  8.546] host command: twist vx_m_s 0.072
+[  8.746] host command: twist vx_m_s 0.072
+[  8.946] host command: twist vx_m_s 0.072
+[  9.146] host command: twist vx_m_s 0.072
+[  9.235] env a foot touches early: R1, on ground 20.0 mm high, 20.8 mm above the depth of its stance
+[  9.270] env a foot slips: R4
+[  9.290] env a foot slips: R1
+[  9.290] env a foot slips: R4
+[  9.330] env a foot slips: R1
+[  9.330] env a foot slips: R4
+[  9.346] host command: twist vx_m_s 0.072
+[  9.370] env a foot slips: R1
+[  9.370] env a foot slips: R4
+[  9.410] env a foot slips: R4
+[  9.410] env a foot finds nothing: L2 is at the depth of its stance and 11.0 mm above the ground
+[  9.410] env a foot finds nothing: R3 is at the depth of its stance and 9.0 mm above the ground
+[  9.515] env a foot slips: R4
+[  9.535] env a foot slips: R4
+[  9.546] host command: twist vx_m_s 0.072
+[  9.555] env a foot slips: R4
+[  9.575] env a foot slips: R4
+[  9.595] env a foot slips: R4
+[  9.746] body event: foot_no_floor servo 31 on bus B
+[  9.746] host command: twist vx_m_s 0.072
+[  9.790] env the body tilts beyond 5 degrees: 5.0
+[  9.890] env the body tips
+[  9.946] host command: twist vx_m_s 0.072
+[  9.950] env a foot touches early: L1, on ground 20.0 mm high, 16.9 mm above the depth of its stance
+[  9.970] env a foot slips: L1
+[  9.990] env a foot slips: L1
+[ 10.010] env a foot slips: L1
+[ 10.030] env a foot slips: L1
+[ 10.050] env a foot slips: L1
+[ 10.070] env a foot slips: L1
+[ 10.090] env a foot finds nothing: R2 is at the depth of its stance and 17.6 mm above the ground
+[ 10.090] env a foot finds nothing: L3 is at the depth of its stance and 8.2 mm above the ground
+[ 10.090] env a foot finds nothing: R4 is at the depth of its stance and 5.8 mm above the ground
+[ 10.110] env a foot slips: L1
+[ 10.146] host command: twist vx_m_s 0.072
+[ 10.190] env a foot slips: L1
+[ 10.215] env a foot slips: L4
+[ 10.235] env a foot slips: L4
+[ 10.255] env a foot slips: L4
+[ 10.275] env a foot slips: L4
+[ 10.346] host command: twist vx_m_s 0.072
+[ 10.426] body event: foot_no_floor servo 41 on bus A
+[ 10.470] env the body tilts beyond 5 degrees: 5.0
+[ 10.546] host command: twist vx_m_s 0.072
+[ 10.570] env the body tips
+[ 10.630] env a foot touches early: R1, on ground 20.0 mm high, 16.9 mm above the depth of its stance
+[ 10.650] env a foot slips: R1
+[ 10.670] env a foot slips: R1
+[ 10.690] env a foot slips: R1
+[ 10.710] env a foot slips: R1
+[ 10.730] env a foot slips: R1
+[ 10.746] host command: twist vx_m_s 0.072
+[ 10.770] env a foot slips: R1
+[ 10.770] env a foot finds nothing: R3 is at the depth of its stance and 7.9 mm above the ground
+[ 10.770] env a foot finds nothing: L4 is at the depth of its stance and 7.9 mm above the ground
+[ 10.895] env a foot slips: R1
+[ 10.930] env a foot slips: R1
+[ 10.930] env a foot slips: R4
+[ 10.946] host command: twist vx_m_s 0.072
+[ 10.955] env a foot slips: R4
+[ 11.146] host command: twist vx_m_s 0.072
+[ 11.346] host command: twist vx_m_s 0.072
+[ 11.375] env a foot touches early: R2, on ground 20.0 mm high, 7.0 mm above the depth of its stance
+[ 11.430] env a foot slips: L4
+[ 11.450] env a foot finds nothing: L1 is at the depth of its stance and 13.8 mm above the ground
+[ 11.450] env a foot finds nothing: L3 is at the depth of its stance and 14.8 mm above the ground
+[ 11.530] env the body tilts beyond 5 degrees: 5.2
+[ 11.546] host command: twist vx_m_s 0.072
+[ 11.595] env a foot slips: R4
+[ 11.650] env a foot slips: R4
+[ 11.746] host command: twist vx_m_s 0.072
+[ 11.946] host command: twist vx_m_s 0.072
+[ 12.055] env a foot touches early: L2, on ground 20.0 mm high, 7.0 mm above the depth of its stance
+[ 12.095] env a foot slips: R4
+[ 12.130] env a foot finds nothing: R1 is at the depth of its stance and 13.8 mm above the ground
+[ 12.130] env a foot finds nothing: R3 is at the depth of its stance and 14.8 mm above the ground
+[ 12.135] env a foot slips: R4
+[ 12.146] host command: twist vx_m_s 0.072
+[ 12.210] env the body tilts beyond 5 degrees: 5.2
+[ 12.275] env a foot slips: L4
+[ 12.275] env a foot slips: R4
+[ 12.315] env a foot slips: L4
+[ 12.346] host command: twist vx_m_s 0.072
+[ 12.546] host command: twist vx_m_s 0.072
+[ 12.735] env a foot touches early: R2, on ground 20.0 mm high, 7.0 mm above the depth of its stance
+[ 12.746] host command: twist vx_m_s 0.072
+[ 12.770] env a foot slips: L4
+[ 12.770] env a foot touches early: L3, on ground 20.0 mm high, 3.8 mm above the depth of its stance
+[ 12.770] env a foot touches early: R4, on ground 0.0 mm high, 3.7 mm above the depth of its stance
+[ 12.770] env the body tilts beyond 5 degrees: 5.5
+[ 12.810] env a foot finds nothing: L1 is at the depth of its stance and 20.0 mm above the ground
+[ 12.890] env the body tilts beyond 5 degrees: 5.2
+[ 12.946] host command: twist vx_m_s 0.072
+[ 12.950] env a foot slips: L4
+[ 12.950] env a foot slips: R4
+[ 12.975] env a foot slips: R4
+[ 13.146] host command: twist vx_m_s 0.072
+[ 13.346] host command: twist vx_m_s 0.072
+[ 13.415] env a foot touches early: L2, on ground 20.0 mm high, 7.0 mm above the depth of its stance
+[ 13.415] env a foot touches early: R3, on ground 20.0 mm high, 7.0 mm above the depth of its stance
+[ 13.430] env the body tilts beyond 5 degrees: 5.0
+[ 13.435] env a foot slips: R4
+[ 13.435] env a foot touches early: L4, on ground 0.0 mm high, 4.7 mm above the depth of its stance
+[ 13.450] env a foot slips: R4
+[ 13.490] env a foot finds nothing: R1 is at the depth of its stance and 20.0 mm above the ground
+[ 13.546] host command: twist vx_m_s 0.072
+[ 13.746] host command: twist vx_m_s 0.072
+[ 13.826] body event: foot_no_floor servo 21 on bus B
+[ 13.946] host command: twist vx_m_s 0.072
+[ 13.970] env the body tips
+[ 14.146] host command: twist vx_m_s 0.072
+[ 14.170] env a foot finds nothing: R4 is at the depth of its stance and 20.5 mm above the ground
+[ 14.206] body event: foot_no_floor servo 71 on bus B
+[ 14.290] env a foot slips: R3
+[ 14.310] env a foot slips: R3
+[ 14.330] env a foot slips: R3
+[ 14.346] host command: twist vx_m_s 0.072
+[ 14.350] env a foot slips: R3
+[ 14.375] env the body tilts beyond 5 degrees: 5.5
+[ 14.546] host command: twist vx_m_s 0.072
+[ 14.566] body event: foot_no_floor servo 11 on bus A
+[ 14.650] env the body tips
+[ 14.746] host command: twist vx_m_s 0.072
+[ 14.850] env a foot finds nothing: L4 is at the depth of its stance and 20.5 mm above the ground
+[ 14.906] body event: foot_no_floor servo 81 on bus A
+[ 14.946] host command: twist vx_m_s 0.072
+[ 14.970] env a foot slips: L3
+[ 14.990] env a foot slips: L3
+[ 15.010] env a foot slips: L3
+[ 15.030] env a foot slips: L3
+[ 15.055] env the body tilts beyond 5 degrees: 5.5
+[ 15.146] host command: twist vx_m_s 0.072
+[ 15.246] body event: foot_no_floor servo 21 on bus B
+[ 15.330] env the body tips
+[ 15.346] host command: twist vx_m_s 0.072
+[ 15.546] host command: twist vx_m_s 0.072
+[ 15.586] body event: foot_no_floor servo 71 on bus B
+[ 15.746] host command: twist vx_m_s 0.072
+[ 15.946] host command: twist vx_m_s 0.072
+[ 16.146] host command: twist vx_m_s 0.072
+[ 16.346] host command: twist vx_m_s 0.072
+[ 16.546] host command: twist vx_m_s 0.072
+[ 16.746] host command: twist vx_m_s 0.072
+[ 16.946] host command: twist vx_m_s 0.072
+[ 17.146] host command: twist vx_m_s 0.072
+[ 17.346] host command: twist vx_m_s 0.072
+[ 17.546] host command: twist vx_m_s 0.072
+[ 17.746] host command: twist vx_m_s 0.072
+[ 17.946] host command: twist vx_m_s 0.072
+[ 18.146] host command: twist vx_m_s 0.072
+[ 18.346] host command: twist vx_m_s 0.072
+[ 18.546] host command: twist vx_m_s 0.072
+[ 18.746] host command: twist vx_m_s 0.072
+[ 18.946] host command: twist vx_m_s 0.072
+[ 19.146] host command: twist vx_m_s 0.072
+[ 19.346] host command: twist vx_m_s 0.072
+[ 19.546] host command: twist vx_m_s 0.072
+[ 19.746] host command: twist vx_m_s 0.072
+[ 19.946] host command: twist vx_m_s 0
+[ 23.806] body state: standing
+[ 24.306] host command: sit
+[ 24.326] body state: sitting down
+[ 26.190] env the belly touches
+[ 29.226] body state: rest
+[ 29.226] body power off

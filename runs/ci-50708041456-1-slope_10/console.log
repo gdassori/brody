@@ -1,0 +1,12 @@
+[  0.000] host command: hello version 1
+[  0.000] body state: rest
+[  0.500] env the floor is a ramp of 10 degrees, turned about the axis at 30 degrees
+[  1.000] host command: stand
+[  1.000] body power on
+[  1.106] body state: standing up
+[  6.246] body state: standing
+[ 16.246] host command: sit
+[ 16.266] body state: sitting down
+[ 18.630] env the belly touches
+[ 21.666] body state: rest
+[ 21.666] body power off
