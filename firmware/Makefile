@@ -35,9 +35,13 @@ QEMU_IDF := -B $(QEMU_BUILD) -DSDKCONFIG=$(QEMU_BUILD)/sdkconfig -DSDKCONFIG_DEF
 print-image:
 	@echo $(IDF_IMAGE)
 
+# The board configuration: sdkconfig.defaults, and sdkconfig.local (not committed) for the name and password of the Wi-Fi
+# network and the token, if the file exists. (An sdkconfig that exists already is not changed by either: `make clean` first.)
+BOARD_IDF := -DIDF_TARGET=esp32s3 -DSDKCONFIG_DEFAULTS="sdkconfig.defaults$(if $(wildcard $(HERE)sdkconfig.local),;sdkconfig.local)"
+
 build:
-	$(call RUN,) idf.py -DIDF_TARGET=esp32s3 build
-	$(call RUN,) idf.py -DIDF_TARGET=esp32s3 size
+	$(call RUN,) idf.py $(BOARD_IDF) build
+	$(call RUN,) idf.py $(BOARD_IDF) size
 	@ls -l build/brody_firmware.bin | awk '{print "image: build/brody_firmware.bin, " $$5 " bytes"}'
 
 test-build:

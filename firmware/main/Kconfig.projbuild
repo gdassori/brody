@@ -28,6 +28,21 @@ menu "Brody"
         help
             At most 16 characters (a longer name is cut).
 
+    config BRODY_WIFI_SSID
+        string "Name of the Wi-Fi network (board configuration)"
+        depends on !BRODY_NET_OPENETH
+        default ""
+        help
+            Never committed: set it in sdkconfig (idf.py menuconfig) or in firmware/sdkconfig.local, both ignored by git.
+            Empty: the board has no network (and says so in its log).
+
+    config BRODY_WIFI_PASSWORD
+        string "Password of the Wi-Fi network (board configuration)"
+        depends on !BRODY_NET_OPENETH
+        default ""
+        help
+            Never committed: see the name of the network. Empty: an open network.
+
     config BRODY_TOKEN
         string "Token of the body protocol"
         default ""

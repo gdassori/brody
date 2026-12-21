@@ -1,11 +1,15 @@
 set(srcs "main.c" "bus_port.c" "server.c")
+set(requires brody_body esp_timer esp_driver_gpio esp_netif esp_event lwip esp_http_server)
 if(CONFIG_BRODY_NET_OPENETH)
+    # QEMU: the emulated Ethernet, and no radio component at all (with them the boot hangs in QEMU, see README.md)
     list(APPEND srcs "net_eth.c")
+    list(APPEND requires esp_eth)
 else()
     list(APPEND srcs "net_wifi.c")
+    list(APPEND requires esp_wifi nvs_flash)
 endif()
 idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS "."
-                       REQUIRES brody_body esp_timer esp_driver_gpio esp_netif esp_eth esp_event lwip esp_http_server)
+                       REQUIRES ${requires})
 include(${CMAKE_CURRENT_LIST_DIR}/../components/brody_warnings.cmake)
 brody_warnings_sdk(${COMPONENT_LIB})
