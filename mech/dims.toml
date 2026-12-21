@@ -34,10 +34,14 @@ cover_t          = { v = 2.5,    kind = "choice", note = "thickness of a cover" 
 servo_clearance  = { v = 0.3,    kind = "choice", note = "gap between the servo and the pocket, on every side" }
 hole_clearance   = { v = 0.2,    kind = "choice", note = "added to the diameter of a screw for a clearance hole: 3.0 gives 3.2" }
 pilot_d          = { v = 2.6,    kind = "choice", note = "hole that an M3 self-tapping screw cuts its thread in" }
-tibia_extra_standoff = { v = 12.0, kind = "choice", note = "added to the room behind the tibia servo, so that the back wall of the coxa bracket sits clear of the plane of the tibia and the foot (they pass it when the tibia folds)" }
 beam_z0          = { v = -6.0,   kind = "choice", note = "a link is a beam; this is its edge on the side away from the hose (the axis of the joint is at 0)" }
 beam_z1          = { v = 10.5,   kind = "choice", note = "its edge on the side of the hose bore (the bore is at hose_offset)" }
-hub_r            = { v = 12.0,   kind = "choice", note = "radius of the round end of a link round the horn" }
+hub_r            = { v = 12.0,   kind = "choice", note = "radius of the round end of a link round the horn; also the radius of an outer arm's round end (task 3.5)" }
+arm_a_t          = { v = 7.0,    kind = "choice", note = "task 3.5: thickness (along y) of the outer arm on the horn side of a joint; carries the horn screws and, in the femur link, the hose bore" }
+arm_b_t          = { v = 4.0,    kind = "choice", note = "task 3.5: thickness (along y) of the outer arm on the idler-stub side of a joint; carries the through hole for the stub_cap puck" }
+stub_cap_r       = { v = 7.0,    kind = "choice", note = "task 3.5: radius of the stub_cap puck that carries the idler stub through the hole of arm B" }
+stub_cap_hole_r  = { v = 4.3,    kind = "choice", note = "task 3.5: radius of the blind hole in the stub_cap that the idler stub (8 mm dia, 4.1 long) turns in" }
+stub_cap_flange_t = { v = 2.0,   kind = "choice", note = "task 3.5: thickness of the stub_cap's flange, sunk in a counterbore on the outer face of arm B" }
 
 [hose]    # polyamide pneumatic hose, half rigid (decision 1.16); the soft pieces at the joints are silicone
 od              = { v = 4.0,  kind = "source",   note = "decision 1.16: 4 x 2 mm" }

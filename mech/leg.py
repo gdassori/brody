@@ -28,10 +28,13 @@ OUT = HERE / "out"
 REPORT = HERE / "report.json"
 SVG = ROOT / "docs" / "img" / "leg-cad.svg"
 
-PRINTED = ["coxa_bracket", "cover_femur", "femur_link", "cover_tibia", "tibia", "foot"]
+PRINTED = ["coxa_bracket", "cover_femur", "femur_link", "cover_tibia", "tibia", "foot", "stub_cap"]
 BOUGHT = ["femur_servo", "femur_horn", "tibia_servo", "tibia_horn"]
-GROUP_FEMUR = {"femur_link", "cover_tibia", "tibia_servo", "femur_horn", "tibia", "foot", "tibia_horn"}
-GROUP_TIBIA = {"tibia", "foot", "tibia_horn"}
+# task 3.5: stub_cap is printed once (the hip instance); the knee instance (stub_cap_tibia) is the same shape,
+# translated, added only to the moving-parts/overlap system (Built.solids()), not to the report or the exports.
+GROUP_FEMUR = {"femur_link", "cover_tibia", "tibia_servo", "femur_horn", "tibia", "foot", "tibia_horn",
+               "stub_cap", "stub_cap_tibia"}
+GROUP_TIBIA = {"tibia", "foot", "tibia_horn", "stub_cap_tibia"}
 
 
 # ------------------------------------------------------------------ building
@@ -48,6 +51,8 @@ class Built:
             "femur_servo": leg.femur_servo(), "femur_horn": leg.femur_horn(),
             "tibia_servo": leg.tibia_servo(), "tibia_horn": leg.tibia_horn(),
         }
+        # the knee's stub_cap is the same printed part, translated from the hip to the knee axis (zero pose)
+        self.bought["stub_cap_tibia"] = self.printed["stub_cap"].translate(V(leg.tx - leg.fx, 0, 0))
         self.body = leg.coxa_servo_and_body()
         self.bulb = leg.bulb(self.d("foot.default_bulb"), leg.seat_x(self.d("foot.default_bulb")))
 
@@ -99,9 +104,8 @@ def hose_ends(b, femur, tibia):
     leg, d = b.leg, b.d
     fa, ta = (leg.fx, 0, 0), (leg.tx, 0, 0)
     zb = d("hose.offset")
-    hub = d("print.hub_r")
-    # tibia: the bore opens on the round end, going back along the beam
-    p = (leg.tx - math.sqrt(hub ** 2 - zb ** 2), 0.0, zb)
+    # tibia: the bore opens where the strut starts (task 3.5: the fork's arms carry no hose), going back along it
+    p = (leg.tx + 26.0, 0.0, zb)
     tib = (rot_point(rot_point(p, ta, tibia), fa, femur), rot_dir(rot_dir((-1.0, 0, 0), tibia), femur))
     # femur link, at the tibia end: the bore comes out of the top of the plate
     leg_ = b.printed["femur_link"]  # noqa: F841 (builds _femur_bore_exit)
@@ -171,7 +175,7 @@ def soft_hoses(b, femur, tibia):
     R = d("hose.min_bend_soft") * 1.2
     e = hose_ends(b, femur, tibia)
     sol = pose_solids(b, femur, tibia)
-    top = max(sol["cover_tibia"].BoundingBox().zmax, sol["femur_link"].BoundingBox().zmax) + 8.0
+    top = max(sol["cover_tibia"].BoundingBox().zmax, sol["femur_link"].BoundingBox().zmax) + 22.0
     stub = R
     p0, t0 = e["tibia_hub"]
     p3, t3 = e["femur_tip"]
@@ -185,9 +189,10 @@ def soft_hoses(b, femur, tibia):
     q0, u0 = e["femur_hub"]
     q3, u3 = e["coxa_port"]
     down = q3[2] - 16.0
-    c1 = (q0[0] - 14.0, q0[1], down)
-    c2 = (q3[0], q3[1], down)
-    c = fillet([q0, tuple(q0[k] + stub * u0[k] for k in range(3)), c1, c2, q3], R)
+    s0 = tuple(q0[k] + stub * u0[k] for k in range(3))
+    b1 = (q3[0] - 22.0, q3[1], down)                   # round the front edge of the bracket plate
+    b2 = (q3[0], q3[1], down)                          # under the port, before rising into it
+    c = fillet([q0, s0, b1, b2, q3], R)
     return {"tibia_joint": a, "femur_joint": c}
 
 
@@ -352,11 +357,13 @@ def axis_distances(b):
     stubs go through (probing the solids, so a part that is longer or shorter than the file says shows here)."""
     leg = b.leg
     br, fl = b.printed["coxa_bracket"], b.printed["femur_link"]
+    y_wall_mid = (leg.y_wall_out + leg.y_wall_in) / 2
+    y_arm_mid = (leg.y_armA0 + leg.y_armA1) / 2
     coxa_axis = hole_centre_x(br, "z", leg.z_p0 + 2.0, 0.0, near=0.0)
-    femur_axis_b = hole_centre_x(br, "y", leg.y_f1 + leg.c + 1.0, 0.0, near=leg.fx)
-    femur_axis_f = hole_centre_x(fl, "y", (leg.y_w0 + leg.y_w1) / 2, 0.0, near=leg.fx)
-    tibia_axis_f = hole_centre_x(fl, "y", leg.y_t0 - leg.c - 1.0, 0.0, near=leg.tx)
-    tibia_axis_t = hole_centre_x(b.printed["tibia"], "y", 0.0, 0.0, near=leg.tx)
+    femur_axis_b = hole_centre_x(br, "y", y_wall_mid, 0.0, near=leg.fx)             # the collar slot
+    femur_axis_f = hole_centre_x(fl, "y", y_arm_mid, 0.0, near=leg.fx)              # arm A's centre screw hole
+    tibia_axis_f = hole_centre_x(fl, "y", y_wall_mid, 0.0, near=leg.tx)             # the ring's collar slot
+    tibia_axis_t = hole_centre_x(b.printed["tibia"], "y", y_arm_mid, 0.0, near=leg.tx)
     tip = b.bulb.BoundingBox().xmax - b.d("foot.squash")
     return {"coxa_to_femur": round(femur_axis_b - coxa_axis, 3),
             "femur_to_tibia": round(tibia_axis_f - femur_axis_f, 3),
@@ -595,7 +602,7 @@ def rigid_runs(b, femur, tibia):
     pts_f, _ = leg.foot_centerline(d("foot.default_bulb"))
     xf = leg.seat_x(d("foot.default_bulb"))
     foot = [(x, 0.0, z) for x, z in pts_f] + [(xf + d.bulb(d("foot.default_bulb"))["neck_len"] - 1.0, 0.0, 0.0)]
-    tib = [(leg.tx - math.sqrt(d("print.hub_r") ** 2 - zb ** 2), 0.0, zb), (leg.lap_x0(), 0.0, zb)]
+    tib = [(leg.tx + 26.0, 0.0, zb), (leg.lap_x0(), 0.0, zb)]
     xa, yh, zb_, Ra, th_e = leg._femur_arc
     fp = leg._femur_bore_start[0]
     fem = [(fp.x, yh, zb), (xa, yh, zb)]
