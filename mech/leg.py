@@ -279,6 +279,93 @@ def overlaps(b, femur, tibia, coxa=0.0, only=None):
     return out
 
 
+CLOSE_MM = 3.0
+
+
+def _grid(lo, hi, step):
+    n = int(round((hi - lo) / step))
+    return [round(lo + i * (hi - lo) / n, 2) for i in range(n + 1)]
+
+
+def close_pairs(b, femur, tibia, close_mm=CLOSE_MM):
+    """Pairs of solids of the leg (its printed and bought parts, the bulb, and the body keep-out as a whole,
+    not separated into the coxa servo and the plate) that overlap by more than OVERLAP_MM3, or whose solids come
+    closer than close_mm, at a pose (coxa 0); each as [a, b, 'overlap'|'close', value]. A bounding-box prefilter
+    (the true lower bound on the distance between two boxes) skips any pair that cannot be this close."""
+    sol = pose_solids(b, femur, tibia)
+    names = sorted(sol)
+    bbs = {n: sol[n].BoundingBox() for n in names}
+    out = []
+    for i, a in enumerate(names):
+        for c in names[i + 1:]:
+            if frozenset((a, c)) in BY_DESIGN:
+                continue
+            A, B = bbs[a], bbs[c]
+            gx = max(A.xmin - B.xmax, B.xmin - A.xmax, 0.0)
+            gy = max(A.ymin - B.ymax, B.ymin - A.ymax, 0.0)
+            gz = max(A.zmin - B.zmax, B.zmin - A.zmax, 0.0)
+            if math.sqrt(gx * gx + gy * gy + gz * gz) > close_mm:
+                continue
+            try:
+                v = sol[a].intersect(sol[c]).Volume()
+            except Exception:  # a failed boolean is reported as an overlap of unknown size
+                v = float("inf")
+            if v > OVERLAP_MM3:
+                out.append([a, c, "overlap", round(v, 1)])
+                continue
+            dist = sol[a].distance(sol[c])
+            if dist < close_mm:
+                out.append([a, c, "close", round(dist, 2)])
+    return out
+
+
+def travel_table(b, step=15.0):
+    """Finding F13: over the travel of params/robot.toml (femur and tibia limits, coxa 0), on a grid of `step`
+    degrees, for each femur angle the smallest (most negative) tibia angle that is free of overlap and of the
+    3 mm closeness test, plus every blocked pose and the pair that blocks it. The body keep-out here is the coxa
+    servo and its plate together (not separated); see mech/README.md.
+
+    A pair that is within the 3 mm test (or overlapping) at EVERY pose of the grid is a fixed clearance of the
+    design (typically a part close to its own servo's housing, which is as close at every angle the servo can
+    turn to), not a travel-dependent risk: it would make every femur angle show no free tibia angle at all,
+    hiding the travel-dependent pairs the table is for. Such pairs are reported once, apart, as `always_close`,
+    and left out of `by_femur` and `blocked` (which stay about pairs that only touch or come close at some poses).
+    Memoised like travel_status."""
+    if not hasattr(b, "_travel_table"):
+        d = b.d
+        fs = _grid(d.limits["femur"][0], d.limits["femur"][1], step)
+        ts = _grid(d.limits["tibia"][0], d.limits["tibia"][1], step)
+        raw = {}
+        seen = {}
+        for f in fs:
+            for t in ts:
+                pairs = close_pairs(b, f, t)
+                raw[(f, t)] = pairs
+                for a, c, kind, v in pairs:
+                    seen.setdefault(frozenset((a, c)), []).append(v if kind == "close" else 0.0)
+        n_poses = len(fs) * len(ts)
+        always = {pair: vals for pair, vals in seen.items() if len(vals) == n_poses}
+        always_close = [{"pair": sorted(pair), "min_mm": round(min(vals), 2), "max_mm": round(max(vals), 2)}
+                         for pair, vals in sorted(always.items(), key=lambda kv: sorted(kv[0]))]
+        by_femur, blocked = [], []
+        for f in fs:
+            free = None
+            for t in ts:
+                pairs = [p for p in raw[(f, t)] if frozenset((p[0], p[1])) not in always]
+                if pairs:
+                    blocked.append({"femur_deg": f, "tibia_deg": t, "pairs": pairs})
+                elif free is None:
+                    free = t      # ts is ascending, so the first free one is the smallest
+            by_femur.append({"femur_deg": f, "min_free_tibia_deg": free})
+        b._travel_table = {
+            "step_deg": step, "close_mm": CLOSE_MM, "by_femur": by_femur, "blocked": blocked,
+            "always_close": always_close,
+            "note": "the body keep-out is the coxa servo and its plate together, not separated; always_close "
+                    "pairs are left out of by_femur and blocked (see the docstring of travel_table in leg.py)",
+        }
+    return b._travel_table
+
+
 def travel_status(b):
     """For each named pose: the overlaps between parts of the leg, and those with the body keep-out (memoised)."""
     if not hasattr(b, "_travel"):
@@ -320,11 +407,14 @@ def make_report(b):
             "fits_bed": bool(max(bb.xlen, bb.ylen, bb.zlen) <= bed),
         }
     # the leg's printed mass by joint, against the estimates of [mass]: the coxa joint carries the bracket and its cover, the
-    # femur joint the femur link and the cover of the tibia pocket, the tibia joint the tibia and the foot
-    groups = {"coxa": ["coxa_bracket", "cover_femur"], "femur": ["femur_link", "cover_tibia"], "tibia": ["tibia", "foot"]}
+    # femur joint the femur link, the cover of the tibia pocket and its own stub_cap (the hip's idler stub), the tibia
+    # joint the tibia, the foot and the knee's own stub_cap (stub_cap_tibia: the same printed part, listed here under
+    # its own name since it is not exported or counted separately; task 3.5, gap (a))
+    groups = {"coxa": ["coxa_bracket", "cover_femur"], "femur": ["femur_link", "cover_tibia", "stub_cap"],
+              "tibia": ["tibia", "foot", "stub_cap_tibia"]}
     cmp_ = {}
     for j, names in groups.items():
-        m = sum(parts[n]["mass_g"] for n in names)
+        m = sum(parts[n if n != "stub_cap_tibia" else "stub_cap"]["mass_g"] for n in names)
         est = d.mass_estimate[j]
         cmp_[j] = {"parts": names, "mass_g": round(m, 1), "estimate_g": est, "difference_g": round(m - est, 1)}
     tot = sum(v["mass_g"] for v in cmp_.values())
@@ -345,6 +435,7 @@ def make_report(b):
         "foot": foot_report(b),
         "hose": hose_report(b),
         "travel": travel_status(b),
+        "travel_table": travel_table(b),
         "poses_deg": {k: [round(v[0], 2), round(v[1], 2)] for k, v in ph.items() if k in ("standing", "rest")},
         "estimates": d.estimates(),
         "printer_bed_mm": bed,
@@ -504,11 +595,12 @@ def project(b, femur, tibia, view, ghost=False):
 
 COLORS = {
     "coxa_bracket": "#c2410c", "cover_femur": "#c2410c", "femur_link": "#0f766e", "cover_tibia": "#0f766e",
+    "stub_cap": "#0f766e", "stub_cap_tibia": "#6d28d9",
     "tibia": "#6d28d9", "foot": "#6d28d9", "bulb": "#b4202a",
     "femur_servo": "#657080", "femur_horn": "#657080", "tibia_servo": "#657080", "tibia_horn": "#657080",
 }
 ORDER = ["femur_servo", "tibia_servo", "femur_horn", "tibia_horn", "coxa_bracket", "cover_femur", "femur_link",
-         "cover_tibia", "tibia", "foot", "bulb"]
+         "stub_cap", "cover_tibia", "tibia", "stub_cap_tibia", "foot", "bulb"]
 
 
 def _pl(pts, ox, oy, s):

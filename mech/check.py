@@ -11,6 +11,14 @@
   6. no two parts of the leg overlap at the standing pose, at the rest pose and at the corners and edges of the travel;
   7. the foot holds each of the three bulbs; the point of the foot is at the tibia length;
   8. the hose: the bores exist, no bend is tighter than the hose allows, the soft pieces are clear of the parts.
+  9. (task 3.5) the leg, standing and at rest with the coxa at 0, is at most dims.toml's print.leg_width_max across the
+     joint axes (printed parts, servos, horns and the bulb), and reaches no more than print.leg_symmetry_max further
+     on one side of its own plane (y = 0) than on the other;
+ 10. (task 3.5) the point of the foot (measured from the bulb solid) is on the plane within 0.1 mm;
+ 11. (task 3.5) each of the femur and tibia joints has material on the horn side beyond the servo, and its stub_cap
+     surrounds the idler stub with the servo clearance and no overlap;
+ 12. (task 3.5, finding F13) the travel table (mech/report.json travel_table) is printed as notes: not a pass/fail
+     check (the cut of the travel is decided later), only the blocked poses and the always-close pairs, honestly.
 """
 import json
 import math
@@ -116,8 +124,54 @@ def main():
         ok(inter < 0.01 and abs(dist - c) <= 0.02, "%s fits its pocket with the clearance %g" % (servo, c),
            "overlap %.2f mm3, smallest gap %.3f" % (inter, dist))
 
-    # 6. no overlaps
+    # 9. (task 3.5) width and symmetry, standing and at rest, coxa 0
     P = poses(d)
+    WIDTH_MAX = d("print.leg_width_max")
+    SYM_MAX = d("print.leg_symmetry_max")
+    for name in ("standing", "rest"):
+        f, t = P[name]
+        sol = L.pose_solids(b, f, t, 0.0)
+        sol.pop("body", None)
+        ymin = min(s.BoundingBox().ymin for s in sol.values())
+        ymax = max(s.BoundingBox().ymax for s in sol.values())
+        width = ymax - ymin
+        ok(width <= WIDTH_MAX, "the leg at %s is at most %g mm wide across the joint axes" % (name, WIDTH_MAX),
+           "%.1f mm (printed parts, the servos, the horns and the bulb)" % width)
+        y_plus, y_minus = max(ymax, 0.0), max(-ymin, 0.0)
+        ok(abs(y_plus - y_minus) <= SYM_MAX, "the leg at %s reaches as far on each side of its plane (y = 0)" % name,
+           "+y %.1f mm, -y %.1f mm, difference %.1f (limit %g)" % (y_plus, y_minus, abs(y_plus - y_minus), SYM_MAX))
+
+    # 10. (task 3.5) the point of the foot is on the plane
+    for size in d.bulbs():
+        bulb = leg.bulb(size, leg.seat_x(size))
+        bb = bulb.BoundingBox()
+        ok(abs(bb.ymax + bb.ymin) <= 0.1 and abs(bb.zmax + bb.zmin) <= 0.1,
+           "%s: the point of the foot is on the plane y = 0 within 0.1 mm" % size,
+           "y centre %.3f, z centre %.3f (from the bulb solid)" % ((bb.ymax + bb.ymin) / 2, (bb.zmax + bb.zmin) / 2))
+
+    # 11. (task 3.5) each joint has material on both sides of its servo
+    def ring_pts(ax, y, radii=(6.0, 9.0, 11.5), n=8, offset=math.pi / 8):
+        return [V(ax + r * math.cos(offset + 2 * math.pi * i / n), y, r * math.sin(offset + 2 * math.pi * i / n))
+                for r in radii for i in range(n)]
+
+    # 1 mm in from the back of arm A, not its middle: the femur link's hose bore runs at the middle y of arm A
+    # (leg.y_bore), so probing there would wrongly read the bore's own hole as missing material
+    y_horn_side = leg.y_armA0 + 1.0
+    for joint, ax, holder, servo, cap in (
+        ("femur", leg.fx, b.printed["femur_link"], b.bought["femur_servo"], b.printed["stub_cap"]),
+        ("tibia", leg.tx, b.printed["tibia"], b.bought["tibia_servo"], b.bought["stub_cap_tibia"]),
+    ):
+        pts = ring_pts(ax, y_horn_side)
+        inside = sum(1 for p in pts if holder.isInside(p))
+        ok(inside == len(pts), "the %s joint has material on the horn side beyond the servo" % joint,
+           "%d/%d probe points inside" % (inside, len(pts)))
+        inter = cap.intersect(servo).Volume()
+        dist = cap.distance(servo)
+        ok(inter < 0.01 and abs(dist - c) <= 0.05,
+           "the %s joint's stub_cap surrounds the idler stub with the clearance %g and no overlap" % (joint, c),
+           "overlap %.3f mm3, smallest gap %.3f" % (inter, dist))
+
+    # 6. no overlaps
     for name, st in L.travel_status(b).items():
         f, t = st["femur_deg"], st["tibia_deg"]
         legp, body = st["leg_overlaps"], st["body_overlaps"]
@@ -138,6 +192,25 @@ def main():
                   "task 3.5 (see mech/README.md): %s" % (name, f, t, legp))
             continue
         ok(not legp, "no overlap at %s (femur %.1f, tibia %.1f)" % (name, f, t), ", ".join("%s/%s %.1f mm3" % tuple(p) for p in legp))
+
+    # 12. (task 3.5, finding F13) the travel table, as notes only (not a pass/fail check)
+    tt = L.travel_table(b)
+    print("note  travel table (femur/tibia, step %g deg, coxa 0): smallest free tibia angle by femur angle, "
+          "where free means no overlap and no part closer than %g mm" % (tt["step_deg"], tt["close_mm"]))
+    for row in tt["by_femur"]:
+        free = "%.1f" % row["min_free_tibia_deg"] if row["min_free_tibia_deg"] is not None else "none free on this grid"
+        print("note    femur %+6.1f: smallest free tibia %s" % (row["femur_deg"], free))
+    if tt["always_close"]:
+        print("note  pairs within %g mm (or overlapping) at every pose of the grid, a fixed clearance of the design, "
+              "not a travel-dependent risk, so left out of the table above:" % tt["close_mm"])
+        for a in tt["always_close"]:
+            print("note    %s / %s: %.2f to %.2f mm" % (a["pair"][0], a["pair"][1], a["min_mm"], a["max_mm"]))
+    if tt["blocked"]:
+        print("note  %d poses on the grid are blocked by a travel-dependent pair:" % len(tt["blocked"]))
+        for row in tt["blocked"]:
+            print("note    femur %+6.1f, tibia %+6.1f: %s" % (
+                row["femur_deg"], row["tibia_deg"],
+                ", ".join("%s/%s %s %s" % (p[0], p[1], p[2], p[3]) for p in row["pairs"])))
 
     # 7. the foot and the bulbs
     over_min, over_max = d("foot.barb_over_min"), d("foot.barb_over_max")
