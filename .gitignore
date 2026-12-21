@@ -6,6 +6,7 @@ build/
 .venv-mech/
 mech/out/
 firmware/sdkconfig
+firmware/build-qemu/
 firmware/sdkconfig.old
 firmware/test_app/sdkconfig
 firmware/test_app/sdkconfig.old

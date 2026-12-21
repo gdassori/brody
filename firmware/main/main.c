@@ -16,6 +16,9 @@
 
 #include "brody/body.h"
 #include "bus_port.h"
+#include "net.h"
+
+void brody_probe_start(void);
 
 #define PERIOD_US ((uint64_t)CONFIG_BRODY_CONTROL_PERIOD_MS * 1000u)
 #define LOG_MIN_INTERVAL_US 500000u /* at most one line of the body's messages in this time */
@@ -128,5 +131,7 @@ void app_main(void)
 
     brody_body_init(&body, &m);
     ESP_LOGI(TAG, "body %s, control period %d ms", brody_body_version(), CONFIG_BRODY_CONTROL_PERIOD_MS);
+    brody_net_start();
+    brody_probe_start();
     xTaskCreate(control_task, "control", 8192, NULL, configMAX_PRIORITIES - 2, NULL);
 }

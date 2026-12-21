@@ -15,4 +15,18 @@ menu "Brody"
         help
             The control loop of the body runs at 50 Hz (20 ms); the libraries and their tests assume it.
 
+    config BRODY_NET_OPENETH
+        bool "The network is the emulated Ethernet controller of QEMU"
+        default n
+        help
+            For the QEMU configuration (sdkconfig.qemu) only: the emulated OpenCores Ethernet controller and DHCP,
+            instead of the Wi-Fi station of the board.
+
+    config BRODY_TOKEN
+        string "Token of the body protocol"
+        default ""
+        help
+            The word that a client says in its hello. Empty: the server does not start (no robot with a default
+            password). Do not commit a real one: put it in sdkconfig (not tracked) or in an sdkconfig.local.
+
 endmenu

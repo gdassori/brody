@@ -1,0 +1,8 @@
+# The configuration for QEMU (make -C firmware qemu-build): on top of sdkconfig.defaults. The chip has no Wi-Fi in QEMU;
+# the network is the emulated Ethernet controller of the machine (OpenCores open_eth).
+CONFIG_ETH_USE_OPENETH=y
+CONFIG_BRODY_NET_OPENETH=y
+CONFIG_BRODY_TOKEN="emu"
+# No secondary console on USB-Serial-JTAG: with it the startup links the connection monitor of that module, which waits
+# for the calibration of the BBPLL (rtc_clk_bbpll_configure), and QEMU never says it is done: the boot hangs after sleep_gpio.
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y

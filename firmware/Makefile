@@ -27,7 +27,11 @@ RUN = mkdir -p $(DOCKER_HOME) && docker run --rm --user $$(id -u):$$(id -g) -e H
 	-v $(ROOT):/work -w /work/firmware$(if $(1),/$(1)) $(IDF_IMAGE)
 endif
 
-.PHONY: build test-build qemu-test clean print-image
+# The QEMU configuration of the firmware (the network in QEMU): its own build folder and its own sdkconfig.
+QEMU_BUILD := build-qemu
+QEMU_IDF := -B $(QEMU_BUILD) -DSDKCONFIG=$(QEMU_BUILD)/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.qemu" -DIDF_TARGET=esp32s3
+
+.PHONY: build test-build qemu-test qemu-build clean print-image
 print-image:
 	@echo $(IDF_IMAGE)
 
@@ -40,8 +44,15 @@ test-build:
 	$(call RUN,test_app) idf.py -DIDF_TARGET=esp32s3 build
 	@ls -l test_app/build/brody_tests.bin | awk '{print "test image: test_app/build/brody_tests.bin, " $$5 " bytes"}'
 
+qemu-build:
+	$(call RUN,) idf.py $(QEMU_IDF) build
+	$(call RUN,) idf.py $(QEMU_IDF) size
+	$(call RUN,) python3 -m esptool --chip esp32s3 merge-bin --pad-to-size 4MB -o $(QEMU_BUILD)/flash_image.bin --flash-mode dio --flash-freq 80m --flash-size 4MB \
+		0x0 $(QEMU_BUILD)/bootloader/bootloader.bin 0x8000 $(QEMU_BUILD)/partition_table/partition-table.bin 0x10000 $(QEMU_BUILD)/brody_firmware.bin
+	@ls -l $(QEMU_BUILD)/brody_firmware.bin | awk '{print "image: $(QEMU_BUILD)/brody_firmware.bin, " $$5 " bytes"}'
+
 qemu-test: test-build
 	$(call RUN,) python3 tools/qemu-test.py test_app/build --timeout $(QEMU_TIMEOUT) --log test_app/build/console.log --summary test_app/build/summary.md
 
 clean:
-	rm -rf build test_app/build sdkconfig sdkconfig.old test_app/sdkconfig test_app/sdkconfig.old
+	rm -rf build build-qemu test_app/build sdkconfig sdkconfig.old test_app/sdkconfig test_app/sdkconfig.old
