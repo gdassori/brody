@@ -61,7 +61,7 @@ def damaged(good, tmp_path, name, edit):
 
 # ---------------------------------------------------------------- good runs
 
-@pytest.mark.parametrize("variant", ["walk", "walk-failed", "empty", "walk-senses"])
+@pytest.mark.parametrize("variant", ["walk", "walk-failed", "empty", "walk-senses", "walk-ground"])
 def test_every_variant_is_valid(tmp_path, variant):
     run = make(tmp_path / variant, variant, seconds=8 if variant != "empty" else None)
     assert checker.check_run_dir(run) == []

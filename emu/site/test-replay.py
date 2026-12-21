@@ -13,6 +13,12 @@ For the walk run, in each of the four views and at three instants (the start, th
   the caption of the view from above (F2) says what is fixed and what is up, and the projection does what it says, in both modes;
   the command in force reads as a sentence with units (F6), by the same words in Python and in the script; the table of the
   legs (F15) is no wider than its box, and does not scroll sideways, at 1400 and at 1024 px;
+- the ground (task 2.20): for a run that has one (the fixture walk-ground and the runs of the scenarios on a ground of pieces),
+  in each view and at several instants, every foot that touches is within 1.5 px of the ground drawn under it (the line or the
+  tick of the side and front views, the band from above, the oblique view), the profile of the side and front views has the
+  heights of `ground` at sampled points (read here from emu/ground.py), the script and proj.py draw the same, the labels of the
+  pieces and the names of the legs do not meet, the events of the ground carry their mark in the list, on the time line and in the
+  event of the moment; a run without a ground has no element of a ground, and no list of events shows the raw text of a command;
 - the console has no error and no request failed or went to the network; with JavaScript off the page still shows
   the first instant (and the instant of the first failed check, for a failed run) and the tables.
 With --shots DIR it also writes screenshots for the review. Standard library only.
@@ -39,6 +45,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import proj  # noqa: E402
 import replay  # noqa: E402
 import runmodel  # noqa: E402
+
+try:    # the independent oracle of the heights of a ground: the emulator's own (numpy), not the copy of the site
+    _spec = __import__("importlib.util").util.spec_from_file_location("brody_ground", Path(__file__).resolve().parents[1] / "ground.py")
+    _gmod = __import__("importlib.util").util.module_from_spec(_spec)
+    _spec.loader.exec_module(_gmod)
+except ImportError:      # pragma: no cover: no numpy, then the copy of the site judges (a weaker check)
+    _gmod = None
 
 FAILS = []
 CHECKS = [0]
@@ -453,6 +466,7 @@ def replay_tests(br, base, site, rid, person=True):
     instants = [0.0, round(D / 2 * 20) / 20, round((D - 0.5) * 20) / 20]
     mount = {l["name"]: l["mount"] for l in r.run["robot"]["legs"]}
     far = replay.far_of(mount)
+    ground = proj.ground_pieces(r.run["ground"]) if r.has_ground else None
     br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
     br.goto(base + "run/%s.html" % rid)
     check(br.eval("brodyReplay.playing() === false && brodyReplay.time() === 0"), "the replay is paused at 0 s on load")
@@ -486,7 +500,7 @@ def replay_tests(br, base, site, rid, person=True):
                 check(not bad, "%s: touching feet are full discs, feet in the air are rings" % tag, "wrong: %s" % bad)
                 # the whole drawing equals the Python one
                 trail = [(f["pos"][0], f["pos"][1]) for f in frames[:i + 1:2]]
-                want = proj.scene(view, F, mode, room, trail, names)
+                want = proj.scene(view, F, mode, room, trail, names, ground)
                 have = br.eval("brodyReplay.scene(%s, %r, %s)" % (js_str(view), t, js_str(mode)))
                 diffs = [k for k in want if k not in have or any(a not in have[k] or not numeric_close(str(want[k][a]), str(have[k][a])) for a in want[k])]
                 check(not diffs, "%s: the script computes the drawing that proj.py computes" % tag, "differs: %s" % diffs[:4])
@@ -670,6 +684,269 @@ def nojs_tests(br, base, site, rid, failed):
                   "[%s] without JavaScript: the instant of the first failed check (%s s) is drawn too" % (rid, ft))
         else:
             check(info["fail"] == 0, "[%s] without JavaScript: no extra instant for a run that did not fail" % rid)
+    finally:
+        br.call("Emulation.setScriptExecutionDisabled", value=False)
+
+
+# ---------------------------------------------------------------- the ground (task 2.20, part b)
+
+RAW_COMMAND = re.compile(r"_m_s|_rad|\btwist\b|\bpose\b")
+GROUND_SAMPLES = (
+    "a foot touches early: L2, on ground 15.0 mm high, 3.8 mm above the depth of its stance",
+    "a foot hits a side face: L2 crosses it 9.4 mm below its top, and is not stopped",
+    "a foot finds nothing: L2 is at the depth of its stance and 8.2 mm above the ground",
+    "the body tilts beyond 5 degrees: 7.3",
+    "the centre of mass leaves the support: 4.2 mm outside")
+NOT_GROUND = ("a foot slips: L2", "the body tips", "state: walking", "command: stand", "a person enters the room", "the belly touches")
+
+
+def height_oracle(r):
+    """The height of the ground at x (mm), from the emulator's own ground.py if there is numpy, else from the site's copy."""
+    if _gmod is not None:
+        g = _gmod.Ground.from_description(r.run["ground"]["pieces"])
+        return lambda x: float(g.height(x))
+    P = proj.ground_pieces(r.run["ground"])
+    return lambda x: proj.ground_h(P, x)
+
+
+def interp(points, px):
+    """The y of a polyline [(x, y)] at x = px (None at a vertical jump or outside)."""
+    for (xa, ya), (xb, yb) in zip(points, points[1:]):
+        if xb - xa > 1e-6 and xa - 1e-6 <= px <= xb + 1e-6:
+            return ya + (yb - ya) * (px - xa) / (xb - xa)
+    return None
+
+
+def parse_points(text):
+    return [tuple(float(c) for c in p.split(",")) for p in text.split()]
+
+
+def event_tests(br, base, site, rid):
+    """The events of the run: the list, the time line and the event of the moment tell the events of the ground apart; the
+    commands are sentences, not the text of the message (F23)."""
+    r = load(site, rid)
+    br.goto(base + "run/%s.html" % rid)
+    tl = r.run["timeline"]
+    gnd = [e for e in tl if replay.is_ground_event(e["what"])]
+    info = br.eval("""(function(){var lis=Array.prototype.slice.call(document.querySelectorAll('[data-ev] li')),o=[];
+      lis.forEach(function(li){var m=li.querySelector('.gmark');o.push([li.className,!!m,m?m.textContent:'',li.textContent]);});
+      return {lis:o,tri:document.querySelectorAll('svg.tl .tlg').length,ticks:document.querySelectorAll('svg.tl .tle').length,
+        cur:document.querySelectorAll('svg.tl [data-cursor]').length};})()""")
+    lis = info["lis"]
+    check(len(lis) == len(tl), "[%s] the list holds every event (%d)" % (rid, len(tl)))
+    got = [i for i, l in enumerate(lis) if l[1]]
+    want = [i for i, e in enumerate(tl) if replay.is_ground_event(e["what"])]
+    check(got == want and all("gnd" in lis[i][0] and "\u25b2" in lis[i][2] for i in got) and all("gnd" not in l[0] for i, l in enumerate(lis) if i not in got),
+          "[%s] the %d events of the ground carry their mark (a triangle and the word ground) and no other event does" % (rid, len(want)), "%s against %s" % (got[:5], want[:5]))
+    if r.has_ground:
+        check(len(want) > 0, "[%s] the run on a ground has events of the ground" % rid)
+        check(info["tri"] == len(want) and info["ticks"] > 0 and info["cur"] == 1,
+              "[%s] the time line has a triangle for each event of the ground (%d), a tick for the others and a cursor" % (rid, len(want)),
+              "%d triangles, %d ticks" % (info["tri"], info["ticks"]))
+    else:
+        check(info["tri"] == 0 and info["ticks"] == 0 and not want, "[%s] a run without ground has no time line of events and no mark" % rid)
+    cmds = [(l[3], e["what"]) for l, e in zip(lis, tl) if e["what"].startswith("command:")]
+    check(all(not RAW_COMMAND.search(tx) and ("command: " + replay.command_words(w[len("command:"):].strip())) in tx for tx, w in cmds),
+          "[%s] no raw text of a message is left in the list: every command is the sentence of the command in force (%d commands)" % (rid, len(cmds)),
+          str([tx for tx, _ in cmds if RAW_COMMAND.search(tx)][:2]))
+    # the event of the moment tells the same, with the mark for an event of the ground
+    bad = []
+    for e in tl[::max(1, len(tl) // 12)] + gnd[:3]:
+        br.eval("brodyReplay.seek(%r)" % e["t"])
+        now = br.eval("document.querySelector('[data-r=event]').textContent")
+        want_t = replay.readings(r, e["t"])[0]["event"]
+        last = [x for x in tl if x["t"] <= e["t"] + 1e-9][-1]
+        if now != want_t or RAW_COMMAND.search(now) or (replay.is_ground_event(last["what"]) != ("\u25b2" in now)):
+            bad.append("%.2f s: %r" % (e["t"], now))
+    check(not bad, "[%s] the event of the moment is the sentence (and the mark for an event of the ground) at %d instants" % (rid, len(tl[::max(1, len(tl) // 12)]) + len(gnd[:3])), "; ".join(bad[:2]))
+
+
+def event_unit_tests(br):
+    """The five events of the ground and the ones that are not, in Python and in the script; the words of a command in both."""
+    py = [replay.is_ground_event(x) for x in GROUND_SAMPLES + NOT_GROUND]
+    js = br.eval("%s.map(function(x){return brodyReplay.isGroundEvent(x);})" % json.dumps(list(GROUND_SAMPLES + NOT_GROUND)))
+    want = [True] * len(GROUND_SAMPLES) + [False] * len(NOT_GROUND)
+    check(py == want and js == want, "the five events of the ground are told from the others, in Python and in the script")
+    raws = ["command: twist vx_m_s 0.072", "command: stand", "command: twist vx_m_s 0.05, wz_rad_s 0.1 (not taken)", "command: pose z_m 0.06", "state: walking"]
+    js = br.eval("%s.map(function(x){return brodyReplay.eventText(x);})" % json.dumps(raws))
+    check(js == [replay.event_text(x) for x in raws] and js[0] == "command: walk forward at 72 mm/s" and js[4] == "state: walking",
+          "an event with a command is said as the sentence, in Python and in the script", str(js))
+
+
+def ground_tests(br, base, site, rid):
+    r = load(site, rid)
+    frames = r.frames()
+    names = r.trace["legs"]
+    room = proj.room_fit(frames)
+    D = r.duration
+    P = proj.ground_pieces(r.run["ground"])
+    H = height_oracle(r)
+    mount = {l["name"]: l["mount"] for l in r.run["robot"]["legs"]}
+    carpets = [p for p in P if p["kind"] == "carpet"]
+    # the trace and the ground agree: a foot that touches stands on the ground of run.json (the carpet gives, so it is left out there)
+    worst, who = 0.0, ""
+    for i, F in enumerate(frames):
+        for k, nm in enumerate(names):
+            fx, fy, fz = F["legs"][k][3]
+            if F["touch"][k] and not any(c["x"] <= fx < c["x"] + c["width"] for c in carpets):
+                d = abs(fz - H(fx))
+                if d > worst:
+                    worst, who = d, "%s at %.2f s" % (nm, i / 20.0)
+    check(worst * proj.VERT_S <= 1.5, "[%s] every foot that touches stands on the ground of run.json (worst %.2f mm = %.2f px, %s)" % (rid, worst, worst * proj.VERT_S, who))
+    # the instants: spread over the run, the first event of each kind of ground event, and the ones on each piece
+    times = set(spread(D, 7))
+    for kind in replay.GROUND_EVENTS:
+        first = next((e for e in r.run["timeline"] if e["what"].startswith(kind)), None)
+        if first:
+            times.add(round(first["t"] * 20) / 20)
+    for p in P:     # and the instant where the body is over the middle of each piece (a piece that goes on for ever: 100 mm in)
+        xa, xb = proj.piece_extent(p)
+        mid = (xa + xb) / 2.0 if xb < proj.BIG else xa + 100.0
+        times.add(min(range(len(frames)), key=lambda j: abs(frames[j]["pos"][0] - mid)) / 20.0)
+    times = sorted(times)
+    br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
+    br.goto(base + "run/%s.html" % rid)
+    for view in proj.VIEWS:
+        bad_pad, bad_prof, bad_band, bad_scene, bad_lab, soft_seen, n_pad, n_prof = [], [], [], [], [], 0, 0, 0
+        for mode in (("follow", "room") if view == "top" else ("follow",)):
+            for t in times:
+                br.eval("brodyReplay.setMode(%s); brodyReplay.seek(%r)" % (js_str(mode), t))
+                i = r.frame_index(t)
+                F = frames[i]
+                v = proj.View(view, F, mode, room)
+                trail = [(f["pos"][0], f["pos"][1]) for f in frames[:i + 1:2]]
+                want = proj.scene(view, F, mode, room, trail, names, P)
+                have = br.eval("brodyReplay.scene(%s, %r, %s)" % (js_str(view), t, js_str(mode)))
+                bad_scene += ["%s@%.2f" % (k, t) for k in want if k not in have or any(a not in have[k] or not numeric_close(str(want[k][a]), str(have[k][a])) for a in want[k])][:2]
+                dom = br.eval("""(function(){var svg=document.querySelector('svg[data-view=%s]'),f=svg.getBoundingClientRect(),o={k:f.width/%d,x:f.left,y:f.top,e:{}};
+                  Array.prototype.forEach.call(svg.querySelectorAll('[data-e]'),function(e){var b=e.getBoundingClientRect(),a={};
+                    Array.prototype.forEach.call(e.attributes,function(x){a[x.name]=x.value;});
+                    o.e[e.getAttribute('data-e')]={a:a,t:e.textContent,c:[b.left+b.width/2,b.top+b.height/2],b:[b.left,b.top,b.right,b.bottom]};});return o;})()""" % (js_str(view), proj.W))
+                k = dom["k"]
+                if view != "top":
+                    # a foot that touches has the ground under it drawn, within 1.5 px; a foot in the air has none
+                    for n, nm in enumerate(names):
+                        foot, pad = dom["e"]["foot-" + nm], dom["e"]["pad-" + nm]
+                        if F["touch"][n]:
+                            n_pad += 1
+                            d = math.hypot(foot["c"][0] - pad["c"][0], foot["c"][1] - pad["c"][1]) / k
+                            if pad["a"].get("display") != "inline" or d > 1.5:
+                                bad_pad.append("%s@%.2f %.1f px" % (nm, t, d))
+                            if view == "obl":     # the point of the ground under the foot, from the oracle
+                                fx, fy, fz = F["legs"][n][3]
+                                ex, ey = v.xy((fx, fy, H(fx)))
+                                if math.hypot(pad["c"][0] - dom["x"] - ex * k, pad["c"][1] - dom["y"] - ey * k) / k > 1.5:
+                                    bad_pad.append("%s@%.2f obl oracle" % (nm, t))
+                        elif pad["a"].get("display") != "none":
+                            bad_pad.append("%s@%.2f shown for a foot in the air" % (nm, t))
+                if view in ("side", "front"):
+                    # the profile has the heights of the ground at the points of the cut line, whatever the heading
+                    prof = parse_points(dom["e"]["floor"]["a"]["points"])
+                    kx = v.ch if view == "side" else -v.sh
+                    for px in range(8, proj.W, 24):
+                        x = v.x0 + (kx * (px - proj.W / 2.0) / v.s if abs(kx) > 1e-9 else 0.0)
+                        got = interp(prof, float(px))
+                        if got is None:
+                            continue
+                        n_prof += 1
+                        want_y = proj.FLOOR_Y - v.s * H(x)
+                        near_face = any(abs(x - m) * v.s < 1.5 / max(abs(kx), 1e-9) for m in proj.ground_marks(P)) if abs(kx) > 1e-9 else False
+                        if abs(got - want_y) > 0.5 and not near_face:
+                            bad_prof.append("%s@%.2f px %d: %.1f against %.1f" % (view, t, px, got, want_y))
+                    if carpets and dom["e"]["soft"]["a"].get("d"):
+                        soft_seen += 1
+                if view == "top":
+                    # the band of each piece is where the piece is, and a foot is inside the band of a piece iff its x is in the piece
+                    for n_, p in enumerate(P):
+                        xa, xb = proj.piece_extent(p)
+                        b = dom["e"]["gb-%d" % n_]
+                        ya, yb = v.xy((xa, v.cy, 0))[1], v.xy((xb, v.cy, 0))[1]
+                        lo, hi = max(min(ya, yb), -2.0), min(max(ya, yb), proj.H + 2.0)
+                        if hi - lo <= 0:
+                            if b["a"].get("display") != "none":
+                                bad_band.append("%d@%.2f shown out of view" % (n_, t))
+                            continue
+                        got = parse_points(b["a"].get("points", ""))
+                        if len(got) < 4:
+                            bad_band.append("%d@%.2f no band drawn" % (n_, t))
+                            continue
+                        if abs(min(q[1] for q in got) - lo) > 1.5 or abs(max(q[1] for q in got) - hi) > 1.5:
+                            bad_band.append("%d@%.2f rows %.1f..%.1f against %.1f..%.1f" % (n_, t, min(q[1] for q in got), max(q[1] for q in got), lo, hi))
+                        for n, nm in enumerate(names):
+                            if not F["touch"][n]:
+                                continue
+                            fx = F["legs"][n][3][0]
+                            if min(abs(fx - xa), abs(fx - xb)) * v.s < 1.5:
+                                continue
+                            fy = (dom["e"]["foot-" + nm]["c"][1] - dom["y"]) / k
+                            inside = xa < fx < xb
+                            if inside != (min(got[0][1], got[2][1]) - 1.5 <= fy <= max(got[0][1], got[2][1]) + 1.5):
+                                bad_band.append("%s@%.2f foot in the wrong band %d" % (nm, t, n_))
+                # the labels of the pieces and the names of the legs do not meet, and are inside the frame
+                if view != "obl":
+                    glabs = [(e["t"], e["b"]) for key, e in dom["e"].items() if key.startswith("g-lab-") and e["a"].get("display") != "none" and e["t"]]
+                    legl = [(e["t"], e["b"]) for key, e in dom["e"].items() if key.startswith("lab-") and e["a"].get("display") != "none" and e["t"]]
+                    for tx, bb in glabs:
+                        if bb[0] < dom["x"] - 0.5 or bb[2] > dom["x"] + proj.W * k + 0.5 or bb[1] < dom["y"] - 0.5 or bb[3] > dom["y"] + proj.H * k + 0.5:
+                            bad_lab.append("%s@%.2f cut" % (tx, t))
+                        for t2, b2 in glabs + legl:
+                            if (t2, b2) != (tx, bb) and min(bb[2], b2[2]) - max(bb[0], b2[0]) > 0.5 and min(bb[3], b2[3]) - max(bb[1], b2[1]) > 0.5:
+                                bad_lab.append("%s and %s@%.2f meet" % (tx, t2, t))
+        tag = "[%s] view %s" % (rid, view)
+        check(not bad_scene, "%s: with the ground, the script computes the drawing that proj.py computes (%d instants)" % (tag, len(times)), "differs: %s" % bad_scene[:3])
+        if view != "top":
+            check(n_pad > 0 and not bad_pad, "%s: every foot that touches is within 1.5 px of the ground drawn under it, a foot in the air has none (%d feet)" % (tag, n_pad), "; ".join(bad_pad[:3]))
+        if view in ("side", "front"):
+            check(n_prof > 0 and not bad_prof, "%s: the profile has the heights of `ground` at %d sampled points of the cut line" % (tag, n_prof), "; ".join(bad_prof[:3]))
+            if carpets:
+                check(soft_seen > 0, "%s: the carpet is marked as soft with its strokes when the cut meets it" % tag)
+        if view == "top":
+            check(not bad_band, "%s: the bands are where the pieces are and a foot is inside the band of a piece exactly when it stands on it" % tag, "; ".join(bad_band[:3]))
+        if view != "obl":
+            check(not bad_lab, "%s: the labels of the pieces are inside the frame and no label of a piece meets a name of a leg or another label" % tag, "; ".join(bad_lab[:3]))
+    # the labels say what the pieces are (at an instant where every piece shows in the view from above)
+    br.eval("brodyReplay.setMode('room'); brodyReplay.seek(%r)" % times[len(times) // 2])
+    txt = br.eval("""(function(){var o=[];Array.prototype.forEach.call(document.querySelectorAll('svg[data-view=top] [data-e^="g-lab-"]'),
+      function(e){if(e.getAttribute('display')!=='none')o.push(e.textContent);});return o;})()""")
+    check(set(txt) == {proj.piece_text(p) for p in P} and all(re.match(r"sill \d+ mm|step [+-]\d+ mm|ramp \d+\u00b0|carpet$", t) for t in txt),
+          "[%s] from above every piece has its label (%s)" % (rid, ", ".join(txt)))
+    # the legend, the faces and the oblique surface are in the page
+    info = br.eval("""(function(){return {legend:document.querySelectorAll('.glegend').length,
+      faces:(document.querySelector('svg[data-view=top] [data-e=gfaces]')||{getAttribute:function(){return ''}}).getAttribute('d'),
+      wall:(document.querySelector('svg[data-view=obl] [data-e=g-wall]')||{getAttribute:function(){return ''}}).getAttribute('d'),
+      top:(document.querySelector('svg[data-view=obl] [data-e=g-top]')||{getAttribute:function(){return ''}}).getAttribute('d'),
+      flat:document.querySelectorAll('svg[data-view=side] line.floor').length};})()""")
+    check(info["legend"] == 1 and info["flat"] == 0 and info["top"], "[%s] the legend of the ground is there and the flat floor line is not (the profile is)" % rid)
+
+
+def no_ground_tests(br, base, rid):
+    br.goto(base + "run/%s.html" % rid)
+    n = br.eval("""document.querySelectorAll('.gband,.gface,.pad,.glab,.gwall,.gtop,.soft,.glegend,svg.tl,.gmark,li.gnd,polyline.floor').length""")
+    flat = br.eval("document.querySelectorAll('svg[data-view=side] line.floor,svg[data-view=front] line.floor').length")
+    has = br.eval("brodyReplay.ground")
+    check(n == 0 and flat == 2 and has is None, "[%s] a run without ground has no element of a ground: the flat floor line, no band, no tick, no legend, no time line" % rid, str(n))
+
+
+def nojs_ground_tests(br, base, site, rid):
+    """With JavaScript off the first instant is drawn with its ground."""
+    r = load(site, rid)
+    P = proj.ground_pieces(r.run["ground"])
+    br.call("Emulation.setScriptExecutionDisabled", value=True)
+    try:
+        br.goto(base + "run/%s.html" % rid, ready=None)
+        info = br.eval("""(function(){var q=function(v,k){var e=document.querySelector('[data-views] svg[data-view='+v+'] [data-e='+k+']');return e?e.getAttribute('points')||e.getAttribute('d'):null;};
+          return {side:q('side','floor'),front:q('front','floor'),band:q('top','gb-0'),top:q('obl','g-top'),
+            pads:document.querySelectorAll('[data-views] .pad').length,tl:document.querySelectorAll('svg.tl .tlg').length,
+            legend:document.querySelectorAll('.glegend').length};})()""")
+        F = r.frames()[0]
+        names = r.trace["legs"]
+        room = proj.room_fit(r.frames())
+        want = {v: proj.scene(v, F, "follow", room, [(F["pos"][0], F["pos"][1])], names, P) for v in ("side", "front", "top", "obl")}
+        check(info["side"] == want["side"]["floor"]["points"] and info["front"] == want["front"]["floor"]["points"] and info["band"] == want["top"]["gb-0"]["points"]
+              and info["top"] == want["obl"]["g-top"]["d"] and info["pads"] == 24 and info["legend"] == 1,
+              "[%s] without JavaScript: the first instant is drawn with its ground (profiles, band, oblique surface, ticks under the feet, legend)" % rid)
+        n_g = sum(1 for e in r.run["timeline"] if replay.is_ground_event(e["what"]))
+        check(info["tl"] == n_g, "[%s] without JavaScript: the time line has its %d events of the ground" % (rid, n_g))
     finally:
         br.call("Emulation.setScriptExecutionDisabled", value=False)
 
@@ -864,7 +1141,8 @@ def main():
         return 1
     index = json.loads((Path(site) / "runs" / "index.json").read_text(encoding="utf-8"))
     def has_person(rid):
-        return any(F["people"] and F["people"][0][0] for F in load(site, rid).frames())
+        run = load(site, rid)
+        return not run.has_ground and any(F["people"] and F["people"][0][0] for F in run.frames())
     # the run the whole test replays: a passed run of 20 s or more with a person in it (the fixture walk); the other
     # runs of the site (the scenarios of the emulator) are replayed once each, below
     walk = next((r["id"] for r in index if r["result"] == "passed" and r["duration_s"] >= 20 and has_person(r["id"])), None)
@@ -896,6 +1174,9 @@ def main():
         br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
         br.goto(base + "run/%s.html" % walk)
         label_tests(br, walk, D, 12)
+        no_ground_tests(br, base, walk)
+        event_unit_tests(br)
+        event_tests(br, base, site, walk)
         caption_tests(br, walk, D)
         command_tests(br, base, site, walk, person)
         table_tests(br, base, walk)
@@ -925,6 +1206,12 @@ def main():
             check(not re.search(r"_m_s|_rad|twist|pose", br.eval("document.querySelector('[data-r=command]').textContent")),
                   "[%s] the command in force is a sentence, not the text of the message" % rid)
             nojs_tests(br, base, site, rid, run.first_failure_time() is not None)
+            event_tests(br, base, site, rid)
+            if run.has_ground:
+                ground_tests(br, base, site, rid)
+                nojs_ground_tests(br, base, site, rid)
+            else:
+                no_ground_tests(br, base, rid)
         sensed_id = next((r["id"] for r in index if load(site, r["id"]).has_senses and any(
             e["what"].endswith("is not trusted") for e in load(site, r["id"]).run["timeline"])), None)
         if sensed_id:

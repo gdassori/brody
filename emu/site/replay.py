@@ -16,6 +16,10 @@ import runmodel
 SERIES_KEPT = ("state", "stability_margin", "bus_a_exchange_ms", "bus_b_exchange_ms", "bus_a_failed", "bus_b_failed",
                "voltage", "power")
 ACTOR_WORD = {"env": "world", "host": "host", "body": "body"}
+# the events of the ground (run-json.md, "The ground"): a ground of pieces tells them apart in the list and on the time line
+GROUND_EVENTS = ("a foot touches early", "a foot hits a side face", "a foot finds nothing", "the body tilts beyond",
+                 "the centre of mass leaves the support")
+GROUND_MARK = "\u25b2"
 STATE_NONE = "not recorded"
 SENSE_HELP = (" With the senses, a foot that touches as the body senses it is red, the more the pressure it senses (the legend gives the scale; "
               "the table of the legs gives the number); in the view from above the diamond is the centre of pressure as sensed, next to the centre of mass (the cross).")
@@ -91,6 +95,17 @@ def command_words(raw):
     return raw
 
 
+def event_text(what):
+    """An event as the page says it: a command as the sentence the command in force uses (F23), the rest as written."""
+    if what.startswith("command:"):
+        return "command: " + command_words(what[len("command:"):].strip())
+    return what
+
+
+def is_ground_event(what):
+    return what.startswith(GROUND_EVENTS)
+
+
 def servo_ids(r):
     """The servo numbers the run has a series for, in order: 11, 12, 13, 21, ..."""
     out = []
@@ -134,6 +149,8 @@ def data_json(r):
     }
     if r.has_senses:
         d["feet_range"] = r.run["senses"]["feet_range_kpa"]
+    if r.has_ground:
+        d["ground"] = proj.ground_pieces(r.run["ground"])
     return json.dumps(d, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
 
 
@@ -157,7 +174,8 @@ def readings(r, t, frame=None):
             if e["what"].startswith("command:"):
                 cmd = e["what"][len("command:"):].strip()
     txt["command"] = command_words(cmd) if cmd else "none yet"
-    txt["event"] = "%s s, %s: %s" % (num(ev["t"], 2), ACTOR_WORD.get(ev["actor"], ev["actor"]), ev["what"]) if ev else "none so far"
+    txt["event"] = "%s s, %s: %s%s" % (num(ev["t"], 2), ACTOR_WORD.get(ev["actor"], ev["actor"]),
+                                         GROUND_MARK + " " if is_ground_event(ev["what"]) else "", event_text(ev["what"])) if ev else "none so far"
     v = series_value(r, "stability_margin", t)
     txt["margin"] = "%s mm" % num(v) if v is not None else "n/a"
     for b in ("a", "b"):
@@ -199,6 +217,20 @@ def legend_html(r):
             '<li><i class="lk full"></i> heavy dark outline: the reading is at the end of the scale</li></ul></div>' % (num(end / 2.0, 0), num(end, 0)))
 
 
+def ground_legend_html(r):
+    """The legend of the ground (a run with a ground only): what each view draws."""
+    if not r.has_ground:
+        return ""
+    return ('<div class="glegend" aria-label="Legend of the ground"><b>The ground</b>'
+            '<ul><li><i class="lk gline"></i> side and front views: the line is the ground under the vertical plane through the body; '
+            'the short tick under a foot is the ground under that foot, where it stands</li>'
+            '<li><i class="lk gsoft"></i> strokes under the line: soft ground (carpet), where a foot may sink</li>'
+            '<li><i class="lk gbandk"></i> from above: a band for each piece, named; a thick line is a face</li>'
+            '<li><i class="lk gobl"></i> oblique: the grid lies on the ground; a face is shaded</li>'
+            '<li><span class="gmark" aria-hidden="true">%s</span> an event of the ground (a foot that meets it early, hits a face or finds nothing, '
+            'the body tilts, the centre of mass leaves the support), in the list and on the time line</li></ul></div>' % GROUND_MARK)
+
+
 def views_html(r, t, mode, room, uid=""):
     """The four views at time t (the first instant for the page; another instant for the copy without scripts)."""
     frames = r.frames()
@@ -208,10 +240,11 @@ def views_html(r, t, mode, room, uid=""):
     mount = {l["name"]: l["mount"] for l in r.run["robot"]["legs"]}
     far = far_of(mount)
     trail = [(f["pos"][0], f["pos"][1]) for f in frames[:i + 1:2]] or [(F["pos"][0], F["pos"][1])]
+    ground = proj.ground_pieces(r.run["ground"]) if r.has_ground else None
     o = []
     for view in proj.VIEWS:
         svg = proj.view_svg(view, F, mode, room, trail, names, far, r.trace.get("max_people", 0),
-                            "%s: %s" % (proj.TITLES[view], proj.SUBS[view]), uid)
+                            "%s: %s" % (proj.TITLES[view], proj.SUBS[view]), uid, ground)
         cap = "<b>%s</b> <span>%s</span>" % (proj.TITLES[view], proj.SUBS[view])
         o.append('<figure class="fig">%s<figcaption>%s</figcaption></figure>' % (svg, cap))
     return "".join(o)
@@ -260,7 +293,7 @@ def section(r, root_href=""):
              '<div><dt>Power</dt><dd data-r="power">%s</dd></div>'
              '<div><dt>Bus A (exchange, errors)</dt><dd data-r="bus-a">%s</dd></div>'
              '<div><dt>Bus B (exchange, errors)</dt><dd data-r="bus-b">%s</dd></div></dl>' % (
-                 legend_html(r), esc(txt["margin"]), esc(txt["voltage"]), esc(txt["power"]), esc(txt["bus-a"]), esc(txt["bus-b"])))
+                 legend_html(r) + ground_legend_html(r), esc(txt["margin"]), esc(txt["voltage"]), esc(txt["power"]), esc(txt["bus-a"]), esc(txt["bus-b"])))
     o.append('<div class="tw"><table class="servos"><caption>Servos: load (bar and %%) and temperature, for each leg</caption>'
              '<thead><tr><th>Leg</th><th>Foot</th>%s<th>Coxa</th><th>Femur</th><th>Tibia</th></tr></thead><tbody>%s</tbody></table></div>'
              % ("<th>Pressure</th>" if r.has_senses else "", "".join(rows)))
@@ -281,6 +314,7 @@ def section(r, root_href=""):
                         for s in (1, 2, 4, 8, 16)), num(D, 2), num(D, 2)))
     o.append('<div class="rp-now" aria-live="polite"><span class="k">Event of the moment</span> <b data-r="event">%s</b></div>'
              % esc(txt["event"]))
+    o.append(timeline_html(r))
     o.append(events_html(r))
     ft = r.first_failure_time()
     if ft is not None:
@@ -295,6 +329,34 @@ def events_html(r):
         return '<p class="muted">The run has no events.</p>'
     items = []
     for e in r.run["timeline"]:
-        items.append('<li data-t="%s" tabindex="0"><time>%s s</time> <span class="who">%s</span> %s <small class="mu">%s</small></li>'
-                     % (num(e["t"], 3), num(e["t"], 2), esc(ACTOR_WORD.get(e["actor"], e["actor"])), esc(e["what"]), esc(e["part"])))
+        g = is_ground_event(e["what"])
+        mark = '<span class="gmark" title="event of the ground">%s ground</span> ' % GROUND_MARK if g else ""
+        items.append('<li data-t="%s" tabindex="0"%s><time>%s s</time> <span class="who">%s</span> %s%s <small class="mu">%s</small></li>'
+                     % (num(e["t"], 3), ' class="gnd"' if g else "", num(e["t"], 2), esc(ACTOR_WORD.get(e["actor"], e["actor"])),
+                        mark, esc(event_text(e["what"])), esc(e["part"])))
     return '<h3 class="evh">Events</h3><ol class="rp-ev" data-ev aria-label="Events of the run">%s</ol>' % "".join(items)
+
+
+TL_W, TL_H = 1000, 26
+
+
+def timeline_html(r):
+    """The time line of the events of a run with a ground: a tick for each event, a triangle for an event of the ground (the
+    shape tells them apart, not only the colour), and a cursor that follows the clock. Nothing for a run without a ground."""
+    if not r.has_ground or not r.run["timeline"]:
+        return ""
+    D = r.duration if r.duration > 0 else 1.0
+    o = ['<figure class="tlf"><svg class="tl" viewBox="0 0 %d %d" role="img" aria-label="Time line of the events; a triangle is an event of the ground">'
+         % (TL_W, TL_H), '<rect class="panel" width="%d" height="%d" rx="4"/>' % (TL_W, TL_H),
+         '<line class="tlaxis" x1="0" x2="%d" y1="%d" y2="%d"/>' % (TL_W, TL_H - 5, TL_H - 5)]
+    seen = set()
+    for e in r.run["timeline"]:
+        x = num(TL_W * e["t"] / D, 1)
+        if is_ground_event(e["what"]):
+            o.append('<polygon class="tlg" points="%s,%s %s,%s %s,%s"/>' % (num(float(x) - 4, 1), TL_H - 6, num(float(x) + 4, 1), TL_H - 6, x, 5))
+        elif x not in seen:
+            seen.add(x)
+            o.append('<line class="tle" x1="%s" x2="%s" y1="%d" y2="%d"/>' % (x, x, TL_H - 12, TL_H - 5))
+    o.append('<line class="cursor" data-cursor data-i="tl" data-x0="0" data-x1="%d" x1="0" x2="0" y1="0" y2="%d"/>' % (TL_W, TL_H))
+    o.append('</svg><figcaption><b>Time line</b> <span class="mu">a short tick is an event, a %s triangle is an event of the ground</span></figcaption></figure>' % GROUND_MARK)
+    return "".join(o)

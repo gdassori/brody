@@ -138,8 +138,8 @@
     if (view === "obl") return [28, "100 mm height; grid cells 100 mm"];
     return [16 + 100 * s + 8, "100 mm"];
   }
-  function placeLabels(labs, view, s) {
-    var sw = scaleWords(view, s), placed = [[10, H - 24, sw[0] + 6.6 * sw[1].length, H - 6]], out = [];
+  function placeLabels(labs, view, s, fixed) {
+    var sw = scaleWords(view, s), placed = [[10, H - 24, sw[0] + 6.6 * sw[1].length, H - 6]].concat(fixed || []), out = [];
     labs.forEach(function (l) {
       var x = l[0], y = l[1], a = l[2], b = labBox(x, y, a, l[3]);
       if (b[0] < LAB_EDGE) x += LAB_EDGE - b[0]; else if (b[2] > W - LAB_EDGE) x -= b[2] - (W - LAB_EDGE);
@@ -152,6 +152,139 @@
       out.push([x, pick, a, l[3]]);
     });
     return out;
+  }
+  // ---- the ground (proj.py, "the ground"): the pieces in millimetres and degrees, as Python wrote them into the data
+  var G = D.ground || null, GROUND_E = 1e-6, SOFT_GAP = 7, PAD_R = 9, GLAB_Y = FLOOR_Y + 36, OBL_HALF = 300, BIG = 1e9;
+  function groundH(x) {
+    var z = 0;
+    G.forEach(function (p) {
+      if (p.kind === "sill") { if (p.x <= x && x < p.x + p.width) z += p.height; }
+      else if (p.kind === "step") { if (x >= p.x) z += p.height; }
+      else if (p.kind === "ramp") {
+        var run = x - p.x;
+        if (run > 0) { if (p.length !== null) run = Math.min(run, p.length); z += run * Math.tan(p.angle * Math.PI / 180); }
+      }
+    });
+    return z;
+  }
+  function groundMarks() {
+    var out = [];
+    function add(x) { if (out.indexOf(x) < 0) out.push(x); }
+    G.forEach(function (p) {
+      if (p.kind === "sill") { add(p.x); add(p.x + p.width); }
+      else if (p.kind === "step") add(p.x);
+      else if (p.kind === "ramp") { add(p.x); if (p.length !== null) add(p.x + p.length); }
+    });
+    return out.sort(function (a, b) { return a - b; });
+  }
+  function groundProfile(xa, xb) {
+    var pts = [[xa, groundH(xa)]];
+    groundMarks().forEach(function (m) {
+      if (xa < m && m < xb) { pts.push([m, groundH(m - GROUND_E)]); pts.push([m, groundH(m + GROUND_E)]); }
+    });
+    pts.push([xb, groundH(xb)]);
+    return pts;
+  }
+  function gnum(v) { var t = fmt(v); return t.slice(-2) === ".0" ? t.slice(0, -2) : t; }
+  function pieceText(p) {
+    if (p.kind === "sill") return "sill " + gnum(p.height) + " mm";
+    if (p.kind === "step") return "step " + (p.height > 0 ? "+" : "-") + gnum(Math.abs(p.height)) + " mm";
+    if (p.kind === "ramp") return "ramp " + gnum(p.angle) + "\u00b0";
+    return "carpet";
+  }
+  function pieceExtent(p) {
+    if (p.kind === "sill" || p.kind === "carpet") return [p.x, p.x + p.width];
+    if (p.kind === "ramp" && p.length !== null) return [p.x, p.x + p.length];
+    return [p.x, BIG];
+  }
+  function pieceFaces(p) { return p.kind === "sill" ? [p.x, p.x + p.width] : (p.kind === "step" ? [p.x] : []); }
+  function vertK(view, v) { return view === "side" ? v.ch : -v.sh; }
+  function vertLabelSpots(view, v) {
+    var k = vertK(view, v), out = [];
+    G.forEach(function (p, i) {
+      var e = pieceExtent(p);
+      if (Math.abs(k) < 1e-9) { if (e[0] <= v.x0 && v.x0 < e[1]) out.push([i, W / 2]); return; }
+      var pa = W / 2 + v.s * (e[0] - v.x0) / k, pb = W / 2 + v.s * (e[1] - v.x0) / k;
+      var lo = Math.max(Math.min(pa, pb), 0), hi = Math.min(Math.max(pa, pb), W);
+      if (hi - lo >= 2) out.push([i, (lo + hi) / 2]);
+    });
+    return out;
+  }
+  function topLabelSpots(v) {
+    var out = [];
+    G.forEach(function (p, i) {
+      var e = pieceExtent(p), ya = v.xy([e[0], v.cy, 0])[1], yb = v.xy([e[1], v.cy, 0])[1];
+      var lo = Math.max(Math.min(ya, yb), 0), hi = Math.min(Math.max(ya, yb), H);
+      if (hi - lo >= 2) out.push([i, (lo + hi) / 2]);
+    });
+    return out;
+  }
+  function quad(q) { return "M" + q.map(function (c) { return fmt(c[0]) + " " + fmt(c[1]); }).join("L") + "Z"; }
+  function groundVertical(view, v) {
+    var s = v.s, x0 = v.x0, k = vertK(view, v), flat = Math.abs(k) < 1e-9, prof, out = {};
+    if (flat) { var y = FLOOR_Y - s * groundH(x0); prof = [[0, y], [W, y]]; }
+    else {
+      var xa = x0 + k * (-W / 2 / s), xb = x0 + k * (W / 2 / s);
+      var gpts = groundProfile(Math.min(xa, xb), Math.max(xa, xb));
+      if (k < 0) gpts.reverse();
+      prof = gpts.map(function (q) { return [W / 2 + s * (q[0] - x0) / k, FLOOR_Y - s * q[1]]; });
+    }
+    out.floor = { points: pts(prof) };
+    out.floorfill = { points: pts(prof.concat([[prof[prof.length - 1][0], H], [prof[0][0], H]])) };
+    var d = "", carpets = G.filter(function (p) { return p.kind === "carpet"; });
+    if (carpets.length) {
+      for (var px = SOFT_GAP / 2; px < W; px += SOFT_GAP) {
+        var x = flat ? x0 : x0 + k * (px - W / 2) / s;
+        if (carpets.some(function (c) { return c.x <= x && x < c.x + c.width; })) {
+          var yy = FLOOR_Y - s * groundH(x);
+          d += "M" + fmt(px) + " " + fmt(yy + 2) + "V" + fmt(yy + 8);
+        }
+      }
+    }
+    out.soft = { d: d };
+    return out;
+  }
+  function groundTop(v) {
+    var out = {}, d = "";
+    G.forEach(function (p, i) {
+      var e = pieceExtent(p), ya = v.xy([e[0], v.cy, 0])[1], yb = v.xy([e[1], v.cy, 0])[1];
+      var lo = Math.min(ya, yb), hi = Math.max(ya, yb);
+      if (hi < -2 || lo > H + 2) { out["gb-" + i] = { points: "", display: "none" }; return; }
+      lo = Math.max(lo, -2); hi = Math.min(hi, H + 2);
+      out["gb-" + i] = { points: pts([[-2, lo], [W + 2, lo], [W + 2, hi], [-2, hi]]), display: "inline" };
+      pieceFaces(p).forEach(function (f) {
+        var y = v.xy([f, v.cy, 0])[1];
+        if (y >= 0 && y <= H) d += "M0 " + fmt(y) + "H" + W;
+      });
+    });
+    out.gfaces = { d: d };
+    return out;
+  }
+  function groundOblique(v) {
+    var x0 = v.x0, y0 = v.y0, ylo = y0 - OBL_HALF, yhi = y0 + OBL_HALF, prof = groundProfile(x0 - OBL_HALF, x0 + OBL_HALF);
+    var walls = "", tops = "", d = "", g, i;
+    for (i = 0; i + 1 < prof.length; i++) {
+      var xa = prof[i][0], za = prof[i][1], xb = prof[i + 1][0], zb = prof[i + 1][1];
+      if (xa === xb) {
+        if (Math.abs(za - zb) > 1e-9) walls += quad([[xa, ylo, za], [xa, yhi, za], [xa, yhi, zb], [xa, ylo, zb]].map(v.xy));
+      } else tops += quad([[xa, ylo, za], [xb, ylo, zb], [xb, yhi, zb], [xa, yhi, za]].map(v.xy));
+    }
+    for (g = -3; g <= 3; g++) {
+      var gx = Math.round(x0 / GRID) * GRID + g * GRID, gy = Math.round(y0 / GRID) * GRID + g * GRID, z = groundH(gx);
+      var a = v.xy([gx, ylo, z]), b = v.xy([gx, yhi, z]);
+      d += "M" + fmt(a[0]) + " " + fmt(a[1]) + "L" + fmt(b[0]) + " " + fmt(b[1]);
+      d += "M" + prof.map(function (q) { var c = v.xy([q[0], gy, q[1]]); return fmt(c[0]) + " " + fmt(c[1]); }).join("L");
+    }
+    var soft = "";
+    G.forEach(function (p) {
+      if (p.kind !== "carpet") return;
+      var ca = Math.max(p.x, x0 - OBL_HALF), cb = Math.min(p.x + p.width, x0 + OBL_HALF);
+      if (ca < cb) {
+        var cp = groundProfile(ca, cb);
+        soft += quad(cp.map(function (q) { return v.xy([q[0], ylo, q[1]]); }).concat(cp.slice().reverse().map(function (q) { return v.xy([q[0], yhi, q[1]]); })));
+      }
+    });
+    return { "g-wall": { d: walls }, "g-top": { d: tops }, grid: { d: d }, "g-soft": { d: soft } };
   }
   function barPath(x, y, len) {
     return "M" + fmt(x) + " " + fmt(y - 4) + "V" + fmt(y + 4) + "M" + fmt(x) + " " + fmt(y) + "H" + fmt(x + len) +
@@ -176,6 +309,11 @@
         out["foot-" + nm].style = "--p:" + pr.toFixed(2);
       }
       feet.push([p[0], p[3]]);
+      if (G && view !== "top") {
+        var fp = F.legs[n][3], gp = v.xy([fp[0], fp[1], groundH(fp[0])]), on = F.touch[n] ? "inline" : "none";
+        out["pad-" + nm] = view === "obl" ? { cx: fmt(gp[0]), cy: fmt(gp[1]), display: on }
+          : { x1: fmt(gp[0] - PAD_R), y1: fmt(gp[1]), x2: fmt(gp[0] + PAD_R), y2: fmt(gp[1]), display: on };
+      }
     });
     var sn = F.sensed;
     if (sn && view === "top") {
@@ -210,7 +348,19 @@
         labs.push([g[0], FLOOR_Y + 18, "middle", g[1]]);
       });
     }
-    labs = placeLabels(labs, view, s);
+    var fixed = [];
+    if (G && view !== "obl") {      // the labels of the pieces first: the names of the legs keep clear of them
+      var spots = view === "top" ? topLabelSpots(v).map(function (q) { return [q[0], W - 6, q[1], "end"]; })
+        : vertLabelSpots(view, v).map(function (q) { return [q[0], q[1], GLAB_Y, "middle"]; });
+      var gl = placeLabels(spots.map(function (q) { return [q[1], q[2], q[3], pieceText(G[q[0]])]; }), view, s), placedG = {};
+      spots.forEach(function (q, n) { placedG[q[0]] = gl[n]; fixed.push(labBox(gl[n][0], gl[n][1], gl[n][2], gl[n][3])); });
+      G.forEach(function (p, n) {
+        var q = placedG[n];
+        out["g-lab-" + n] = q ? { x: fmt(q[0]), y: fmt(q[1]), "text-anchor": q[2], "#text": q[3], display: "inline" }
+          : { x: "0", y: "0", "text-anchor": "start", "#text": "", display: "none" };
+      });
+    }
+    labs = placeLabels(labs, view, s, fixed);
     for (k = 0; k < names.length; k++) {
       out["lab-" + k] = k < labs.length
         ? { x: fmt(labs[k][0]), y: fmt(labs[k][1]), "text-anchor": labs[k][2], "#text": labs[k][3], display: "inline" }
@@ -227,6 +377,7 @@
       for (g = Math.ceil((v.cx - hy) / step); g * step <= v.cx + hy; g++) d += "M0 " + fmt(v.xy([g * step, 0, 0])[1]) + "H" + W;
       for (g = Math.ceil((v.cy - hx) / step); g * step <= v.cy + hx; g++) d += "M" + fmt(v.xy([0, g * step, 0])[0]) + " 0V" + H;
       out.grid = { d: d };
+      if (G) { var gt = groundTop(v); for (var gk in gt) out[gk] = gt[gk]; }
       var pc = v.xy([F.pos[0], F.pos[1], 0]), ex = -Math.sin(F.yaw), ey = -Math.cos(F.yaw);
       var tx = pc[0] + 46 * ex, ty = pc[1] + 46 * ey, bx = tx - 9 * ex, by = ty - 9 * ey;
       out.heading = { d: "M" + fmt(pc[0]) + " " + fmt(pc[1]) + "L" + fmt(tx) + " " + fmt(ty) + "M" + fmt(bx - 5 * ey) + " " + fmt(by + 5 * ex) +
@@ -250,6 +401,7 @@
         dd += "M" + fmt(a[0]) + " " + fmt(a[1]) + "L" + fmt(b[0]) + " " + fmt(b[1]);
       }
       out.grid = { d: dd };
+      if (G) { var go = groundOblique(v); for (var gok in go) out[gok] = go[gok]; }
       var hg = 100 * Math.cos(EL) * s;
       out.scale = { d: "M12 " + fmt(H - 16) + "H20M16 " + fmt(H - 16) + "V" + fmt(H - 16 - hg) + "M12 " + fmt(H - 16 - hg) + "H20",
         "#text": "100 mm height; grid cells 100 mm", x: "28" };
@@ -260,6 +412,7 @@
         tk += "M" + fmt(xx) + " " + FLOOR_Y + "V" + (FLOOR_Y + 6);
       }
       out.ticks = { d: tk };
+      if (G) { var gv = groundVertical(view, v); for (var gvk in gv) out[gvk] = gv[gvk]; }
       out.scale = { d: barPath(16, H - 16, 100 * s), "#text": "100 mm", x: fmt(16 + 100 * s + 8) };
     }
     return out;
@@ -342,6 +495,10 @@
     return raw;
   }
   var ACTOR = { env: "world", host: "host", body: "body" };
+  var GROUND_EVENTS = ["a foot touches early", "a foot hits a side face", "a foot finds nothing", "the body tilts beyond", "the centre of mass leaves the support"];
+  function isGroundEvent(what) { return GROUND_EVENTS.some(function (g) { return what.indexOf(g) === 0; }); }
+  // an event as the page says it: a command as the sentence the command in force uses, the rest as written (event_text of replay.py)
+  function eventText(what) { return what.indexOf("command:") === 0 ? "command: " + words(what.slice(8).trim()) : what; }
   function readings(t, i) {
     var tx = {}, wd = {}, v;
     tx.time = num(t, 2) + " s / " + num(T, 2) + " s";
@@ -352,7 +509,7 @@
       if (e[0] <= t + 1e-9) { ev = e; if (e[3].indexOf("command:") === 0) cmd = e[3].slice(8).trim(); }
     });
     tx.command = cmd ? words(cmd) : "none yet";
-    tx.event = ev ? num(ev[0], 2) + " s, " + (ACTOR[ev[1]] || ev[1]) + ": " + ev[3] : "none so far";
+    tx.event = ev ? num(ev[0], 2) + " s, " + (ACTOR[ev[1]] || ev[1]) + ": " + (isGroundEvent(ev[3]) ? "\u25b2 " : "") + eventText(ev[3]) : "none so far";
     v = seriesAt("stability_margin", t); tx.margin = v === null ? "n/a" : num(v, 1) + " mm";
     ["a", "b"].forEach(function (b) {
       var ex = seriesAt("bus_" + b + "_exchange_ms", t), fl = seriesAt("bus_" + b + "_failed", t);
@@ -491,7 +648,7 @@
   label();
 
   window.brodyReplay = {
-    words: words,
+    words: words, eventText: eventText, isGroundEvent: isGroundEvent, ground: G,
     duration: T, frames: N, seek: seekTo, play: play, pause: pause, setSpeed: setSpeed, setMode: setMode,
     time: function () { return t; }, speed: function () { return speed; }, playing: function () { return playing; },
     mode: function () { return mode; },
