@@ -42,6 +42,10 @@ arm_b_t          = { v = 4.0,    kind = "choice", note = "task 3.5: thickness (a
 stub_cap_r       = { v = 7.0,    kind = "choice", note = "task 3.5: radius of the stub_cap puck that carries the idler stub through the hole of arm B" }
 stub_cap_hole_r  = { v = 4.3,    kind = "choice", note = "task 3.5: radius of the blind hole in the stub_cap that the idler stub (8 mm dia, 4.1 long) turns in" }
 stub_cap_flange_t = { v = 2.0,   kind = "choice", note = "task 3.5: thickness of the stub_cap's flange, sunk in a counterbore on the outer face of arm B" }
+bridge_u         = { v = 24.0,  kind = "choice", note = "task 3.5: from the knee axis to the inner face of the tibia's full-width bridge; beyond the circle that the femur link's ring fills (about 21 mm), so that the bridge clears it over the whole travel of the tibia" }
+hip_clear        = { v = 49.0,  kind = "choice", note = "task 3.5: from the femur axis to where the femur link's web starts; beyond the reach of the coxa bracket's plate about that axis (47.4 mm at its front corner), so that the femur can go down to its limit" }
+ramp_x0          = { v = 43.0,  kind = "choice", note = "task 3.5: from the femur axis to where the bottom edge of the femur link's outer arms starts to climb towards the knee" }
+ramp_z_end       = { v = 2.5,   kind = "choice", note = "task 3.5: the z of the bottom edge of the femur link's outer arms and web where they end at the knee (it climbs from beam_z0 over the sweep of the tibia's bridge)" }
 leg_width_max    = { v = 62.0,  kind = "choice", note = "task 3.5: the leg (printed parts, servos, horns and the bulb) must be no wider than this across the joint axes, so eight legs fit round the body" }
 leg_symmetry_max = { v = 4.0,   kind = "choice", note = "task 3.5: how far the leg may reach further on one side of its own plane (y = 0) than on the other" }
 

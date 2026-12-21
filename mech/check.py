@@ -288,8 +288,9 @@ def main():
         ok(False, "the hose can be laid", "%s: %s" % (type(e).__name__, e))
     # cables: the groove along arm B is open, and the knee holder's open back (no wall there) is clear
     fl = b.printed["femur_link"]
-    gx = (leg.fx + 16.0 + (leg.tx - 18.0)) / 2
-    ok(not fl.isInside(V(gx, leg.y_armB0 - 1.0, -2.0)), "the cable groove runs along the femur link's arm B")
+    gx = (leg.fx + d("print.hip_clear") + leg.tx - leg.arm_r - 1.2) / 2
+    ok(not fl.isInside(V(gx, leg.y_room0 + 4.0, 0.0)) and fl.isInside(V(gx, leg.y_room0 + 4.0, 8.0)),
+       "the cable window runs through the web of the femur link, between the ring and arm B")
     ok(not fl.isInside(V(leg.tx, leg.y_h1 + leg.c + 2.0, 0.0)), "the knee holder's open back is clear of the socket")
 
     print()

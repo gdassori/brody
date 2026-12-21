@@ -115,7 +115,7 @@ def hose_ends(b, femur, tibia):
     fa, ta = (leg.fx, 0, 0), (leg.tx, 0, 0)
     zb = d("hose.offset")
     # tibia: the bore opens where the strut starts (task 3.5: the fork's arms carry no hose), going back along it
-    p = (leg.tx + 26.0, 0.0, zb)
+    p = (leg.tx + d("print.bridge_u"), 0.0, zb)
     tib = (rot_point(rot_point(p, ta, tibia), fa, femur), rot_dir(rot_dir((-1.0, 0, 0), tibia), femur))
     # femur link, at the tibia end: the bore comes out of the top of the plate
     leg_ = b.printed["femur_link"]  # noqa: F841 (builds _femur_bore_exit)
@@ -399,11 +399,21 @@ def travel_table(b, step=15.0):
             row = {"femur_deg": f, "free_tibia_deg": None, "commanded_tibia_deg": list(cmd) if cmd else None,
                    "margin_deg": None, "stopped_below_by": [], "stopped_above_by": []}
             if run:
-                row["free_tibia_deg"] = [run[0], run[-1]]
-                if run[0] > ts[0]:
-                    row["stopped_below_by"] = _fmt_pairs(pairs_at[ts[ts.index(run[0]) - 1]])
-                if run[-1] < ts[-1]:
-                    row["stopped_above_by"] = _fmt_pairs(pairs_at[ts[ts.index(run[-1]) + 1]])
+                lo, hi = run[0], run[-1]
+                if lo > ts[0]:         # the first blocked angle below: find the edge to 0.3 degree
+                    row["stopped_below_by"] = _fmt_pairs(pairs_at[ts[ts.index(lo) - 1]])
+                    bad = ts[ts.index(lo) - 1]
+                    for _ in range(4):
+                        mid = (lo + bad) / 2
+                        lo, bad = (mid, bad) if not scan_pose(b, f, mid) else (lo, mid)
+                if hi < ts[-1]:
+                    row["stopped_above_by"] = _fmt_pairs(pairs_at[ts[ts.index(hi) + 1]])
+                    bad = ts[ts.index(hi) + 1]
+                    for _ in range(4):
+                        mid = (hi + bad) / 2
+                        hi, bad = (mid, bad) if not scan_pose(b, f, mid) else (hi, mid)
+                row["free_tibia_deg"] = [round(lo, 1), round(hi, 1)]
+                run = [lo, hi]
                 if cmd:
                     row["margin_deg"] = round(min(cmd[0] - run[0], run[-1] - cmd[1]), 2)
             elif cmd:

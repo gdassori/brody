@@ -43,8 +43,8 @@
         61.6,
         51.8
       ],
-      "volume_mm3": 29016,
-      "mass_g": 18.4,
+      "volume_mm3": 30894,
+      "mass_g": 19.6,
       "solids": 1,
       "valid": true,
       "fits_bed": true
@@ -103,8 +103,8 @@
         61.6,
         67.0
       ],
-      "volume_mm3": 17097,
-      "mass_g": 10.9,
+      "volume_mm3": 16915,
+      "mass_g": 10.7,
       "solids": 1,
       "valid": true,
       "fits_bed": true
@@ -127,9 +127,9 @@
           "cover_tibia",
           "stub_cap"
         ],
-        "mass_g": 21.8,
+        "mass_g": 23.0,
         "estimate_g": 25.0,
-        "difference_g": -3.2
+        "difference_g": -2.0
       },
       "tibia": {
         "parts": [
@@ -137,14 +137,14 @@
           "foot",
           "stub_cap_tibia"
         ],
-        "mass_g": 15.5,
+        "mass_g": 15.3,
         "estimate_g": 25.0,
-        "difference_g": -9.5
+        "difference_g": -9.7
       }
     },
-    "total_g": 61.9,
+    "total_g": 62.9,
     "estimate_total_g": 65.0,
-    "difference_g": -3.1,
+    "difference_g": -2.1,
     "mass_model": "volume x 1.27 g/cm3 x 0.5 (share of the solid volume that the print has)"
   },
   "axes": {
@@ -193,7 +193,7 @@
     "rigid": "polyamide 4 x 2 mm in a straight bore of 4.6 mm; bends only in the femur link (one arc) and in the foot (an S-bend), radius 20 mm",
     "soft_pieces_at_standing_pose": {
       "tibia_joint": {
-        "length_mm": 179,
+        "length_mm": 177,
         "smallest_bend_radius_mm": 12.0,
         "centre_line_clearance_mm": 8.5
       },
@@ -230,11 +230,6 @@
           "coxa_bracket",
           "foot",
           614.5
-        ],
-        [
-          "femur_link",
-          "tibia",
-          786.6
         ]
       ],
       "body_overlaps": [
@@ -253,13 +248,7 @@
     "corner2": {
       "femur_deg": -60.0,
       "tibia_deg": -20.0,
-      "leg_overlaps": [
-        [
-          "femur_link",
-          "tibia",
-          182.3
-        ]
-      ],
+      "leg_overlaps": [],
       "body_overlaps": []
     },
     "corner3": {
@@ -277,11 +266,6 @@
           304.5
         ],
         [
-          "femur_link",
-          "tibia",
-          786.6
-        ],
-        [
           "femur_servo",
           "foot",
           366.2
@@ -292,13 +276,7 @@
     "corner4": {
       "femur_deg": 90.0,
       "tibia_deg": -20.0,
-      "leg_overlaps": [
-        [
-          "femur_link",
-          "tibia",
-          182.3
-        ]
-      ],
+      "leg_overlaps": [],
       "body_overlaps": []
     },
     "edge1": {
@@ -328,11 +306,6 @@
           160.5
         ],
         [
-          "femur_link",
-          "tibia",
-          786.6
-        ],
-        [
           "femur_servo",
           "foot",
           16.2
@@ -348,580 +321,221 @@
     "edge4": {
       "femur_deg": 15.0,
       "tibia_deg": -20.0,
-      "leg_overlaps": [
-        [
-          "femur_link",
-          "tibia",
-          182.3
-        ]
-      ],
+      "leg_overlaps": [],
       "body_overlaps": []
     }
   },
   "travel_table": {
     "step_deg": 15.0,
-    "close_mm": 3.0,
+    "tibia_step_deg": 5.0,
+    "gap_mm": 1.0,
     "by_femur": [
       {
         "femur_deg": -60.0,
-        "min_free_tibia_deg": -121.11
+        "free_tibia_deg": [
+          -136.2,
+          -20.0
+        ],
+        "commanded_tibia_deg": null,
+        "margin_deg": null,
+        "stopped_below_by": [
+          "body/bulb",
+          "bulb/coxa_bracket",
+          "coxa_bracket/foot"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": -45.0,
-        "min_free_tibia_deg": -135.56
+        "free_tibia_deg": [
+          -142.5,
+          -20.0
+        ],
+        "commanded_tibia_deg": null,
+        "margin_deg": null,
+        "stopped_below_by": [
+          "bulb/coxa_bracket"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": -30.0,
-        "min_free_tibia_deg": -135.56
+        "free_tibia_deg": [
+          -149.1,
+          -20.0
+        ],
+        "commanded_tibia_deg": null,
+        "margin_deg": null,
+        "stopped_below_by": [
+          "bulb/coxa_bracket"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": -15.0,
-        "min_free_tibia_deg": -135.56
+        "free_tibia_deg": [
+          -139.4,
+          -20.0
+        ],
+        "commanded_tibia_deg": null,
+        "margin_deg": null,
+        "stopped_below_by": [
+          "coxa_bracket/tibia"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": 0.0,
-        "min_free_tibia_deg": -121.11
+        "free_tibia_deg": [
+          -133.8,
+          -20.0
+        ],
+        "commanded_tibia_deg": [
+          -104.8,
+          -60.0
+        ],
+        "margin_deg": 28.95,
+        "stopped_below_by": [
+          "coxa_bracket/foot",
+          "coxa_bracket/tibia"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": 15.0,
-        "min_free_tibia_deg": -121.11
+        "free_tibia_deg": [
+          -134.1,
+          -20.0
+        ],
+        "commanded_tibia_deg": [
+          -104.8,
+          -60.0
+        ],
+        "margin_deg": 29.26,
+        "stopped_below_by": [
+          "coxa_bracket/foot"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": 30.0,
-        "min_free_tibia_deg": -121.11
+        "free_tibia_deg": [
+          -135.0,
+          -20.0
+        ],
+        "commanded_tibia_deg": [
+          -133.2,
+          -41.9
+        ],
+        "margin_deg": 1.8,
+        "stopped_below_by": [
+          "coxa_bracket/foot"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": 45.0,
-        "min_free_tibia_deg": -135.56
+        "free_tibia_deg": [
+          -139.7,
+          -20.0
+        ],
+        "commanded_tibia_deg": [
+          -136.2,
+          -77.9
+        ],
+        "margin_deg": 3.49,
+        "stopped_below_by": [
+          "coxa_bracket/foot"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": 60.0,
-        "min_free_tibia_deg": -135.56
+        "free_tibia_deg": [
+          -140.9,
+          -20.0
+        ],
+        "commanded_tibia_deg": [
+          -137.2,
+          -89.3
+        ],
+        "margin_deg": 3.74,
+        "stopped_below_by": [
+          "cover_femur/foot",
+          "cover_femur/tibia",
+          "coxa_bracket/foot",
+          "coxa_bracket/tibia"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": 75.0,
-        "min_free_tibia_deg": -135.56
+        "free_tibia_deg": [
+          -140.6,
+          -20.0
+        ],
+        "commanded_tibia_deg": [
+          -131.7,
+          -106.7
+        ],
+        "margin_deg": 8.93,
+        "stopped_below_by": [
+          "cover_femur/foot",
+          "coxa_bracket/foot",
+          "femur_servo/foot"
+        ],
+        "stopped_above_by": []
       },
       {
         "femur_deg": 90.0,
-        "min_free_tibia_deg": -135.56
+        "free_tibia_deg": [
+          -140.3,
+          -20.0
+        ],
+        "commanded_tibia_deg": [
+          -131.7,
+          -106.7
+        ],
+        "margin_deg": 8.61,
+        "stopped_below_by": [
+          "cover_femur/foot",
+          "coxa_bracket/foot",
+          "femur_servo/foot"
+        ],
+        "stopped_above_by": []
       }
     ],
-    "blocked": [
-      {
-        "femur_deg": -60.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "body",
-            "bulb",
-            "overlap",
-            1710.1
-          ],
-          [
-            "body",
-            "foot",
-            "overlap",
-            723.8
-          ],
-          [
-            "bulb",
-            "coxa_bracket",
-            "close",
-            0.0
-          ],
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            614.5
-          ]
-        ]
-      },
-      {
-        "femur_deg": -60.0,
-        "tibia_deg": -135.56,
-        "pairs": [
-          [
-            "bulb",
-            "coxa_bracket",
-            "close",
-            2.17
-          ]
-        ]
-      },
-      {
-        "femur_deg": -45.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "body",
-            "bulb",
-            "overlap",
-            320.1
-          ],
-          [
-            "body",
-            "foot",
-            "close",
-            1.12
-          ],
-          [
-            "bulb",
-            "coxa_bracket",
-            "overlap",
-            318.9
-          ],
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            604.9
-          ]
-        ]
-      },
-      {
-        "femur_deg": -30.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "bulb",
-            "coxa_bracket",
-            "overlap",
-            4.2
-          ],
-          [
-            "coxa_bracket",
-            "foot",
-            "close",
-            1.87
-          ]
-        ]
-      },
-      {
-        "femur_deg": -15.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            172.4
-          ],
-          [
-            "coxa_bracket",
-            "tibia",
-            "overlap",
-            287.3
-          ]
-        ]
-      },
-      {
-        "femur_deg": 0.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            440.9
-          ],
-          [
-            "coxa_bracket",
-            "tibia",
-            "overlap",
-            272.0
-          ]
-        ]
-      },
-      {
-        "femur_deg": 0.0,
-        "tibia_deg": -135.56,
-        "pairs": [
-          [
-            "coxa_bracket",
-            "foot",
-            "close",
-            0.0
-          ],
-          [
-            "coxa_bracket",
-            "tibia",
-            "close",
-            0.0
-          ]
-        ]
-      },
-      {
-        "femur_deg": 15.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            755.3
-          ],
-          [
-            "coxa_bracket",
-            "tibia",
-            "overlap",
-            160.5
-          ],
-          [
-            "femur_servo",
-            "foot",
-            "overlap",
-            16.2
-          ],
-          [
-            "femur_servo",
-            "tibia",
-            "overlap",
-            16.2
-          ]
-        ]
-      },
-      {
-        "femur_deg": 15.0,
-        "tibia_deg": -135.56,
-        "pairs": [
-          [
-            "coxa_bracket",
-            "foot",
-            "close",
-            0.0
-          ],
-          [
-            "coxa_bracket",
-            "tibia",
-            "close",
-            0.98
-          ]
-        ]
-      },
-      {
-        "femur_deg": 30.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            845.2
-          ],
-          [
-            "coxa_bracket",
-            "tibia",
-            "overlap",
-            126.8
-          ],
-          [
-            "femur_servo",
-            "foot",
-            "overlap",
-            176.4
-          ],
-          [
-            "femur_servo",
-            "tibia",
-            "overlap",
-            35.5
-          ]
-        ]
-      },
-      {
-        "femur_deg": 30.0,
-        "tibia_deg": -135.56,
-        "pairs": [
-          [
-            "coxa_bracket",
-            "foot",
-            "close",
-            0.6
-          ]
-        ]
-      },
-      {
-        "femur_deg": 45.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "cover_femur",
-            "foot",
-            "overlap",
-            19.9
-          ],
-          [
-            "cover_femur",
-            "tibia",
-            "overlap",
-            19.9
-          ],
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            1004.5
-          ],
-          [
-            "coxa_bracket",
-            "tibia",
-            "overlap",
-            143.4
-          ],
-          [
-            "femur_servo",
-            "foot",
-            "overlap",
-            453.2
-          ],
-          [
-            "femur_servo",
-            "tibia",
-            "overlap",
-            32.9
-          ]
-        ]
-      },
-      {
-        "femur_deg": 60.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "bulb",
-            "coxa_bracket",
-            "overlap",
-            100.2
-          ],
-          [
-            "cover_femur",
-            "foot",
-            "overlap",
-            38.6
-          ],
-          [
-            "cover_femur",
-            "tibia",
-            "overlap",
-            59.4
-          ],
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            903.5
-          ],
-          [
-            "coxa_bracket",
-            "tibia",
-            "overlap",
-            32.6
-          ],
-          [
-            "femur_servo",
-            "foot",
-            "overlap",
-            752.3
-          ],
-          [
-            "femur_servo",
-            "tibia",
-            "overlap",
-            34.1
-          ]
-        ]
-      },
-      {
-        "femur_deg": 75.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "bulb",
-            "coxa_bracket",
-            "overlap",
-            13.9
-          ],
-          [
-            "cover_femur",
-            "foot",
-            "overlap",
-            176.7
-          ],
-          [
-            "cover_femur",
-            "tibia",
-            "close",
-            2.6
-          ],
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            687.8
-          ],
-          [
-            "femur_servo",
-            "foot",
-            "overlap",
-            656.5
-          ]
-        ]
-      },
-      {
-        "femur_deg": 90.0,
-        "tibia_deg": -150.0,
-        "pairs": [
-          [
-            "bulb",
-            "coxa_bracket",
-            "close",
-            2.27
-          ],
-          [
-            "cover_femur",
-            "foot",
-            "overlap",
-            174.8
-          ],
-          [
-            "coxa_bracket",
-            "foot",
-            "overlap",
-            304.5
-          ],
-          [
-            "femur_servo",
-            "foot",
-            "overlap",
-            366.2
-          ]
-        ]
-      }
-    ],
-    "always_close": [
-      {
-        "pair": [
-          "cover_femur",
-          "femur_horn"
-        ],
-        "min_mm": 2.02,
-        "max_mm": 2.02
-      },
-      {
-        "pair": [
-          "cover_femur",
-          "femur_link"
-        ],
-        "min_mm": 1.0,
-        "max_mm": 1.0
-      },
-      {
-        "pair": [
-          "cover_femur",
-          "femur_servo"
-        ],
-        "min_mm": 0.3,
-        "max_mm": 0.3
-      },
+    "joint_fit": [
       {
         "pair": [
           "coxa_bracket",
           "femur_horn"
         ],
-        "min_mm": 0.0,
-        "max_mm": 0.0
-      },
-      {
-        "pair": [
-          "coxa_bracket",
-          "femur_servo"
-        ],
-        "min_mm": 0.3,
-        "max_mm": 0.3
-      },
-      {
-        "pair": [
-          "femur_link",
-          "femur_servo"
-        ],
-        "min_mm": 2.9,
-        "max_mm": 2.9
-      },
-      {
-        "pair": [
-          "femur_link",
-          "stub_cap"
-        ],
-        "min_mm": 0.0,
-        "max_mm": 0.0
-      },
-      {
-        "pair": [
-          "femur_link",
-          "stub_cap_tibia"
-        ],
-        "min_mm": 1.67,
-        "max_mm": 1.67
-      },
-      {
-        "pair": [
-          "femur_link",
-          "tibia"
-        ],
-        "min_mm": 0.0,
-        "max_mm": 0.67
+        "why": "the femur horn turns against the outer face of the bracket's wall"
       },
       {
         "pair": [
           "femur_link",
           "tibia_horn"
         ],
-        "min_mm": 0.0,
-        "max_mm": 0.0
-      },
-      {
-        "pair": [
-          "femur_link",
-          "tibia_servo"
-        ],
-        "min_mm": 0.3,
-        "max_mm": 0.3
+        "why": "the tibia horn turns against the outer face of the ring's wall"
       },
       {
         "pair": [
           "femur_servo",
           "stub_cap"
         ],
-        "min_mm": 0.3,
-        "max_mm": 0.3
-      },
-      {
-        "pair": [
-          "stub_cap_tibia",
-          "tibia"
-        ],
-        "min_mm": 0.0,
-        "max_mm": 0.0
+        "why": "the hip's stub_cap holds the servo's idler stub, 0.3 mm clearance"
       },
       {
         "pair": [
           "stub_cap_tibia",
           "tibia_servo"
         ],
-        "min_mm": 0.3,
-        "max_mm": 0.3
-      },
-      {
-        "pair": [
-          "tibia",
-          "tibia_servo"
-        ],
-        "min_mm": 1.03,
-        "max_mm": 2.9
+        "why": "the knee's stub_cap holds the servo's idler stub, 0.3 mm clearance"
       }
     ],
-    "note": "the body keep-out is the coxa servo and its plate together, not separated; always_close pairs are left out of by_femur and blocked (see the docstring of travel_table in leg.py)"
+    "note": "free = no overlap and at least gap_mm between two solids on different sides of a joint; the pairs in joint_fit sit against each other by design and are in the overlap test only; the body keep-out is the coxa servo and its plate together, not separated"
   },
   "poses_deg": {
     "standing": [

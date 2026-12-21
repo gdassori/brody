@@ -310,26 +310,27 @@ class Leg:
         fx, tx = self.fx, self.tx
         px0, px1, pz0, pz1 = self._plate_region()
         z0, z1 = d("print.beam_z0"), d("print.beam_z1")
-        zc = self.zc
         y_open = self.y_h1 + c                            # open back of the ring, at the knee
-        x_merge = tx - 18.0                                # where the hip arms widen out towards the ring
+        # The tibia's own arms turn about the knee in the same y slabs as this link's outer arms, and its bridge (full
+        # width, bridge_u from the knee axis) swings below the ring (second attempt at task 3.5). So the bottom edge of
+        # the outer arms, and of the web that joins them across the full width, climbs from beam_z0 to z_end on the
+        # way to the ring, above the top edge of what the tibia's arms and bridge sweep between -150 and -20 degrees
+        # (the bridge's corner at -150 is the highest point there), and the arms end 1.2 mm short of the circle of the
+        # tibia's round ends. The web starts hip_clear from the femur axis, beyond the reach of the coxa bracket's
+        # plate about it, so that the femur can go down to its limit.
+        x_e = tx - self.arm_r - 1.2                        # end of the arms and the web (inside the ring's wall)
+        x_r0 = fx + d("print.ramp_x0")
+        z_end = d("print.ramp_z_end")
+        x_t0 = fx + d("print.hip_clear")                   # start of the web
+        prof = [(fx, z0), (x_r0, z0), (x_e, z_end), (x_e, z1), (fx, z1)]
         arm_a = self._arm_a(fx)
         arm_b = self._arm_b(fx)
-        beam_a = box(fx, px0 + w, self.y_armA0, self.y_armA1, z0, z1)
-        beam_b = box(fx, px0 + w, self.y_armB0, self.y_armB1, z0, z1)
+        beam_a = poly_y(prof, self.y_armA0, self.y_armA1)
+        beam_b = poly_y(prof, self.y_armB0, self.y_armB1)
         ring = self._holder_shell(tx, px0, px1, y_open, z0=pz0, z1=pz1)
-        # taper: full width (y_armA0..y_armB1) only right at the ring end (a short bridge), so it does not stand in
-        # the way of the tibia fork's own arms as they sweep past on the way to the strut when the tibia folds deep
-        taper = box(px0 - 5.0, px0 + w, self.y_armA0, self.y_armB1, z0, z1)
-        body = U(arm_a, arm_b, beam_a, beam_b, taper, ring)
+        web = C(poly_y(prof, self.y_armA0, self.y_armB1), box(fx - 1.0, x_t0, -100, 100, -100, 100))
+        body = U(arm_a, arm_b, beam_a, beam_b, web, ring)
         cuts = self._arm_a_cuts(fx) + self._arm_b_cuts(fx)
-        # relief: the tibia fork's own arms swing close to the ring's end wall as the tibia folds deep (down to
-        # -150, params/robot.toml): the turned tibia servo makes the ring taller than the hip's own arms, so there
-        # is no room to lean the arms apart as at the hip. Cut the swept volume (inflated a little, and kept clear
-        # of the ring's front wall and of femur_link's own bridge near px0) rather than shortening the ring's walls.
-        relief = box(tx + 8.0, tx + 25.0, self.y_armA0 - 0.5, self.y_armB1 + 0.5, z0 - 0.5, z1 + 0.5)
-        for ang in range(-110, -151, -5):
-            cuts.append(C(rot_y(relief, (tx, 0, 0), ang), box(px0 - 6.0, px0 + 1.0, -200, 200, -200, 200)))
         # hose bore: straight in arm A at (y = y_bore, z = hose.offset), then an arc up through the top of the beam
         zb, R = d("hose.offset"), d("hose.min_bend_rigid")
         yh = self.y_bore
@@ -349,10 +350,10 @@ class Leg:
         self._femur_bore_exit = (V(xa + R * math.sin(theta), yh, z_edge), V(math.sin(theta), 0, math.cos(theta)))
         self._femur_arc = (xa, yh, zb, R, theta)
         self._femur_bore_start = (V(fx - math.sqrt(max(self.arm_r ** 2 - zb ** 2, 1.0)), yh, zb), V(-1, 0, 0))
-        # groove for the servo cable along arm B's inner face, and into the open back at the knee
-        gw, gd = d("hose.groove_w"), d("hose.groove_d")
-        gz0 = -5.0
-        cuts.append(box(fx + 16.0, x_merge, self.y_armB0 - gd, self.y_armB0, gz0, gz0 + gw))
+        # window for the servo cable through the web, over the width of the plug room (between the ring and arm B)
+        gw = d("hose.groove_w")
+        gz0 = -4.0
+        cuts.append(box(x_t0 - 1.0, x_e + 1.0, self.y_room0, self.y_armB0, gz0, gz0 + gw))
         # screws of the cover, into the top of the ring's front and side walls
         pd = d("print.pilot_d") / 2
         for cx in (px0 + 6.0, px1 - 6.0):
@@ -391,16 +392,19 @@ class Leg:
         z0, z1 = d("print.beam_z0"), d("print.beam_z1")
         arm_a = self._arm_a(tx)
         arm_b = self._arm_b(tx)
-        beam_a = box(tx, tx + 20.0, self.y_armA0, self.y_armA1, z0, z1)
-        beam_b = box(tx, tx + 20.0, self.y_armB0, self.y_armB1, z0, z1)
+        bu = d("print.bridge_u")
+        beam_a = box(tx, tx + bu + 2.0, self.y_armA0, self.y_armA1, z0, z1)
+        beam_b = box(tx, tx + bu + 2.0, self.y_armB0, self.y_armB1, z0, z1)
         # the two arms lean inward and merge, in two steps (a stepped taper, not a smooth lean: simpler booleans,
-        # still one closed solid), into the single strut that carries the hose, the lap and the foot (as v1)
-        taper1 = box(tx + 17.0, tx + 25.0, self.y_armA0, self.y_armB1, z0, z1)
-        taper2 = box(tx + 22.0, tx + 31.0, -14.0, 14.0, z0, z1)
-        strut = box(tx + 28.0, xl1, y0, y1, z0, z1)
+        # still one closed solid), into the single strut that carries the hose, the lap and the foot (as v1). The
+        # first step, a bridge across the full width, starts bridge_u from the knee axis: beyond the circle that the
+        # femur link's ring fills (about 21 mm), so that it passes the ring over the whole travel of the tibia.
+        taper1 = box(tx + bu, tx + bu + 8.0, self.y_armA0, self.y_armB1, z0, z1)
+        taper2 = box(tx + bu + 5.0, tx + bu + 12.5, -14.0, 14.0, z0, z1)
+        strut = box(tx + bu + 10.0, xl1, y0, y1, z0, z1)
         body = U(arm_a, arm_b, beam_a, beam_b, taper1, taper2, strut)
         body = C(body, box(xl0, xl1 + 1, 0.0, y1 + 1, z0 - 1, z1 + 1))        # the +y half of the lap is the foot's
-        cuts = [cyl_x(0.0, zb, tx + 26.0, xl1 + 1, rb)]
+        cuts = [cyl_x(0.0, zb, tx + bu - 1.0, xl1 + 1, rb)]
         cuts += self._arm_a_cuts(tx) + self._arm_b_cuts(tx)
         pd = d("print.pilot_d") / 2
         for k in (5.0, 13.0):
