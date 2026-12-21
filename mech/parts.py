@@ -72,22 +72,26 @@ class Leg:
         self.hd = g("servo.horn_t")
         so = g("servo.socket_depth")
         self.so = so
-        # ---- y positions, from the plane of the foot (y = 0) outward
+        # ---- y positions (task 3.5, v2): a symmetric stack about the leg's plane (y = 0), the SAME recipe at both
+        # joints (hip: femur servo; knee: tibia servo). Both servos have the horn on the -y side, the idler stub on
+        # +y. Only the x position of the stack (the joint axis) differs between the hip and the knee.
         tp = self.plate
-        self.y_tp0, self.y_tp1 = -tp / 2, tp / 2                        # tibia plate
-        self.y_th0, self.y_th1 = self.y_tp0 - self.hd, self.y_tp0       # tibia horn
-        self.y_t1 = self.y_th0 - self.hb                                # tibia servo, +y face (horn side)
-        self.y_t0 = self.y_t1 - sh                                      # tibia servo, -y face (back)
-        self.so_t = so + g("print.tibia_extra_standoff")                # room behind the tibia servo
-        self.y_w1 = self.y_t0 - c - self.so_t                           # femur link web, +y face
-        self.y_w0 = self.y_w1 - self.plate                              # web, -y face
-        self.y_fh0, self.y_fh1 = self.y_w1, self.y_w1 + self.hd         # femur horn
-        self.y_f0 = self.y_fh1 + self.hb                                # femur servo, -y face (horn side)
-        self.y_f1 = self.y_f0 + sh                                      # femur servo, +y face (back)
-        self.y_bb0 = self.y_f1 + c + so                                 # bracket, back wall, inner face
-        self.y_bb1 = self.y_bb0 + 8.0                                   # and outer face
-        self.y_bf1 = self.y_f0 - c                                      # bracket, front wall, inner face
-        self.y_bf0 = self.y_bf1 - self.cov                              # and outer face
+        self.y_tp0, self.y_tp1 = -tp / 2, tp / 2                        # the merged strut at the foot plane (unchanged)
+        SH = sh / 2.0
+        self.y_h0, self.y_h1 = -SH, SH                                  # servo housing, either joint
+        self.y_wall_in = -(SH + c)                                      # inner holder: front wall, inner face (-17.8)
+        self.y_wall_out = self.y_wall_in - self.wall                    # front wall, outer face (-20.8)
+        self.y_horn0, self.y_horn1 = self.y_wall_out - self.hd, self.y_wall_out  # horn disc (bought)
+        self.arm_a_t = g("print.arm_a_t")
+        self.y_armA0, self.y_armA1 = self.y_horn0 - self.arm_a_t, self.y_horn0   # outer arm A (horn side)
+        self.y_stub0, self.y_stub1 = SH, SH + self.ib                    # idler stub (bought)
+        self.y_room0 = SH + c                                           # plug room / stub_cap puck, inner face (17.8)
+        self.y_room1 = self.y_room0 + so                                # outer face of the plug room (26.8)
+        self.arm_b_t = g("print.arm_b_t")
+        self.y_armB0, self.y_armB1 = self.y_room1, self.y_room1 + self.arm_b_t   # outer arm B (stub side)
+        self.arm_r = g("print.hub_r")                                   # radius of the round end of an outer arm
+        self.flange_r = self.arm_r - 1.0                                # radius of the stub_cap's flange
+        self.y_bore = (self.y_armA0 + self.y_armA1) / 2.0               # femur hose bore, y (design I: -27.4); z is hose.offset
         # ---- z of the coxa horn and bracket plate
         fah = float(d.params["leg"]["femur_axis_height"])
         und = float(d.params["body"]["underside_standing"])
@@ -118,17 +122,25 @@ class Leg:
         return cyl_y(ax, az, y0, y1, self.d("servo.horn_d") / 2)
 
     def femur_servo(self):
-        return self.servo(self.fx, self.y_f0, self.y_f1, -1)
+        # task 3.5: both servos have the horn on the -y side, the idler stub on +y (design I)
+        return self.servo(self.fx, self.y_h0, self.y_h1, -1)
 
     def tibia_servo(self):
-        # horn on the +y side: the stub is on the +y face (y_t1), the back (idler) on the -y face
-        return self.servo(self.tx, self.y_t0, self.y_t1, +1)
+        """Design I: the tibia servo is turned on its side, long axis (housing length) along +z, shaft sto from its
+        lower end, so its housing clears the strut that swings below the knee (it would otherwise, lying along x as
+        the femur servo does, reach the tibia fork's arms as they rotate)."""
+        ax, g = self.tx, self.d
+        body = box(ax - self.sw / 2, ax + self.sw / 2, self.y_h0, self.y_h1, -self.sto, -self.sto + self.sl)
+        ra, rb = g("servo.horn_boss_d") / 2, g("servo.idler_boss_d") / 2
+        horn = cyl_y(ax, 0, self.y_h0 - self.hb, self.y_h0, ra)
+        idler = cyl_y(ax, 0, self.y_h1, self.y_h1 + self.ib, rb)
+        return U(body, horn, idler)
 
     def femur_horn(self):
-        return self.horn_disc(self.fx, 0, self.y_fh0, self.y_fh1)
+        return self.horn_disc(self.fx, 0, self.y_horn0, self.y_horn1)
 
     def tibia_horn(self):
-        return self.horn_disc(self.tx, 0, self.y_th0, self.y_th1)
+        return self.horn_disc(self.tx, 0, self.y_horn0, self.y_horn1)
 
     def coxa_servo_and_body(self):
         """Keep-out of the body at the coxa: the housing of the coxa servo (vertical, long side along the leg, inward
@@ -164,7 +176,67 @@ class Leg:
         z0, z1 = d("print.beam_z0"), d("print.beam_z1")
         return U(cyl_y(ax, 0, y0, y1, d("print.hub_r")), box(ax, x_end, y0, y1, z0, z1))
 
-    # ---------------------------------------------------------- coxa bracket
+    # ---------------------------------------------------------- task 3.5: the symmetric stack at a joint
+    def _holder_shell(self, ax, x0, x1, y_open, z0=None, z1=None):
+        """The inner holder of a servo at x = ax, shaft along y (design I, both joints): side walls in x and z
+        (open top, for dropping the servo in and closing it with a lid) from the front wall (horn side, y_wall_out)
+        out to y_open (open back: no wall there, the idler stub and its outer arm are beyond it). z0, z1 are the
+        bottom and top of the walls (-zc, zc by default; the coxa bracket's base plate goes lower, the tibia
+        servo, turned on its side at the knee, is taller)."""
+        d, c = self.d, self.c
+        z0 = -self.zc if z0 is None else z0
+        z1 = self.zc if z1 is None else z1
+        outer = box(x0, x1, self.y_wall_out, y_open, z0, z1)
+        cavity = box(x0 + self.wall, x1 - self.wall, self.y_wall_in, y_open + 1.0, z0 - 1.0, z1 + 1.0)
+        shell = C(outer, cavity)
+        # U slot for the horn collar through the front wall
+        rs = d("servo.horn_boss_d") / 2 + c
+        cut1 = cyl_y(ax, 0, self.y_wall_out - 1, self.y_wall_in + EPS, rs)
+        cut2 = box(ax - rs, ax + rs, self.y_wall_out - 1, self.y_wall_in + EPS, 0, z1 + 2)
+        return C(shell, cut1, cut2)
+
+    def _arm_a(self, ax):
+        """The outer arm on the horn side of a joint: a round plate (uncut; the body it is unioned into is cut with
+        _arm_a_cuts, so a beam unioned over the same footprint does not block the holes)."""
+        return cyl_y(ax, 0, self.y_armA0, self.y_armA1, self.arm_r)
+
+    def _arm_a_cuts(self, ax):
+        """Horn screws through arm A."""
+        return self._horn_holes(ax, 0, self.y_armA1, self.y_armA0)
+
+    def _arm_b(self, ax):
+        """The outer arm on the idler-stub side of a joint: a round plate (uncut; see _arm_a)."""
+        return cyl_y(ax, 0, self.y_armB0, self.y_armB1, self.arm_r)
+
+    def _arm_b_cuts(self, ax):
+        """The through hole for the stub_cap puck, its counterbore on the outer face, and its two pilot holes."""
+        d, c = self.d, self.c
+        ft = d("print.stub_cap_flange_t")
+        hole = cyl_y(ax, 0, self.y_armB0 - 1, self.y_armB1 - ft + EPS, d("print.stub_cap_r") + c)
+        cb = cyl_y(ax, 0, self.y_armB1 - ft - EPS, self.y_armB1 + 1, self.flange_r + c)
+        pd = d("print.pilot_d") / 2
+        scr = [cyl_y(ax + dx, 0, self.y_armB0, self.y_armB1 - ft + EPS, pd) for dx in (-9.0, 9.0)]
+        return [hole, cb] + scr
+
+    def stub_cap(self):
+        """The small printed part that carries the idler stub of a servo through the hole of its arm B: a round
+        puck from the servo's back (clearance c behind the housing) to a flange sunk flush in arm B's counterbore,
+        held by two M3 screws into arm B; a blind hole in the puck for the stub. The same part is used at both
+        joints (built here at the femur axis; purely round about y, so moving it does not change its shape)."""
+        d, c, ax = self.d, self.c, self.fx
+        r, rh = d("print.stub_cap_r"), d("print.stub_cap_hole_r")
+        ft = d("print.stub_cap_flange_t")
+        puck = cyl_y(ax, 0, self.y_room0, self.y_armB1 - ft, r)
+        flange = cyl_y(ax, 0, self.y_armB1 - ft, self.y_armB1, self.flange_r)
+        body = U(puck, flange)
+        cuts = [cyl_y(ax, 0, self.y_room0 - EPS, self.y_room0 + self.ib + c, rh)]      # blind hole for the stub
+        rsc = (d("servo.horn_screw") + d("print.hole_clearance")) / 2
+        for dx in (-9.0, 9.0):
+            cuts.append(cyl_y(ax + dx, 0, self.y_armB1 - ft - EPS, self.y_armB1 + 1, rsc))
+            cuts.append(cyl_y(ax + dx, 0, self.y_armB1 - 3.0, self.y_armB1 + 1, 3.2))   # counterbore, outer face
+        return C(body, *cuts)
+
+    # ---------------------------------------------------------- coxa bracket (the inner holder at the hip)
     def coxa_bracket(self):
         d, c = self.d, self.c
         fx, w = self.fx, self.wall
@@ -172,29 +244,20 @@ class Leg:
         x1 = fx - self.sto + self.sl + c + w
         zt = self.zc                                     # top of the walls
         zp0, zp1 = self.z_p0, self.z_p1
-        yb0, yb1 = self.y_bf0, self.y_bb1
+        y_open = self.y_h1 + c                            # open back of the holder (the idler stub is beyond it)
         hub_r = 11.0
         # base plate under the coxa horn, out to the pocket
-        plate = U(cyl_z(0, 0, zp0, zp1, hub_r), box(-hub_r, x1, yb0, yb1, zp0, zp1))
-        outer = box(x0, x1, yb0, yb1, zp0, zt)
-        cavity = box(x0 + w, x1 - w, self.y_bf1, self.y_bb0, zp1, zt + 1.0)
-        shell = C(U(plate, outer), cavity)
+        plate = U(cyl_z(0, 0, zp0, zp1, hub_r), box(-hub_r, x1, self.y_wall_out, y_open, zp0, zp1))
+        shell = self._holder_shell(fx, x0, x1, y_open, z0=zp0)
         # rests under the servo (it floats c above them)
         rx0, rx1 = x0 + w, x1 - w
         zr = -self.sw / 2 - c
-        ribs = [box(rx0, rx1, a, a + 6.0, zp1, zr) for a in (self.y_f0 + 4.0, self.y_f1 - 10.0)]
-        # idler pillar on the back wall, with the blind hole for the stub
-        pill = cyl_y(fx, 0, self.y_f1 + c, self.y_bb0 + 0.5, 7.0)
-        body = U(shell, *ribs, pill)
+        ribs = [box(rx0, rx1, a, a + 6.0, zp1, zr) for a in (self.y_wall_in + 1.0, y_open - 7.0)]
+        body = U(plate, shell, *ribs)
         cuts = []
-        cuts.append(cyl_y(fx, 0, self.y_f1 + c - EPS, self.y_f1 + self.ib + c, d("servo.idler_boss_d") / 2 + c))
-        # U slot for the horn collar in the front wall
-        rs = d("servo.horn_boss_d") / 2 + c
-        cuts.append(cyl_y(fx, 0, yb0 - 1, self.y_bf1 + EPS, rs))
-        cuts.append(box(fx - rs, fx + rs, yb0 - 1, self.y_bf1 + EPS, 0, zt + 2))
-        # cable slot through the back wall, at the sockets
+        # opening above the socket, for the plug and its wires (the holder has no back wall there)
         sx = fx + 12.5
-        cuts.append(box(sx, sx + d("servo.cable_slot_w"), self.y_bb0 - 1, yb1 + 1, -5.0, 2.0))
+        cuts.append(box(sx, sx + d("servo.cable_slot_w"), y_open - 1.0, y_open + 6.0, -5.0, 2.0))
         # hose port through the plate
         px, py = d("coxa.port_x"), d("coxa.port_y")
         cuts.append(cyl_z(px, py, zp0 - 1, zp1 + 1, d("hose.bore") / 2))
@@ -204,123 +267,117 @@ class Leg:
         for dx in (-hr, 0.0, hr):
             cuts.append(cyl_z(dx, 0, zp0 - 1, zp1 + 1, r))
             cuts.append(cyl_z(dx, 0, zp0 - EPS, zp0 + 3.0, 3.2))
-        # pilot holes for the two lid screws in the back wall
+        # pilot holes for the lid's two screws, in the top of the front wall
         pd = d("print.pilot_d") / 2
         for lx in (x0 + 6.0, x1 - 6.0):
-            cuts.append(cyl_z(lx, (self.y_bb0 + yb1) / 2, zt - 8.0, zt + 1, pd))
-        # slots for the lid's lip
+            cuts.append(cyl_z(lx, (self.y_wall_out + self.y_wall_in) / 2, zt - 8.0, zt + 1, pd))
         return C(body, *cuts)
 
     def cover_femur(self):
-        """The lid of the femur servo's pocket: a plate on the walls, a lip over the front wall, two screws."""
+        """The lid of the femur servo's holder: a plate on the walls, a lip over the front wall, two screws."""
         d, c = self.d, self.c
         fx, w = self.fx, self.wall
         x0 = fx - self.sto - c - w
         x1 = fx - self.sto + self.sl + c + w
         zt = self.zc
         t = self.cov
-        yb0, yb1 = self.y_bf0, self.y_bb1
+        y_open = self.y_h1 + c
         lip = 2.0
-        plate = box(x0, x1, yb0 - lip, yb1, zt, zt + t)
-        lipb = U(box(x1 - 14.0, x1, yb0 - lip, yb0, zt - 6.0, zt), box(x0, x0 + 3.5, yb0 - lip, yb0, zt - 6.0, zt))
+        plate = box(x0, x1, self.y_wall_out - lip, y_open, zt, zt + t)
+        lipb = U(box(x1 - 14.0, x1, self.y_wall_out - lip, self.y_wall_out, zt - 6.0, zt),
+                 box(x0, x0 + 3.5, self.y_wall_out - lip, self.y_wall_out, zt - 6.0, zt))
         cuts = []
         r = (3.0 + d("print.hole_clearance")) / 2
         for lx in (x0 + 6.0, x1 - 6.0):
-            cuts.append(cyl_z(lx, (self.y_bb0 + yb1) / 2, zt - 1, zt + t + 1, r))
+            cuts.append(cyl_z(lx, (self.y_wall_out + self.y_wall_in) / 2, zt - 1, zt + t + 1, r))
         return C(U(plate, lipb), *cuts)
 
-    # ---------------------------------------------------------- femur link
+    # ---------------------------------------------------------- femur link: one fork (task 3.5)
+    # outer arms at the hip (on the femur servo's horn and stub) + a bridge + the ring (inner holder of the tibia
+    # servo) at the knee. Slid onto the bracket and the femur servo from +x, with the arms outside it (the bracket
+    # is |y| < y_h1 + c); the horn screws are done through arm A, then stub_cap is screwed in through arm B.
     def _plate_region(self):
-        """x and z extents of the pocket of the tibia servo, and of the web plate with the ears for the cover screws."""
+        """x and z extent of the ring (the pocket of the tibia servo, turned on its side, around x = tx)."""
         d, c, w = self.d, self.c, self.wall
-        px0 = self.tx - self.sto - c - w
-        px1 = self.tx - self.sto + self.sl + c + w
-        pz = self.zc + w
-        ear = 7.0
-        return px0, px1, pz, ear
-
-    def hose_bore_femur(self):
-        """Centre line of the hose in the femur link, in the plane y = yw, as (list of edges, start, exit point)."""
-        d = self.d
-        zb = d("hose.offset")
-        R = d("hose.min_bend_rigid")
-        px0, px1, pz, ear = self._plate_region()
-        return zb, R
+        px0 = self.tx - self.sw / 2 - c - w
+        px1 = self.tx + self.sw / 2 + c + w
+        pz0 = -self.sto - c - w
+        pz1 = -self.sto + self.sl + c + w
+        return px0, px1, pz0, pz1
 
     def femur_link(self):
         d, c, w = self.d, self.c, self.wall
         fx, tx = self.fx, self.tx
-        y0, y1 = self.y_w0, self.y_w1
-        px0, px1, pz, ear = self._plate_region()
+        px0, px1, pz0, pz1 = self._plate_region()
         z0, z1 = d("print.beam_z0"), d("print.beam_z1")
+        y_open = self.y_h1 + c                            # open back of the ring, at the knee
+        # The tibia's own arms turn about the knee in the same y slabs as this link's outer arms, and its bridge (full
+        # width, bridge_u from the knee axis) swings below the ring (second attempt at task 3.5). So the bottom edge of
+        # the outer arms, and of the web that joins them across the full width, climbs from beam_z0 to z_end on the
+        # way to the ring, above the top edge of what the tibia's arms and bridge sweep between -150 and -20 degrees
+        # (the bridge's corner at -150 is the highest point there), and the arms end 1.2 mm short of the circle of the
+        # tibia's round ends. The web starts hip_clear from the femur axis, beyond the reach of the coxa bracket's
+        # plate about it, so that the femur can go down to its limit.
+        x_e = tx - self.arm_r - 1.2                        # end of the arms and the web (inside the ring's wall)
+        x_r0 = fx + d("print.ramp_x0")
+        z_end = d("print.ramp_z_end")
+        x_t0 = fx + d("print.hip_clear")                   # start of the web
+        prof = [(fx, z0), (x_r0, z0), (x_e, z_end), (x_e, z1), (fx, z1)]
+        arm_a = self._arm_a(fx)
+        arm_b = self._arm_b(fx)
+        beam_a = poly_y(prof, self.y_armA0, self.y_armA1)
+        beam_b = poly_y(prof, self.y_armB0, self.y_armB1)
+        ring = self._holder_shell(tx, px0, px1, y_open, z0=pz0, z1=pz1)
+        web = C(poly_y(prof, self.y_armA0, self.y_armB1), box(fx - 1.0, x_t0, -100, 100, -100, 100))
+        body = U(arm_a, arm_b, beam_a, beam_b, web, ring)
+        cuts = self._arm_a_cuts(fx) + self._arm_b_cuts(fx)
+        # hose bore: straight in arm A at (y = y_bore, z = hose.offset), then an arc up through the top of the beam
         zb, R = d("hose.offset"), d("hose.min_bend_rigid")
-        rb = d("hose.bore") / 2
-        # web: round end, beam, plate under the pocket with its ears
-        web = U(cyl_y(fx, 0, y0, y1, d("print.hub_r")),
-                box(fx, px0, y0, y1, z0, z1),
-                box(px0 - ear, px1 + ear, y0, y1, -pz - ear, pz + ear))
-        # tube round the servo, from the web to the cover
-        y_end = self.y_t1 + c
-        outer = box(px0, px1, y1 - EPS, y_end, -pz, pz)
-        cavity = box(px0 + w, px1 - w, y1 - 2 * EPS, y_end + 1, -self.zc, self.zc)
-        tube = C(outer, cavity)
-        # pillar that carries the back stub of the servo
-        pill = cyl_y(tx, 0, y1 - EPS, self.y_t0 - c, 7.0)
-        body = U(web, tube, pill)
-        cuts = []
-        cuts.append(cyl_y(tx, 0, self.y_t0 - self.ib - c, self.y_t0 - c + EPS, d("servo.idler_boss_d") / 2 + c))
-        # horn screws, heads on the outer face (y0)
-        cuts += self._horn_holes(fx, 0, y0, y1)
-        # hose bore: straight from the round end to the arc, then up through the top of the plate
-        yh = (y0 + y1) / 2
-        z_edge = pz + ear
-        # the arc leaves the top edge of the plate: choose where it starts so that it is at the top at x_exit
+        yh = self.y_bore
+        z_edge = z1 + 3.0
         theta = math.acos(1 - (z_edge - zb + 3.0) / R)
-        x_exit = tx + 4.0
+        x_exit = tx - 10.0
         xa = x_exit - R * math.sin(theta)
-        xs = fx - d("print.hub_r") - 1.0
+        xs = fx - self.arm_r - 1.0
         line = cq.Edge.makeLine(V(xs, yh, zb), V(xa, yh, zb))
         mid_t = theta / 2
         arc = cq.Edge.makeThreePointArc(
             V(xa, yh, zb),
             V(xa + R * math.sin(mid_t), yh, zb + R * (1 - math.cos(mid_t))),
             V(xa + R * math.sin(theta), yh, zb + R * (1 - math.cos(theta))))
+        rb = d("hose.bore") / 2
         cuts.append(sweep_bore([line, arc], rb, V(xs, yh, zb), V(1, 0, 0)))
-        self._femur_bore_exit = (V(xa + R * math.sin(math.acos(1 - (z_edge - zb) / R)), yh, z_edge),
-                                 V(math.sin(math.acos(1 - (z_edge - zb) / R)), 0,
-                                   math.cos(math.acos(1 - (z_edge - zb) / R))))
-        self._femur_arc = (xa, yh, zb, R, math.acos(1 - (z_edge - zb) / R))
-        self._femur_bore_start = (V(fx - math.sqrt(d("print.hub_r") ** 2 - zb ** 2), yh, zb), V(-1, 0, 0))
-        # groove for the servo cable on the outer face, and the slot into the pocket
-        gw, gd = d("hose.groove_w"), d("hose.groove_d")
-        gz0 = -5.0
-        cuts.append(box(fx + 16.0, tx + 22.5, y0 - 1, y0 + gd, gz0, gz0 + gw))
-        sx = tx + 12.5
-        cuts.append(box(sx, sx + d("servo.cable_slot_w"), y0 - 1, y1 + 1, gz0, gz0 + gw))
-        # screws of the cover, in the ears
+        self._femur_bore_exit = (V(xa + R * math.sin(theta), yh, z_edge), V(math.sin(theta), 0, math.cos(theta)))
+        self._femur_arc = (xa, yh, zb, R, theta)
+        self._femur_bore_start = (V(fx - math.sqrt(max(self.arm_r ** 2 - zb ** 2, 1.0)), yh, zb), V(-1, 0, 0))
+        # window for the servo cable through the web, over the width of the plug room (between the ring and arm B)
+        gw = d("hose.groove_w")
+        gz0 = -4.0
+        cuts.append(box(x_t0 - 1.0, x_e + 1.0, self.y_room0, self.y_armB0, gz0, gz0 + gw))
+        # screws of the cover, into the top of the ring's front and side walls
         pd = d("print.pilot_d") / 2
-        for cx in (px0 - ear / 2, px1 + ear / 2):
-            for cz in (-(pz + ear / 2), pz + ear / 2):
-                cuts.append(cyl_y(cx, cz, y1 - 6.0, y1 + 1, pd))
+        for cx in (px0 + 6.0, px1 - 6.0):
+            cuts.append(cyl_z(cx, (self.y_wall_out + self.y_wall_in) / 2, pz1 - 8.0, pz1 + 1, pd))
         return C(body, *cuts)
 
     def cover_tibia(self):
+        """The lid of the ring (the knee's inner holder): same mechanism as cover_femur, at the top of the ring
+        (the tibia servo, turned on its side, is tall: the ring's top is well above self.zc)."""
         d, c = self.d, self.c
-        px0, px1, pz, ear = self._plate_region()
-        y0 = self.y_t1 + c
-        y1 = y0 + self.cov
-        plate = box(px0 - ear, px1 + ear, y0, y1, -pz - ear, pz + ear)
-        cuts = [cyl_y(self.tx, 0, y0 - 1, y1 + 1, d("servo.horn_boss_d") / 2 + c)]
+        px0, px1, pz0, pz1 = self._plate_region()
+        t = self.cov
+        y_open = self.y_h1 + c
+        lip = 2.0
+        plate = box(px0, px1, self.y_wall_out - lip, y_open, pz1, pz1 + t)
+        lipb = U(box(px1 - 14.0, px1, self.y_wall_out - lip, self.y_wall_out, pz1 - 6.0, pz1),
+                 box(px0, px0 + 3.5, self.y_wall_out - lip, self.y_wall_out, pz1 - 6.0, pz1))
+        cuts = []
         r = (3.0 + d("print.hole_clearance")) / 2
-        for cx in (px0 - ear / 2, px1 + ear / 2):
-            for cz in (-(pz + ear / 2), pz + ear / 2):
-                cuts.append(cyl_y(cx, cz, y0 - 1, y1 + 1, r))
-        # opening for the plugs and wires at the end of the pocket
-        sx = self.tx + 12.5
-        cuts.append(box(sx, sx + d("servo.cable_slot_w"), y0 - 1, y1 + 1, -5.0, 2.0))
-        return C(plate, *cuts)
+        for cx in (px0 + 6.0, px1 - 6.0):
+            cuts.append(cyl_z(cx, (self.y_wall_out + self.y_wall_in) / 2, pz1 - 1, pz1 + t + 1, r))
+        return C(U(plate, lipb), *cuts)
 
-    # ---------------------------------------------------------- tibia
+    # ---------------------------------------------------------- tibia: one fork (task 3.5)
     def lap_x0(self):
         return self.tx + self.d("foot.lap_start")
 
@@ -333,10 +390,22 @@ class Leg:
         xl0 = self.lap_x0()
         xl1 = xl0 + d("foot.lap_len")
         z0, z1 = d("print.beam_z0"), d("print.beam_z1")
-        body = U(cyl_y(tx, 0, y0, y1, d("print.hub_r")), box(tx, xl1, y0, y1, z0, z1))
+        arm_a = self._arm_a(tx)
+        arm_b = self._arm_b(tx)
+        bu = d("print.bridge_u")
+        beam_a = box(tx, tx + bu + 2.0, self.y_armA0, self.y_armA1, z0, z1)
+        beam_b = box(tx, tx + bu + 2.0, self.y_armB0, self.y_armB1, z0, z1)
+        # the two arms lean inward and merge, in two steps (a stepped taper, not a smooth lean: simpler booleans,
+        # still one closed solid), into the single strut that carries the hose, the lap and the foot (as v1). The
+        # first step, a bridge across the full width, starts bridge_u from the knee axis: beyond the circle that the
+        # femur link's ring fills (about 21 mm), so that it passes the ring over the whole travel of the tibia.
+        taper1 = box(tx + bu, tx + bu + 8.0, self.y_armA0, self.y_armB1, z0, z1)
+        taper2 = box(tx + bu + 5.0, tx + bu + 12.5, -14.0, 14.0, z0, z1)
+        strut = box(tx + bu + 10.0, xl1, y0, y1, z0, z1)
+        body = U(arm_a, arm_b, beam_a, beam_b, taper1, taper2, strut)
         body = C(body, box(xl0, xl1 + 1, 0.0, y1 + 1, z0 - 1, z1 + 1))        # the +y half of the lap is the foot's
-        cuts = self._horn_holes(tx, 0, y1, y0)
-        cuts.append(cyl_x(0.0, zb, tx - d("print.hub_r") - 1, xl1 + 1, rb))
+        cuts = [cyl_x(0.0, zb, tx + bu - 1.0, xl1 + 1, rb)]
+        cuts += self._arm_a_cuts(tx) + self._arm_b_cuts(tx)
         pd = d("print.pilot_d") / 2
         for k in (5.0, 13.0):
             cuts.append(cyl_y(xl0 + k, 0, -3.2, 0.0 + EPS, pd))
@@ -493,9 +562,10 @@ def place(leg, name, shape, femur, tibia, coxa=0.0):
 BED = {
     "coxa_bracket": [],
     "cover_femur": [],
-    "femur_link": [((1, 0, 0), 90)],      # outer face of the web down, the pocket tube rises
-    "cover_tibia": [((1, 0, 0), 90)],
-    "tibia": [((1, 0, 0), 90)],
+    "femur_link": [],                     # the ring's open top and the arms' flat faces are already down
+    "cover_tibia": [],
+    "tibia": [((0, 1, 0), -90)],          # standing on the end of the hubs (the knee side), the strut upwards
+    "stub_cap": [((0, 1, 0), 90)],        # flange down
     "foot": [((0, 1, 0), -90)],          # tibia end down, the cup open at the top
 }
 
