@@ -3,5 +3,3 @@
 #   fails     the test must fail; if it passes, qemu-test fails and asks for the line to be removed
 #   unstable  it may pass or fail; both are accepted and shown
 # A test that is not listed must pass.
-gait fails F27: the random commands of the test come from an `unsigned long`, 64 bits on the PC and 32 on the chip, so the chip walks another sequence, and on it a joint goes at 0.504 of the servo speed against the 0.50 planned
-states unstable F28: the test hands the core an input with fields that were never set (what the stack held)
