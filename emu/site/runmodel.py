@@ -53,6 +53,11 @@ class Run:
         return "senses" in self.run
 
     @property
+    def has_ground(self):
+        """The run has a ground of pieces (run-json.md, "The ground"); a run on flat ground has none and replays as it did."""
+        return "ground" in self.run
+
+    @property
     def counts(self):
         c = {"pass": 0, "fail": 0, "skip": 0}
         for ch in self.run["checks"]:

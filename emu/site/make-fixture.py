@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Writes a synthetic schema-1 run folder, for testing the report site (docs/campaign/run-json.md).
 
-usage: make-fixture.py OUT_DIR --variant walk|walk-failed|empty|walk-senses [--seconds N] [--seed S]
+usage: make-fixture.py OUT_DIR --variant walk|walk-failed|empty|walk-senses|walk-ground [--seconds N] [--seed S]
                        [--started 2026-12-20T08:00:00Z]
 
   walk         the body stands up, walks forward about 2 m on an alternating gait (four feet down, four in
                the air), then sits down; all checks pass
   walk-failed  the same, with a foot that slips: one failed check and the matching event
   empty        an almost empty run: three frames, no series, one skipped check
+  walk-ground  the walk over a ground of pieces (a carpet, a sill, a step, a ramp: `GROUND`), with the member `ground`, the
+               series `body_tilt` and the events of the ground, told from the geometry of the gait, not simulated
 
 The same arguments give the same bytes, except the volatile fields under `run` (the start time and the id
 that holds it); --started fixes them too. The lengths and the mounts come from params/robot.toml. The
@@ -26,6 +28,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import proj  # noqa: E402  (the site's own ground functions: the fixture and the drawing read the pieces the same way)
 from runfmt import MAX_PEOPLE, MAX_SUPPORT, RATE, trace_text  # noqa: E402  (the encoder shared with emu/run.py)
 
 try:
@@ -37,7 +41,15 @@ PARAMS = Path(__file__).resolve().parents[2] / "params" / "robot.toml"
 SERVO_EVERY = 10                # the servo series have a point every 10 frames (2 a second): 72 series stay small
 U = 10                          # units of length in a trace: tenths of a millimetre
 CD = 100                        # units of angle: hundredths of a degree
-VARIANTS = ("walk", "walk-failed", "empty", "walk-senses")
+VARIANTS = ("walk", "walk-failed", "empty", "walk-senses", "walk-ground")
+
+# the ground of walk-ground, as a run writes it (metres, degrees, N/m): a carpet, a sill, a step up, a ramp that stops
+GROUND = [{"kind": "carpet", "x": 0.25, "width": 0.2, "stiffness": 4000.0, "limit": 0.006},
+          {"kind": "sill", "x": 0.65, "width": 0.03, "height": 0.015},
+          {"kind": "step", "x": 1.0, "height": 0.02},
+          {"kind": "ramp", "x": 1.4, "angle": 10.0, "length": 0.15}]
+TILT_LIMIT = 5.0                # degrees: the tilt above which the floor says so
+EARLY_MM, NOTHING_MM = 3.0, 2.0  # a foot lands this much above, or this much below, the depth the gait planned: an event
 
 # the schedule of a walk, in seconds
 REST0, STAND, SIT, REST1 = 0.5, 2.0, 2.0, 0.5
@@ -181,8 +193,9 @@ class Robot:
 class Walk:
     """Where the body and every foot are at time t."""
 
-    def __init__(self, rb, seconds, slip):
+    def __init__(self, rb, seconds, slip, ground=None):
         self.rb = rb
+        self.P = proj.ground_pieces({"pieces": ground}) if ground else None   # the ground in mm, or None: the floor is flat
         self.tw0 = REST0 + STAND
         self.tw = seconds - (REST0 + STAND + SIT + REST1)
         self.dist = SPEED * (self.tw - RAMP)
@@ -254,7 +267,15 @@ class Walk:
         yaw = 0.6 * math.sin(2 * math.pi * t / 2.0) * vf
         pitch = 0.3 * math.sin(2 * math.pi * t / HALF) * vf
         roll = 0.5 * math.sin(2 * math.pi * t / (2 * HALF)) * vf
+        if self.P:      # the body rides the ground under it and leans with its slope
+            x = self.body_x(t)
+            slope = (self.under(x + 50.0) - self.under(x - 50.0)) / 100.0
+            return x, 0.0, self.height(t) + self.under(x), yaw, pitch - math.degrees(math.atan(slope)), roll
         return self.body_x(t), 0.0, self.height(t), yaw, pitch, roll
+
+    def under(self, x):
+        """The height of the ground under the body at x: the mean over the length of the plates, so that the body does not jump on a face."""
+        return sum(proj.ground_h(self.P, x + d) for d in (-100.0, -50.0, 0.0, 50.0, 100.0)) / 5.0
 
     def foot(self, i, t):
         """(x, y, z, touching) in the room, mm."""
@@ -267,11 +288,13 @@ class Walk:
                 u = (t - t0) / (t1 - t0)
                 s = smooth(u)
                 lift = self.rb.lift * 0.5 * (1 - math.cos(2 * math.pi * u))
+                if self.P:
+                    lift += proj.ground_h(self.P, p0[0]) + (proj.ground_h(self.P, p1[0]) - proj.ground_h(self.P, p0[0])) * s
                 return (p0[0] + (p1[0] - p0[0]) * s, p0[1] + (p1[1] - p0[1]) * s, lift, 0)
             pos = p1
             if slip is not None and t >= slip[0]:
                 pos = (p1[0] + slip[2] * smooth((t - slip[0]) / slip[1]), p1[1])
-        return (pos[0], pos[1], 0.0, 1)
+        return (pos[0], pos[1], proj.ground_h(self.P, pos[0]) if self.P else 0.0, 1)
 
     def person(self, t, total):
         """Present between a quarter and three quarters of the run, crossing the room ahead."""
@@ -286,6 +309,7 @@ class Rest:
 
     def __init__(self, rb):
         self.rb = rb
+        self.P = None
         self.slip = None
         self.tw0 = self.tw = 0.0
         self.dist = 0.0
@@ -479,6 +503,48 @@ def senses_overlay(rb, frames, duration):
     return cols, series, events, block
 
 
+def ground_events(rb, w, tilt, margins):
+    """The events of the ground of walk-ground: [(t, part, what)], told from the geometry of the gait. A foot lands on a
+    ground higher than the body's own by more than EARLY_MM (early), or lower by more than NOTHING_MM (finds nothing); the
+    path of a foot in the air that crosses a face below its top hits it; the tilt and the margin cross their limits."""
+    P = w.P
+    out = []
+    faces = sorted({f for p in P for f in proj.piece_faces(p)})
+    for i, lg in enumerate(rb.legs):
+        for t0, t1, p0, p1, _slip in w.feet[i]:
+            hs, he = proj.ground_h(P, p0[0]), proj.ground_h(P, p1[0])
+            prev = None
+            for k in range(201):
+                u = k / 200.0
+                sm = smooth(u)
+                x = p0[0] + (p1[0] - p0[0]) * sm
+                z = rb.lift * 0.5 * (1 - math.cos(2 * math.pi * u)) + hs + (he - hs) * sm
+                if prev is not None:
+                    for f in faces:
+                        if (prev[0] - f) * (x - f) < 0:
+                            top = max(proj.ground_h(P, f - proj.GROUND_E), proj.ground_h(P, f + proj.GROUND_E))
+                            if z < top - 0.5:
+                                out.append((t0 + u * (t1 - t0), "feet", "a foot hits a side face: %s crosses it %.1f mm below its top, and is not stopped"
+                                            % (lg["name"], top - z)))
+                prev = (x, z)
+            plan = w.under(w.body_x(t1))
+            if he - plan > EARLY_MM:
+                out.append((t1, "feet", "a foot touches early: %s, on ground %.1f mm high, %.1f mm above the depth of its stance" % (lg["name"], he, he - plan)))
+            elif plan - he > NOTHING_MM:
+                out.append((t1, "feet", "a foot finds nothing: %s is at the depth of its stance and %.1f mm above the ground" % (lg["name"], plan - he)))
+    over, outside = False, False
+    for i, (tl, mg) in enumerate(zip(tilt, margins)):
+        if (tl > TILT_LIMIT) != over:
+            over = tl > TILT_LIMIT
+            if over:
+                out.append((i / RATE, "stability", "the body tilts beyond %g degrees: %.1f" % (TILT_LIMIT, tl)))
+        if (mg < 0) != outside:
+            outside = mg < 0
+            if outside:
+                out.append((i / RATE, "stability", "the centre of mass leaves the support: %.1f mm outside" % -mg))
+    return out
+
+
 def build(variant, seconds, seed, started):
     p, sha = load_params()
     rb = Robot(p)
@@ -490,7 +556,7 @@ def build(variant, seconds, seed, started):
             seconds = REST0 + STAND + SIT + REST1 + DISTANCE / SPEED + RAMP
         if seconds < 7:
             raise SystemExit("make-fixture.py: --seconds must be at least 7 for a walk")
-        w = Walk(rb, seconds, variant == "walk-failed")
+        w = Walk(rb, seconds, variant == "walk-failed", GROUND if variant == "walk-ground" else None)
     n = round(seconds * RATE) + 1
     duration = (n - 1) / RATE
     frames, angles, margins = [], [], []
@@ -535,6 +601,7 @@ def build(variant, seconds, seed, started):
         ok_limits = all(lim[k][0] <= mins[k] and maxs[k] <= lim[k][1] for k in mins)
         mmin = min(margins)
         end_walk = w.tw0 + w.tw
+        floor_end = w.under(xs[-1]) if w.P else 0.0     # the ground under the body when it has sat down
         first_up = next((i for i, z in enumerate(zs) if z >= rb.stand_z - 0.5), None)
         end_x = xs[int(end_walk * RATE)]
         checks += [
@@ -557,7 +624,7 @@ def build(variant, seconds, seed, started):
              "detail": "coxa %.1f to %.1f, femur %.1f to %.1f, tibia %.1f to %.1f degrees"
              % (mins["coxa"], maxs["coxa"], mins["femur"], maxs["femur"], mins["tibia"], maxs["tibia"])},
             {"id": "sit-down", "part": "body", "title": "The body sits down",
-             "status": "pass" if zs[-1] == 0 else "fail",
+             "status": "pass" if abs(zs[-1] - floor_end) < 0.06 else "fail",
              "detail": "the belly is on the floor at %.1f s" % duration},
             {"id": "bus-errors", "part": "bus", "title": "No failed packet",
              "status": "pass",
@@ -582,6 +649,14 @@ def build(variant, seconds, seed, started):
         console = ["[%7.3f] %s %s" % (e["t"], e["actor"], e["what"]) for e in timeline]
 
     series = {} if variant == "empty" else make_series(rb, w, frames, seed)
+    if w.P:
+        tilt = [math.degrees(math.acos(max(-1.0, min(1.0, math.cos(math.radians(fr[5] / CD)) * math.cos(math.radians(fr[6] / CD)))))) for fr in frames]
+        series["body_tilt"] = {"title": "Tilt of the body against true vertical", "unit": "deg", "part": "stability",
+                               "points": [[round(i / RATE, 3), round(tilt[i], 3)] for i in range(0, n, 2)]}
+        for t, part, what in ground_events(rb, w, tilt, margins):
+            ev(t, "env", part, what)
+        timeline.sort(key=lambda e: e["t"])
+        console = ["[%7.3f] %s %s" % (e["t"], e["actor"], e["what"]) for e in timeline]
     senses = None
     if variant == "walk-senses":
         cols, extra, events, senses = senses_overlay(rb, frames, duration)
@@ -622,6 +697,8 @@ def build(variant, seconds, seed, started):
     }
     if senses is not None:
         run["senses"] = senses
+    if w.P:
+        run["ground"] = {"pieces": GROUND}
     return run, trace_text([lg["name"] for lg in rb.legs], frames, senses is not None), "".join(line + "\n" for line in console)
 
 
