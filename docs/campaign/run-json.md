@@ -288,13 +288,14 @@ The validator does not check the physics (that the legs are as long as they say,
 
 ## The fixture
 
-`python emu/site/make-fixture.py OUT_DIR --variant walk|walk-failed|empty|walk-senses [--seconds N] [--seed S] [--started TIME]` writes a synthetic run, for the tests of the site. It is not the emulator: its geometry is its own (a leg is three segments in a vertical plane), it reads the lengths and the mounts from the parameter file, and it only has to look like a walk and be self-consistent.
+`python emu/site/make-fixture.py OUT_DIR --variant walk|walk-failed|empty|walk-senses|walk-ground [--seconds N] [--seed S] [--started TIME]` writes a synthetic run, for the tests of the site. It is not the emulator: its geometry is its own (a leg is three segments in a vertical plane), it reads the lengths and the mounts from the parameter file, and it only has to look like a walk and be self-consistent.
 
 | Variant | What it holds |
 |---|---|
 | `walk` | The body stands up, walks about 2 m on an alternating gait (four feet down, four in the air, with a moment of eight down at each change), sits down. All checks pass. A person crosses the room. |
 | `walk-failed` | The same, with a foot (R3) that slips 14 mm on the floor: the check `no-slip` fails, and the timeline has the event. |
 | `walk-senses` | The `walk`, with the senses: the hose of foot L2 leaks halfway; its sensed touch drops out for 0.4 s (the sensed touch and the floor's disagree), then its sensor is not trusted and its touch is the floor's again. |
+| `walk-ground` | The `walk` on a ground of pieces (a carpet, a sill, a step, a ramp): the run has the member `ground`, a series of the tilt of the body and events of the ground. The events are told from the geometry of the fixture's gait, not simulated, and its feet do not sink in the carpet. |
 | `empty` | Three frames, no series, no event, one skipped check. Still valid. |
 
 The same arguments give the same bytes, except the volatile fields; `--started` fixes those too. A walk of one minute (`--seconds 60`) has a `trace.json` of about 0.5 MB.
