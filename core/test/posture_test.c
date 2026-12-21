@@ -99,6 +99,7 @@ static int test_poses(int *accepted)
     brody_core_out out;
     brody_core_in in;
     brody_core_init(&c);
+    memset(&in, 0, sizeof in);
     memcpy(in.angle_rad, c.goal, sizeof in.angle_rad);
     in.valid = 1;
     in.read_mask = BRODY_READ_ALL;
@@ -217,6 +218,7 @@ static int run(const char *what, float sit_at_s, int with_pose, float *max_jump,
     watch w;
     memset(&w, 0, sizeof w);
     brody_core_init(&c);
+    memset(&in, 0, sizeof in);
     memcpy(in.angle_rad, c.goal, sizeof in.angle_rad);   /* the servos are where the core left them */
     in.valid = 1;
     in.read_mask = BRODY_READ_ALL;

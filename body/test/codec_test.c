@@ -155,7 +155,7 @@ static void test_refused(void)
 
     /* the token: 64 characters are taken, 65 are not; an escape that is not plain ASCII is a '?' */
     {
-        char t[200];
+        char t[200] = { 0 };
         brody_codec_hello h;
         strcpy(t, "{\"t\":\"hello\",\"v\":1,\"token\":\"");
         memset(t + strlen(t), 'a', 64);

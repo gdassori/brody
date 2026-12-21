@@ -27,6 +27,7 @@ typedef struct {
 static void rig_init(rig *r)
 {
     brody_core_init(&r->c);
+    memset(&r->in, 0, sizeof r->in);
     memcpy(r->in.angle_rad, r->c.goal, sizeof r->in.angle_rad);
     r->in.valid = 1;
     r->in.read_mask = BRODY_READ_ALL;

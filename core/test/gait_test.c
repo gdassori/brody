@@ -71,6 +71,7 @@ static brody_event_result send_pose(rig *r, float z, float roll, float pitch)
 static int stand_up(rig *r, brody_gait_kind kind)
 {
     brody_core_init(&r->c);
+    memset(&r->in, 0, sizeof r->in);
     memcpy(r->in.angle_rad, r->c.goal, sizeof r->in.angle_rad);
     r->in.valid = 1;
     r->in.read_mask = BRODY_READ_ALL;

@@ -13,8 +13,9 @@ LIB := $(BUILD)/libbrody_$(NAME).a
 SRCS := $(wildcard src/*.c)
 OBJS := $(patsubst src/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 TESTS := $(patsubst test/%.c,$(BUILD)/test/$(NAME)_%,$(wildcard test/*.c))
+TESTS_PAT := $(patsubst test/%.c,$(BUILD)/test-pattern/$(NAME)_%,$(wildcard test/*.c))
 
-.PHONY: all test check clean
+.PHONY: all test test-pattern check clean
 all: $(LIB)
 
 $(LIB): $(OBJS)
@@ -33,8 +34,17 @@ $(BUILD)/test/$(NAME)_%: test/%.c $(SRCS) $(EXTRA_SRCS) $(wildcard include/brody
 test: $(TESTS)
 	@for t in $(TESTS); do $$t || exit 1; done
 
-check: test
+# The same tests again, with every local that no code sets filled with a pattern: a test that hands the core a
+# structure it did not fill (what the stack held) fails here, on every machine, not by luck on the chip.
+$(BUILD)/test-pattern/$(NAME)_%: test/%.c $(SRCS) $(EXTRA_SRCS) $(wildcard include/brody/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS_STD) $(SAN) -ftrivial-auto-var-init=pattern -Iinclude $(EXTRA_INC) $< $(SRCS) $(EXTRA_SRCS) -o $@ -lm
+
+test-pattern: $(TESTS_PAT)
+	@for t in $(TESTS_PAT); do $$t || exit 1; done
+
+check: test test-pattern
 
 clean:
-	rm -rf $(OBJ_DIR) $(LIB) $(BUILD)/test/$(NAME)_*
+	rm -rf $(OBJ_DIR) $(LIB) $(BUILD)/test/$(NAME)_* $(BUILD)/test-pattern/$(NAME)_*
 endif
