@@ -147,6 +147,26 @@ level_rate = 4.0          # degrees per second: the most that the levelling turn
 level_max = 15.0          # degrees: the most that the levelling turns the posture, for each axis, over the pose that was asked (the legs may allow more: the pose checks of posture.h decide as well): choice
 foot_no_floor_time = 0.3  # s: a foot held in stance whose trusted sensor says no touch for this long is reported (D13 point 5: choice)
 
+[reflex]                  # the reflexes of the legs on uneven ground (task 2.21 part a, design D14 points 1, 3 and 4)
+# Every value here is a CHOICE of task 2.21: the design gives none. They are tuned in the emulator and wait for the real foot (gate B).
+# The sensor of a foot is late: a sample every 25 ms, a threshold, then the 20 ms of the control loop, and the servo follows with a lag.
+# A foot that goes down fast pushes into the ground before it knows, one that goes down slowly makes the step long: the feel speed is the
+# middle of the two (the touch comes within about 50 ms).
+touchdown = 1             # 1: touchdown by feel; 0: off, the gait puts every foot down at one depth as it did before the reflexes: choice (the switch of the reflexes of the legs)
+feel_above = 25.0         # mm above the depth where the gait expects the floor (the depth of the last stance of the foot): from this height on a foot that goes down is slowed to the feel speed; a touch above it is something in the way, not the floor. It is also the highest ground taken in one step (a sill of 15 mm, a step of 20 mm up): choice
+feel_below = 25.0         # mm below the expected floor that a foot goes down by feel before it says it finds nothing (a step of 20 mm down is found, one of 60 mm is an edge). The leg reaches it: choice
+feel_speed = 90.0         # mm/s, how fast a foot goes down while it feels. At the speed of the bell of the swing (up to 140 mm/s) a foot would push 6 to 7 mm into the ground before the touch arrives; at this one 4 to 5 mm, and a foot that starts to feel at the top of its window (25 mm) is down at the expected floor within a few tens of milliseconds of the end of the swing (75 mm/s made the walk 10 % slower: feet came down late): choice
+touch_gap = 1.3           # mm, how far the command of a foot is above the floor when its touch turns on: the stance is put this much lower than where the touch was seen, or the body would rise a little at every step (it was measured in the emulator: its floor touches within 1 mm, the servo adds a third). For the real foot it is an estimate (gate B): estimate
+feel_xy_end = 1.0         # of a swing, the foot has arrived over its place by then: the last part of the swing only goes down, so that the foot that touches early is not far from where its stance is centred: choice
+height_time = 0.7         # s, the time with which the body takes the height of the ground under the feet that carry: the feet are found at different depths and the body is carried by all of them, so it is raised (or lowered) by the mean of their depths, slowly, or it would sink at every step by what the touches miss (a sill, a step up, a ramp). A first answer to the height of D14 point 2, which belongs to the next part: choice
+seek_after = 0.04         # s, a foot that carries (its pressure sensor is trusted) and does not touch for this long is lowered until it does: the body rests on feet that differ by a millimetre or two, and a rigid body is carried by the deepest three; the touch of a foot has a sample and a loop of jitter, a millimetre or two at the feel speed: choice
+seek_speed = 40.0         # mm/s, how fast a foot that carries goes down to find the floor again: choice
+seek_max = 6.0            # mm, the most that a foot is lowered in one stance in this way; beyond it the foot is left (the ground is not there: the rule of the foot that finds no floor reports it): choice
+depth_dead = 2.0          # mm, a foot found within this of the mean depth of the feet that carry is put at that mean: the touch of a foot comes with a jitter of a millimetre or two (a sample, a loop), and a rigid body rests on the deepest feet of those that differ by that much, the others hang: choice
+retry_lift = 12.0         # mm, a foot that touches too early is lifted this much higher than the lift of the step, for each try: choice (a sill of 15 mm has the lift of 30 mm over it; the extra is for what is higher than the sensor of the front sees)
+retry_max = 3             # tries of one step: after that the walk stops and reports an obstacle: choice
+untrusted_speed = 0.5     # of feel_speed, for a foot whose touch is not the one of its pressure sensor but of the load of its servos (later and coarser): choice
+
 [gait]                    # the two gaits and the limits of the command (task 2.5)
 # Every value is a CHOICE of task 2.5 (the design gives none), to be tuned at gate A. The step length and
 # the lift are [leg] step_length and foot_lift; the planned speed of a joint is [posture] joint_speed_fraction.

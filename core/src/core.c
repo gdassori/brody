@@ -699,6 +699,14 @@ static void foot_no_floor_rule(brody_core *c, float dt, const brody_core_in *in)
     }
 }
 
+/* What the legs feel, for the reflexes of the gait (gait.h, "The legs on uneven ground"): the touch of the feet, if the
+ * sample is recent. Without it the gait is what it was. */
+static void feel_feed(brody_core *c, const brody_core_in *in)
+{
+    int fresh = in && (in->senses.have & BRODY_CORE_SENSE_FEET) && in->senses.feet_age_s <= BRODY_BALANCE_FEET_STALE_TIME_S;
+    brody_gait_feel(&c->gait, fresh, fresh ? in->senses.touch : NULL, fresh ? in->senses.trusted : NULL);
+}
+
 static float clampf(float x, float lo, float hi)
 {
     return x < lo ? lo : (x > hi ? hi : x);
@@ -765,6 +773,7 @@ void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_cor
 
     tipped_rule(c, dt, in);
     foot_no_floor_rule(c, dt, in);
+    feel_feed(c, in);
 
     switch (c->state) {
     case BRODY_STATE_REST:
@@ -846,9 +855,13 @@ void brody_core_step(brody_core *c, float dt, const brody_core_in *in, brody_cor
     case BRODY_STATE_WALKING: {
         pose_step(c, dt);
         int settled = gait_feet(c, dt, feet);
+        int alarm_leg, alarm = brody_gait_alarm(&c->gait, &alarm_leg);
         hold_pose_goals(c, feet);
         moving = 1;
-        if (settled) {
+        if (alarm) {   /* a foot met something it could not get over, or found no floor: the walk stops (D14 points 3 and 4) */
+            report_leg(c, BRODY_REPORT_EDGE, alarm_leg);
+            quick_stop(c);
+        } else if (settled) {
             if (c->pending_sit) {
                 begin_sit(c);
             } else {

@@ -455,7 +455,7 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "f5d81f6758ca75040b175a9302a03b924596e3ea62419b10d30ace2e28738cf6",
+  "params_sha256": "05bff1be8200700a626f49aa0eb3d3d73aa4a1c728d142bff7c2e5f849b7afe3",
   "posture": {
     "belly_clearance_min": 10.0,
     "engage_time_min": 0.2,
@@ -469,6 +469,22 @@
     "rise_time": 2.0,
     "stuck_foot_clearance": 15.0,
     "stuck_foot_lift": 3.0
+  },
+  "reflex": {
+    "depth_dead": 2.0,
+    "feel_above": 25.0,
+    "feel_below": 25.0,
+    "feel_speed": 90.0,
+    "feel_xy_end": 1.0,
+    "height_time": 0.7,
+    "retry_lift": 12.0,
+    "retry_max": 3,
+    "seek_after": 0.04,
+    "seek_max": 6.0,
+    "seek_speed": 40.0,
+    "touch_gap": 1.3,
+    "touchdown": 1,
+    "untrusted_speed": 0.5
   },
   "servo": {
     "ambient_temperature": 25.0,

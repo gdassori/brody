@@ -109,6 +109,22 @@ enum { BRODY_BUS_A, BRODY_BUS_B };
 #define BRODY_BALANCE_LEVEL_MAX_RAD 0.261799388f
 #define BRODY_BALANCE_FOOT_NO_FLOOR_TIME_S 0.3f
 
+/* The reflexes of the legs on uneven ground (see [reflex]): millimetres, seconds, mm/s, counts. TOUCHDOWN is 1 or 0. */
+#define BRODY_REFLEX_TOUCHDOWN 1
+#define BRODY_REFLEX_FEEL_ABOVE_MM 25.0f
+#define BRODY_REFLEX_FEEL_BELOW_MM 25.0f
+#define BRODY_REFLEX_FEEL_SPEED_MM_S 90.0f
+#define BRODY_REFLEX_TOUCH_GAP_MM 1.3f
+#define BRODY_REFLEX_HEIGHT_TIME_S 0.7f
+#define BRODY_REFLEX_DEPTH_DEAD_MM 2.0f
+#define BRODY_REFLEX_SEEK_AFTER_S 0.04f
+#define BRODY_REFLEX_SEEK_SPEED_MM_S 40.0f
+#define BRODY_REFLEX_SEEK_MAX_MM 6.0f
+#define BRODY_REFLEX_FEEL_XY_END 1.0f
+#define BRODY_REFLEX_RETRY_LIFT_MM 12.0f
+#define BRODY_REFLEX_UNTRUSTED_SPEED 0.5f
+#define BRODY_REFLEX_RETRY_MAX 3
+
 /* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */
 #define BRODY_MASS_BODY_G 960.0f
 #define BRODY_MASS_HEAD_G 300.0f

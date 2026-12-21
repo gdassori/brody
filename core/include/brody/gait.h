@@ -1,6 +1,8 @@
 #ifndef BRODY_GAIT_H
 #define BRODY_GAIT_H
 
+#include <stdint.h>
+
 #include "brody/kin.h"
 #include "brody/params.h"
 
@@ -50,11 +52,26 @@ typedef struct {
     float phase;                       /* cycle clock, 0 to 1 */
     int walking;                       /* a cycle of steps is running */
     int returning;                     /* a cycle of steps back to the neutral places is running */
-    int leg_state[BRODY_LEG_COUNT];    /* 0 stance, 1 swing, 2 straight down (quick stop) */
+    int leg_state[BRODY_LEG_COUNT];    /* 0 stance, 1 swing, 2 straight down (quick stop), 3 down by feel, 4 back to known ground */
     float leg_t[BRODY_LEG_COUNT];      /* seconds since the swing started */
     float leg_z0[BRODY_LEG_COUNT];     /* height at the start of a quick landing */
     float tgt[BRODY_LEG_COUNT][2];     /* where a foot in the air will land (moves with the body frame) */
     int tgt_set[BRODY_LEG_COUNT];
+
+    /* The reflexes of the legs (see "The legs on uneven ground" below). */
+    int feel_on;                       /* the feet were sampled recently: set by brody_gait_feel */
+    uint8_t touch[BRODY_LEG_COUNT];    /* the touch of each foot, from the same call */
+    uint8_t trusted[BRODY_LEG_COUNT];  /* 1: from the pressure of the foot, 0: from the load of its servos */
+    float air_t[BRODY_LEG_COUNT];      /* seconds since the foot left the floor (or was lifted higher): the touch counts after a delay */
+    float home[BRODY_LEG_COUNT][3];    /* where the swing began (x and y move with the body frame, z is the depth of the last stance): ground that is known */
+    float lift_extra[BRODY_LEG_COUNT]; /* mm added to the lift of this step by the tries so far */
+    int retries[BRODY_LEG_COUNT];      /* tries of this step */
+    float back_from[BRODY_LEG_COUNT][3];   /* where a foot that found nothing began its way back */
+    float hoff;                        /* mm: the mean depth of the feet that carry, followed slowly; the feet are written this much lower (the body is that much higher) */
+    float seek_t[BRODY_LEG_COUNT];     /* seconds that a foot in stance (trusted sensor) has not touched */
+    float seek_depth[BRODY_LEG_COUNT]; /* mm that it was lowered in this stance to touch again */
+    int stopping;                      /* a quick stop is running: a foot that is still going down by feel is waited for */
+    int alarm, alarm_leg;              /* what the legs found (BRODY_GAIT_ALARM_*), until it is taken */
 } brody_gait;
 
 /* Feet at the neutral places, all on the floor, at rest; the default gait is the tetrapod. */
@@ -80,6 +97,35 @@ void brody_gait_quick_stop(brody_gait *g);
 /* Continue a quick landing while the body stands (call it every period; it writes the feet).
  * Returns 1 while a foot is still coming down. */
 int brody_gait_land(brody_gait *g, float dt, brody_vec3 feet[BRODY_LEG_COUNT]);
+
+/* The legs on uneven ground (design D14, points 1, 3 and 4; the numbers are [reflex] of the parameter file).
+ *
+ * The caller says, every period and before brody_gait_step, what the feet feel (brody_gait_feel). With `on` false (no recent
+ * sample of the feet) or [reflex] touchdown 0, every foot goes down to the depth of its stance and the gait is what it was.
+ * Otherwise:
+ *   1. Touchdown by feel. A foot that goes down at the end of its swing is slowed to the feel speed once it is within
+ *      FEEL_ABOVE of the depth where the gait expects the floor (the depth of its last stance), and goes on below that depth until its
+ *      touch says it is on something, within FEEL_BELOW. The stance that follows keeps the depth found (p[leg][2] is no longer
+ *      zero on uneven ground), less the touch gap. A foot that touches goes into
+ *      stance at once. The lateral movement of the swing is done at FEEL_XY_END of it.
+ *   2. A foot that touches during the forward part of its swing (the rising half, or above FEEL_ABOVE) meets something: it rises by
+ *      RETRY_LIFT more and the step goes on from there; after RETRY_MAX tries the alarm BRODY_GAIT_ALARM_OBSTACLE is raised
+ *      (the caller stops the walk; the foot lands where it is).
+ *   3. A foot that goes down FEEL_BELOW without a touch raises BRODY_GAIT_ALARM_NO_FLOOR and goes back to where its swing began,
+ *      ground that it knows (the caller stops the walk).
+ * A foot in stance whose sensor is trusted and that does not touch for SEEK_AFTER (the body rests on the deepest feet) is
+ * lowered, at SEEK_SPEED and by SEEK_MAX at most, until it touches again.
+ * The feet are written relative to the mean depth of those that carry, which the body follows slowly (HEIGHT_TIME): the body keeps
+ * its height over the ground under its feet. On flat ground, and with no feel, it is zero.
+ * The touch of a foot is not used in the first part of its swing, while the sensor still says what the floor said. */
+#define BRODY_GAIT_ALARM_NONE 0
+#define BRODY_GAIT_ALARM_OBSTACLE 1
+#define BRODY_GAIT_ALARM_NO_FLOOR 2
+
+void brody_gait_feel(brody_gait *g, int on, const uint8_t touch[BRODY_LEG_COUNT], const uint8_t trusted[BRODY_LEG_COUNT]);
+
+/* The alarm that the legs raised since the last call (BRODY_GAIT_ALARM_*, with the leg in `leg` if not null), and clears it. */
+int brody_gait_alarm(brody_gait *g, int *leg);
 
 /* The feet that are on the floor now: bit `leg` set (bit 0 is L1, as in brody_legs[]). A foot is on
  * the floor from the end of its swing (or landing) to the start of the next. */

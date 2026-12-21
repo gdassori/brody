@@ -11,7 +11,12 @@
 #define FREEZE_U 0.7f          /* from this progress of a swing on, the place of landing no longer changes */
 #define NEUTRAL_TOL_MM 0.05f   /* a foot this near its neutral place is there (and is put there exactly) */
 
-enum { ST_STANCE = 0, ST_SWING = 1, ST_LANDING = 2 };
+#define TOUCH_MASK_S BRODY_FEET_ZERO_DELAY_S   /* the touch of a foot that has just left the floor is not the floor's: it is used after the zero of the sensor is taken again */
+#define BACK_TIME_FACTOR 1.2f  /* the way back of a foot that found nothing takes this many swings' time */
+#define BACK_UP 0.35f          /* of it the foot rises, then (to 0.75) it goes over, then it comes down */
+#define BACK_DOWN 0.75f
+
+enum { ST_STANCE = 0, ST_SWING = 1, ST_LANDING = 2, ST_FEEL = 3, ST_BACK = 4 };
 
 float brody_gait_cycle_s(brody_gait_kind kind)
 {
@@ -136,7 +141,7 @@ static int off_neutral(const brody_gait *g, int leg)
 {
     float nx, ny;
     neutral(leg, &nx, &ny);
-    return hypotf(g->p[leg][0] - nx, g->p[leg][1] - ny) > NEUTRAL_TOL_MM || g->p[leg][2] != 0.0f;
+    return hypotf(g->p[leg][0] - nx, g->p[leg][1] - ny) > NEUTRAL_TOL_MM;   /* the depth of the stance is what the foot found */
 }
 
 int brody_gait_at_neutral(const brody_gait *g)
@@ -171,7 +176,7 @@ static void write_feet(const brody_gait *g, brody_vec3 feet[BRODY_LEG_COUNT])
     for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
         feet[leg].x = g->p[leg][0];
         feet[leg].y = g->p[leg][1];
-        feet[leg].z = g->p[leg][2];
+        feet[leg].z = g->p[leg][2] - g->hoff;
     }
 }
 
@@ -192,15 +197,74 @@ static float ease(float u, float ramp)
     return k * (0.5f * ramp + (u - ramp));
 }
 
-/* The height of a foot in a swing of progress u: the bell sin^2, up to the lift and down again. */
-static float lift_of(float u)
+static int feel_active(const brody_gait *g)
 {
-    float sn = sinf(PI_F * u);
-    return BRODY_FOOT_LIFT_MM * sn * sn;
+    return BRODY_REFLEX_TOUCHDOWN && g->feel_on;
+}
+
+static int touched(const brody_gait *g, int leg)
+{
+    return g->touch[leg] && g->air_t[leg] >= TOUCH_MASK_S;
+}
+
+/* How fast a foot goes down while it feels: slower when its touch is the load of its servos. */
+static float feel_speed(const brody_gait *g, int leg)
+{
+    return BRODY_REFLEX_FEEL_SPEED_MM_S * (g->trusted[leg] ? 1.0f : BRODY_REFLEX_UNTRUSTED_SPEED);
+}
+
+static void raise_alarm(brody_gait *g, int kind, int leg)
+{
+    if (g->alarm == BRODY_GAIT_ALARM_NONE) {
+        g->alarm = kind;
+        g->alarm_leg = leg;
+    }
+}
+
+/* The foot is on something and its command is at the height z: the stance begins there, the touch gap lower (the foot is about
+ * that far above the floor when its touch turns on); or at the mean depth of the feet that carry, if it is that near. */
+static void found(brody_gait *g, int leg, float z)
+{
+    float zf = z - BRODY_REFLEX_TOUCH_GAP_MM, sum = 0.0f;
+    int n = 0;
+    for (int k = 0; k < BRODY_LEG_COUNT; k++) {
+        if (k != leg && g->leg_state[k] == ST_STANCE) {
+            sum += g->p[k][2];
+            n++;
+        }
+    }
+    if (n >= 2 && fabsf(zf - sum / (float)n) <= BRODY_REFLEX_DEPTH_DEAD_MM)
+        zf = sum / (float)n;   /* no more than the noise of the touch from the others */
+    g->p[leg][2] = zf;
+    g->seek_t[leg] = 0.0f;
+    g->seek_depth[leg] = 0.0f;
+    g->leg_state[leg] = ST_STANCE;
+    g->leg_t[leg] = 0.0f;
+    g->retries[leg] = 0;
+    g->lift_extra[leg] = 0.0f;
+}
+
+void brody_gait_feel(brody_gait *g, int on, const uint8_t touch[BRODY_LEG_COUNT], const uint8_t trusted[BRODY_LEG_COUNT])
+{
+    g->feel_on = on && touch && trusted;
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+        g->touch[leg] = g->feel_on && touch[leg] ? 1 : 0;
+        g->trusted[leg] = g->feel_on && trusted[leg] ? 1 : 0;
+    }
+}
+
+int brody_gait_alarm(brody_gait *g, int *leg)
+{
+    int kind = g->alarm;
+    if (leg)
+        *leg = kind ? g->alarm_leg : -1;
+    g->alarm = BRODY_GAIT_ALARM_NONE;
+    return kind;
 }
 
 void brody_gait_quick_stop(brody_gait *g)
 {
+    g->stopping = 1;
     g->applied = g->ahead = (brody_twist){ 0.0f, 0.0f, 0.0f };
     g->walking = g->returning = 0;
     for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
@@ -208,26 +272,119 @@ void brody_gait_quick_stop(brody_gait *g)
             g->leg_state[leg] = ST_LANDING;
             g->leg_t[leg] = 0.0f;
             g->leg_z0[leg] = g->p[leg][2];
+            g->retries[leg] = 0;
+            g->lift_extra[leg] = 0.0f;
         }
     }
 }
 
-int brody_gait_land(brody_gait *g, float dt, brody_vec3 feet[BRODY_LEG_COUNT])
+/* The body takes the mean depth of the feet that carry, with the time of the parameter. */
+static void track_height(brody_gait *g, float dt)
 {
-    int coming = 0;
+    float sum = 0.0f;
+    int n = 0;
     for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
-        if (g->leg_state[leg] != ST_LANDING)
-            continue;
-        g->leg_t[leg] += dt;
-        float u = g->leg_t[leg] / BRODY_GAIT_QUICK_STOP_TIME_S;
-        if (u >= 1.0f) {
-            g->p[leg][2] = 0.0f;
-            g->leg_state[leg] = ST_STANCE;
-        } else {
-            g->p[leg][2] = g->leg_z0[leg] * (1.0f - ease(u, RAMP_Z));
-            coming = 1;
+        if (g->leg_state[leg] == ST_STANCE) {
+            sum += g->p[leg][2];
+            n++;
         }
     }
+    if (n > 0 && dt > 0.0f)
+        g->hoff += (sum / (float)n - g->hoff) * (1.0f - expf(-dt / BRODY_REFLEX_HEIGHT_TIME_S));
+}
+
+/* A foot that goes down by feel, goes back to ground it knows, or lands straight down. */
+int brody_gait_land(brody_gait *g, float dt, brody_vec3 feet[BRODY_LEG_COUNT])
+{
+    int coming = 0, open = 0;
+    const int fe = feel_active(g);
+    for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
+        const int st = g->leg_state[leg];
+        if (st == ST_STANCE) {
+            if (fe && g->trusted[leg] && !g->touch[leg]) {
+                g->seek_t[leg] += dt;
+                if (g->seek_t[leg] >= BRODY_REFLEX_SEEK_AFTER_S && g->seek_depth[leg] < BRODY_REFLEX_SEEK_MAX_MM) {
+                    float d = BRODY_REFLEX_SEEK_SPEED_MM_S * dt;
+                    g->p[leg][2] -= d;
+                    g->seek_depth[leg] += d;
+                }
+            } else {
+                g->seek_t[leg] = 0.0f;
+            }
+            continue;
+        }
+        if (st == ST_SWING)
+            continue;
+        const float z0 = g->home[leg][2], v = feel_speed(g, leg);
+        g->air_t[leg] += dt;
+        if (st == ST_LANDING) {
+            if (fe && touched(g, leg)) {
+                found(g, leg, g->p[leg][2]);
+                continue;
+            }
+            g->leg_t[leg] += dt;
+            float u = g->leg_t[leg] / BRODY_GAIT_QUICK_STOP_TIME_S;
+            if (u >= 1.0f) {
+                g->p[leg][2] = z0;
+                g->leg_state[leg] = ST_STANCE;
+            } else {
+                g->p[leg][2] = z0 + (g->leg_z0[leg] - z0) * (1.0f - ease(u, RAMP_Z));
+                coming = 1;
+            }
+        } else if (st == ST_FEEL) {
+            if (!fe) {   /* the feet are not felt: the foot goes to the depth where the gait expects the floor and stands */
+                float d = z0 - g->p[leg][2];
+                if (fabsf(d) <= v * dt) {
+                    g->p[leg][2] = z0;
+                    g->leg_state[leg] = ST_STANCE;
+                } else {
+                    g->p[leg][2] += d > 0.0f ? v * dt : -v * dt;
+                }
+            } else if (touched(g, leg)) {
+                found(g, leg, g->p[leg][2]);
+            } else {
+                g->p[leg][2] -= v * dt;
+                if (g->p[leg][2] < z0 - BRODY_REFLEX_FEEL_BELOW_MM) {
+                    raise_alarm(g, BRODY_GAIT_ALARM_NO_FLOOR, leg);
+                    g->back_from[leg][0] = g->p[leg][0];
+                    g->back_from[leg][1] = g->p[leg][1];
+                    g->back_from[leg][2] = g->p[leg][2];
+                    g->leg_state[leg] = ST_BACK;
+                    g->leg_t[leg] = 0.0f;
+                }
+            }
+            if (g->stopping && g->leg_state[leg] == ST_FEEL)
+                coming = 1;
+        } else {   /* ST_BACK: up, over to where the swing began, down onto ground that is known */
+            g->leg_t[leg] += dt;
+            float u = g->leg_t[leg] / (BACK_TIME_FACTOR * brody_gait_swing_s(g->kind));
+            const float *a = g->back_from[leg], *h = g->home[leg];
+            float top = h[2] + BRODY_FOOT_LIFT_MM;
+            if (u >= 1.0f) {
+                g->p[leg][0] = h[0];
+                g->p[leg][1] = h[1];
+                g->p[leg][2] = h[2];
+                g->leg_state[leg] = ST_STANCE;
+                g->leg_t[leg] = 0.0f;
+            } else {
+                float w = u < BACK_UP ? 0.0f : (u < BACK_DOWN ? ease((u - BACK_UP) / (BACK_DOWN - BACK_UP), 0.5f) : 1.0f);
+                g->p[leg][0] = a[0] + (h[0] - a[0]) * w;
+                g->p[leg][1] = a[1] + (h[1] - a[1]) * w;
+                if (u < BACK_UP)
+                    g->p[leg][2] = a[2] + (top - a[2]) * ease(u / BACK_UP, 0.5f);
+                else if (u < BACK_DOWN)
+                    g->p[leg][2] = top;
+                else
+                    g->p[leg][2] = top + (h[2] - top) * ease((u - BACK_DOWN) / (1.0f - BACK_DOWN), 0.5f);
+                coming = 1;
+            }
+        }
+        if (g->leg_state[leg] != ST_STANCE)
+            open = 1;
+    }
+    if (!open)
+        g->stopping = 0;
+    track_height(g, dt);
     write_feet(g, feet);
     return coming;
 }
@@ -286,7 +443,7 @@ int brody_gait_step(brody_gait *g, float dt, const brody_twist *cmd_in, brody_ve
 
     int swinging = 0;
     for (int leg = 0; leg < BRODY_LEG_COUNT; leg++)
-        swinging |= g->leg_state[leg] == ST_SWING;
+        swinging |= g->leg_state[leg] == ST_SWING || g->leg_state[leg] == ST_FEEL;
 
     if (!g->walking && !g->returning && !swinging && twist_is_zero(&g->applied)) {
         if (brody_gait_at_neutral(g)) {
@@ -341,6 +498,14 @@ int brody_gait_step(brody_gait *g, float dt, const brody_twist *cmd_in, brody_ve
                 g->leg_state[leg] = ST_SWING;
                 g->leg_t[leg] = 0.0f;
                 g->tgt_set[leg] = 0;
+                g->air_t[leg] = 0.0f;
+                g->seek_t[leg] = g->seek_depth[leg] = 0.0f;
+                g->retries[leg] = 0;
+                g->lift_extra[leg] = 0.0f;
+                g->stopping = 0;
+                g->home[leg][0] = g->p[leg][0];
+                g->home[leg][1] = g->p[leg][1];
+                g->home[leg][2] = g->p[leg][2];
             }
         }
         g->phase = nw;
@@ -360,14 +525,46 @@ int brody_gait_step(brody_gait *g, float dt, const brody_twist *cmd_in, brody_ve
             y = g->tgt[leg][1] - dy;
             g->tgt[leg][0] = c * x + s * y;
             g->tgt[leg][1] = -s * x + c * y;
+            x = g->home[leg][0] - dx;
+            y = g->home[leg][1] - dy;
+            g->home[leg][0] = c * x + s * y;
+            g->home[leg][1] = -s * x + c * y;
         }
     }
 
     /* the feet in the air: a step of the profile, towards the place where the stance will be centred */
+    const int fe = feel_active(g);
     for (int leg = 0; leg < BRODY_LEG_COUNT; leg++) {
         if (g->leg_state[leg] != ST_SWING)
             continue;
         float t0 = g->leg_t[leg], t1 = t0 + dt;
+        const float z0 = g->home[leg][2], zc = g->p[leg][2], v = feel_speed(g, leg);
+        g->air_t[leg] += dt;
+        if (fe && touched(g, leg)) {
+            float up = zc - z0;
+            if (t0 > 0.5f * T && up <= BRODY_REFLEX_FEEL_ABOVE_MM) {   /* going down, within reach: the floor */
+                found(g, leg, zc);
+                continue;
+            }
+            if (g->trusted[leg]) {   /* rising, or higher than the floor can be: something is in the way */
+                if (g->retries[leg] >= BRODY_REFLEX_RETRY_MAX) {
+                    raise_alarm(g, BRODY_GAIT_ALARM_OBSTACLE, leg);
+                } else {
+                    g->retries[leg]++;
+                    g->lift_extra[leg] += BRODY_REFLEX_RETRY_LIFT_MM;
+                    g->air_t[leg] = 0.0f;
+                }
+            }
+        }
+        const float lift = BRODY_FOOT_LIFT_MM + g->lift_extra[leg];
+        if (g->lift_extra[leg] > 0.0f && t0 < 0.5f * T) {   /* a try: straight up to the higher step, then on */
+            float sn = sinf(PI_F * t0 / T);
+            float zt = z0 + lift * sn * sn;
+            if (zc < zt - 0.5f) {
+                g->p[leg][2] = fminf(zt, zc + lift * PI_F / T * dt);
+                continue;
+            }
+        }
         int last = t1 >= T - 1e-6f;
         float rem = last ? 0.0f : T - t1;
         float tau = rem + 0.5f * stance_s(kind);
@@ -381,18 +578,35 @@ int brody_gait_step(brody_gait *g, float dt, const brody_twist *cmd_in, brody_ve
             g->tgt_set[leg] = 1;
         }
         float lx = g->tgt[leg][0], ly = g->tgt[leg][1];
-        if (last) {
+        /* with the feet felt, the movement over the floor is done earlier and the end of the swing is only down */
+        const float Txy = fe ? BRODY_REFLEX_FEEL_XY_END * T : T;
+        if (t1 >= Txy - 1e-6f) {
             g->p[leg][0] = lx;
             g->p[leg][1] = ly;
-            g->p[leg][2] = 0.0f;
-            g->leg_state[leg] = ST_STANCE;
-            g->leg_t[leg] = 0.0f;
         } else {
-            float s0 = ease(t0 / T, RAMP), s1 = ease(t1 / T, RAMP);
+            float s0 = ease(t0 / Txy, RAMP), s1 = ease(t1 / Txy, RAMP);
             float f = (s1 - s0) / (1.0f - s0);
             g->p[leg][0] += f * (lx - g->p[leg][0]);
             g->p[leg][1] += f * (ly - g->p[leg][1]);
-            g->p[leg][2] = lift_of(t1 / T);
+        }
+        float zb = z0, sn = sinf(PI_F * fminf(t1 / T, 1.0f));
+        zb += lift * sn * sn;
+        if (fe && t1 > 0.5f * T && zb - z0 <= BRODY_REFLEX_FEEL_ABOVE_MM)
+            zb = fmaxf(zb, zc - v * dt);   /* the last part goes down no faster than the feel speed */
+        if (last) {
+            if (fe) {
+                g->p[leg][2] = fmaxf(zb, zc - v * dt);
+                g->leg_state[leg] = ST_FEEL;
+                g->leg_t[leg] = 0.0f;
+            } else {
+                g->p[leg][2] = z0;
+                g->leg_state[leg] = ST_STANCE;
+                g->leg_t[leg] = 0.0f;
+                g->retries[leg] = 0;
+                g->lift_extra[leg] = 0.0f;
+            }
+        } else {
+            g->p[leg][2] = zb;
             g->leg_t[leg] = t1;
         }
     }

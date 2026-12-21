@@ -145,6 +145,17 @@ def validate(p):
         raise ParamError("balance.tipped_clear_limit: must be below balance.tipped_limit")
     if not p["balance"]["level_deadband"] < p["balance"]["level_tolerance"]:
         raise ParamError("balance.level_deadband: must be below balance.level_tolerance")
+    for k in ("feel_above", "feel_below", "feel_speed", "touch_gap", "height_time", "depth_dead", "seek_after", "seek_speed", "seek_max", "retry_lift", "untrusted_speed"):
+        _num(p, ("reflex", k), positive=True)
+    if not 0 < _num(p, ("reflex", "feel_xy_end")) <= 1:
+        raise ParamError("reflex.feel_xy_end: must be in (0, 1], found %s" % p["reflex"]["feel_xy_end"])
+    if not p["reflex"]["untrusted_speed"] <= 1:
+        raise ParamError("reflex.untrusted_speed: must be at most 1, found %s" % p["reflex"]["untrusted_speed"])
+    for k in ("touchdown", "retry_max"):
+        if _num(p, ("reflex", k), nonneg=True) != int(p["reflex"][k]):
+            raise ParamError("reflex.%s: must be a whole number, found %s" % (k, p["reflex"][k]))
+    if p["reflex"]["touchdown"] not in (0, 1):
+        raise ParamError("reflex.touchdown: must be 0 or 1, found %s" % p["reflex"]["touchdown"])
     for k in ("body", "coxa", "femur", "tibia"):
         _num(p, ("mass", k), positive=True)
     _num(p, ("head", "mass"), positive=True)
@@ -295,6 +306,14 @@ def header(p, legs):
                        ("level_gain", "LEVEL_GAIN_PER_S", "f"), ("level_rate", "LEVEL_RATE_RAD_S", "r"),
                        ("level_max", "LEVEL_MAX_RAD", "r"), ("foot_no_floor_time", "FOOT_NO_FLOOR_TIME_S", "f")):
         w("#define BRODY_BALANCE_%s %s" % (n, f(p["balance"][k]) if kind == "f" else rad(p["balance"][k])))
+    w("")
+    w("/* The reflexes of the legs on uneven ground (see [reflex]): millimetres, seconds, mm/s, counts. TOUCHDOWN is 1 or 0. */")
+    w("#define BRODY_REFLEX_TOUCHDOWN %d" % int(p["reflex"]["touchdown"]))
+    for k, n in (("feel_above", "FEEL_ABOVE_MM"), ("feel_below", "FEEL_BELOW_MM"), ("feel_speed", "FEEL_SPEED_MM_S"),
+                 ("touch_gap", "TOUCH_GAP_MM"), ("height_time", "HEIGHT_TIME_S"), ("depth_dead", "DEPTH_DEAD_MM"), ("seek_after", "SEEK_AFTER_S"), ("seek_speed", "SEEK_SPEED_MM_S"), ("seek_max", "SEEK_MAX_MM"), ("feel_xy_end", "FEEL_XY_END"), ("retry_lift", "RETRY_LIFT_MM"),
+                 ("untrusted_speed", "UNTRUSTED_SPEED")):
+        w("#define BRODY_REFLEX_%s %s" % (n, f(p["reflex"][k])))
+    w("#define BRODY_REFLEX_RETRY_MAX %d" % int(p["reflex"]["retry_max"]))
     w("")
     w("/* Masses of the rigid parts, grams. The body is without the head, which is at x forward of the centre. */")
     w("#define BRODY_MASS_BODY_G %s" % f(p["mass"]["body"]))
