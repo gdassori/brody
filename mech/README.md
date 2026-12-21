@@ -93,31 +93,34 @@ The mass in the report is the volume times 1.27 g/cm3 times 0.5, the share of th
 
 ## Changing a dimension
 
-Edit `dims.toml` (or `params/robot.toml` for a length: the generated files of the other parts of the repository are made by `make params`), run `make mech` and commit `mech/report.json` and `docs/img/leg-cad.svg`; `make check` tells if you forgot. The check (`check.py`) fails on a part that is not one closed solid, does not fit 180 x 180 x 180 mm, whose axis distance differs from the parameter file by more than 0.05 mm, whose servo does not fit its pocket, that cuts into another part at the standing pose, the rest pose or the corners and the middles of the edges of the travel (coxa at 0), or whose foot does not hold one of the three bulbs; it also tests the hose and the cables.
+Edit `dims.toml` (or `params/robot.toml` for a length: the generated files of the other parts of the repository are made by `make params`), run `make mech` and commit `mech/report.json` and `docs/img/leg-cad.svg`; `make check` tells if you forgot. The check (`check.py`) fails on a part that is not one closed solid, does not fit 180 x 180 x 180 mm, whose axis distance differs from the parameter file by more than 0.05 mm, whose servo does not fit its pocket, that cuts into another part at the standing pose, the rest pose or the corners and the middles of the edges of the travel (coxa at 0), whose foot does not hold one of the three bulbs, or whose foot point is off the plane by more than 0.1 mm; it also tests the hose, the cables, that the leg is at most `print.leg_width_max` wide and no more than `print.leg_symmetry_max` asymmetric at the standing and the rest pose, and that each joint has material on both sides of its servo (the docstring at the top of `check.py` lists every check). The travel table (finding F13, `report.json`'s `travel_table`) is informational only, printed as notes; it never fails the check.
 
-## Task 3.5 (leg v2, in progress): narrow and symmetric about the leg's plane
+## Task 3.5 (leg v2): narrow and symmetric about the leg's plane
 
-Stages 1 and 2 are done; the rest of this section, and the full rewrite of the stack description and screw
-table above (still v1), is stage 6's. The v1 leg above was about 79 mm across the joint axes, all on one side
-of the plane that holds the coxa axis and the foot; eight such legs do not fit round a 256 mm bed. In v2 the
-plane of the leg (y = 0 here) passes through the middle of the femur servo and of the tibia servo, and every
-joint is held on both sides: the horn on one side of the servo, the idler stub on its back turning in a hole of
-the link on the other side. Both servos have the horn on the -y side, the idler stub on +y (the opposite of
-v1's femur servo, which had the horn also on -y but no stub-side support).
+The v1 leg above was about 79 mm across the joint axes, all on one side of the plane that holds the coxa axis
+and the foot; eight such legs do not fit round a 256 mm bed. In v2 the plane of the leg (y = 0 here) passes
+through the middle of the femur servo and of the tibia servo, and every joint is held on both sides: the horn
+on one side of the servo, the idler stub on its back turning in a hole of the link on the other side. Both
+servos have the horn on the -y side, the idler stub on +y (the opposite of v1's femur servo, which had the horn
+also on -y but no stub-side support).
 
 - **Width**: `femur_link`'s two outer arms set it, 61.6 mm total (arm A to -30.8, arm B to +30.8 about y = 0,
-  exactly symmetric since both arms use the same wall thickness, `print.wall` = 3 mm) — under the 62 mm target.
+  exactly symmetric since both arms use the same wall thickness, `print.wall` = 3 mm) — under the 62 mm limit
+  (`dims.toml` `print.leg_width_max`), checked at the standing and the rest pose (coxa 0), over the printed
+  parts, the servos, the horns and the bulb. The leg reaches equally on both sides of its own plane (+y 30.8 mm,
+  -y 30.8 mm at both poses, a difference of 0.0 against the 4 mm limit, `print.leg_symmetry_max`).
 - **Parts**: `coxa_bracket` and `femur_link` are now each an inner holder (a pocket round the servo, open top,
   closed by a lid) *plus* (femur_link only) the outer arms of the joint below; `tibia` is a fork of two outer
-  arms (on the femur... no, the tibia servo's horn and stub) that merge, in a stepped taper, into the single
-  strut that carries the hose, the lap and the foot, unchanged from v1 in that region. A new small part,
-  `stub_cap`, carries the idler stub through the hole of an outer arm B (same part at both joints, printed
-  twice); it is not yet drawn in `leg-cad.svg` or listed by name in `report.json`'s parts (it is counted and
-  collision-checked, just not named there — a gap for stage 6).
+  arms (on the tibia servo's horn and stub) that merge, in a stepped taper, into the single strut that carries
+  the hose, the lap and the foot, unchanged from v1 in that region. A small part, `stub_cap`, carries the idler
+  stub through the hole of an outer arm B (the same part at both joints, printed twice — once at the hip, in
+  `femur_link`'s arm B, once at the knee, in `tibia`'s arm B); it is now drawn in `leg-cad.svg` (both copies) and
+  its mass is listed under both the `femur` and the `tibia` joint of `report.json`'s `leg_mass.by_joint` (the
+  knee's copy as `stub_cap_tibia`, the same shape, not exported or counted as a part of its own).
 - **The tibia servo is turned** on its side (its housing's long axis along +z, not +x, design I) so that it
   clears the strut when the tibia folds; this makes its ring (the knee's inner holder, in `femur_link`) taller
   than the hip's own arms. The femur servo is not turned (not needed there).
-- **Assembly order**: (1) coxa_bracket onto the coxa horn, as v1; the femur servo drops into its holder (closed
+- **Assembly order**: (1) `coxa_bracket` onto the coxa horn, as v1; the femur servo drops into its holder (closed
   with `cover_femur`); (2) `femur_link` (one rigid fork) slides on from +x over the bracket and the femur servo,
   the arms outside it; the horn screws are done through arm A, `stub_cap` is screwed in through arm B; the
   tibia servo then drops into the ring from above and is closed with `cover_tibia`; (3) `tibia` is fitted onto
@@ -131,14 +134,35 @@ v1's femur servo, which had the horn also on -y but no stub-side support).
   reports these as notes (not failures) at the travel corners and edges, the way the body-keepout corner
   already was; standing and rest are clear. A smaller or differently shaped ring (or cutting the travel, as the
   body keep-out already cuts corner1) is left to whoever picks this up next.
+- **The travel in numbers (finding F13)**: `report.json`'s `travel_table` grids femur and tibia over their
+  limits in `params/robot.toml`, step 15 degrees, coxa 0, and for each pose tests every pair of the leg's
+  printed and bought solids, the bulb and the body keep-out (here the coxa servo and its plate together, not
+  separated) for an overlap or for coming closer than 3 mm — a bounding-box prefilter keeps this inside
+  `leg.py`'s own runtime. A few pairs (`femur_link`/`femur_servo`, `tibia`/`tibia_servo`, the stub caps against
+  their own joint, and the like) are within 3 mm, or touch, at *every* pose: a fixed clearance of the design,
+  not something travel can avoid, so they are reported once, apart (`travel_table.always_close`), and left out
+  of the per-pose table. Of the rest, 15 of the 99 poses on the grid are blocked, all of them at the tibia end
+  of its travel (-150) together with a femur angle away from the middle, where the foot, the bulb or the tibia
+  swing into the coxa bracket, its servo or its cover, or into the body keep-out (the known corner of finding
+  F13, femur -60/tibia -150, is the worst of these); the smallest free tibia angle by femur angle (in
+  `travel_table.by_femur`) runs from about -121 degrees near the middle of the femur's travel to about -136
+  near its ends. The check prints the whole table as notes; it does not fail on a blocked pose (the cut of the
+  travel is for tasks 3.2/3.3 to decide).
+- **Mass**: the leg's printed mass (all parts, both `stub_cap` copies) is 61.9 g, against the 90.6 g that
+  `mech/report.json` gave for v1 (`git show eff125f:mech/report.json`, `leg_mass.total_g`; the task statement's
+  90.6 g agrees) and the 65.0 g estimate of `[mass]`. The femur joint (`femur_link`, `cover_tibia`, its
+  `stub_cap`) is 21.8 g, close to its 25.0 g estimate; the tibia joint (`tibia`, `foot`, `stub_cap_tibia`) is
+  15.5 g, under its 25.0 g estimate; the coxa joint is unchanged from v1 at 24.6 g, over its 15.0 g estimate.
 - Printing orientations and reasoning: `coxa_bracket`, `cover_femur`, `cover_tibia`, `femur_link` print as laid
   out (no rotation; the open tops and the arms' flat faces are already on the bed). `tibia` stands on the end
   of its hubs (the knee side), strut upwards, so the stepped taper's vertical faces are closer to vertical than
-  to a 45-degree overhang; this has not been checked against a slicer and may want a brim or light support at
-  the steps. `stub_cap` prints flange down.
+  to a 45-degree overhang; **this has not been checked against a slicer** and may want a brim or light support
+  at the steps. `stub_cap` prints flange down.
 
 ## Findings
 
-- The corner of the travel femur -60 and tibia -150 cannot be reached: the foot and the bulb go up into the body (the keep-out used here is the coxa servo and a plate 3 mm thick at the height of the underside; task 3.2 decides the real body) and touch the coxa plate. The check reports it and does not count it as a collision of the leg's parts; task 3.3 will have to cut the travel or the body.
-- The printed parts weigh more than the estimate of `[mass]` for the coxa and the femur, and less for the tibia; the totals are in `report.json` (task 3.4 writes them back). The two `stub_cap` copies are not yet in this estimate (a gap, see task 3.5 above).
+- The corner of the travel femur -60 and tibia -150 cannot be reached: the foot and the bulb go up into the body (the keep-out used here is the coxa servo and a plate 3 mm thick at the height of the underside; task 3.2 decides the real body) and touch the coxa plate. The check reports it and does not count it as a collision of the leg's parts; task 3.3 will have to cut the travel or the body. The travel table above (task 3.5) quantifies how much of the travel this, and the leg's own near-the-end clearance issue, block.
+- The printed mass is over the estimate of `[mass]` for the coxa joint (24.6 g against 15.0 g) and under it for the femur and the tibia joints (21.8 against 25.0, 15.5 against 25.0); the leg's total, 61.9 g, is under the 65.0 g estimate and well under the 90.6 g of v1. `report.json`'s `leg_mass.by_joint` has the parts and the differences; task 3.4 is where the estimates of `[mass]` themselves get written back.
 - v1 only: the leg was wide: from the web of the femur link to the tibia plate it was about 79 mm across the axes, wider than the 45 mm between the leg mounts along the body (task 3.3). Task 3.5 (v2) narrows this to 61.6 mm.
+- The outer arms' stepped taper (`femur_link`, `tibia`) has not been checked against a slicer for the overhang at the steps (task 3.5); print a test piece before trusting the orientation chosen above.
+- `docs/campaign/tasks.md`'s finding F12 still quotes the v1 width (about 79 mm); left alone here (out of scope for this task — `docs/campaign` is not touched by task 3.5).
