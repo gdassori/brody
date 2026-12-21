@@ -399,11 +399,15 @@ class World:
     def send(self, kind, **fields):
         """A message from the server now. `kind` is a name ("hello", "stand", "sit", "twist", "pose", "stop").
         Fields: vx_m_s, vy_m_s, wz_rad_s; z_m, roll_rad, pitch_rad, yaw_rad; version."""
+        return self.send_result(kind, **fields) == 0
+
+    def send_result(self, kind, **fields):
+        """Like send, but returns what the link answered: 0 if it took the message, else why not (BRODY_LINK_*)."""
         code = getattr(bl, "MSG_" + kind.upper())
         taken = self.body.push(code, **fields)
         self.timeline.append({"t_us": self.clock.now, "what": "in", "kind": kind, "taken": taken == 0, **fields})
         self.clock.schedule(self.clock.now, self._run_body)
-        return taken == 0
+        return taken
 
     def send_at(self, t_us, kind, **fields):
         self.clock.schedule(int(t_us), lambda: self.send(kind, **fields))

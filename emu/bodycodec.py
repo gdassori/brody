@@ -71,8 +71,15 @@ def decode(text):
         raise Refused(CODE_NAMES[rc] if rc < len(CODE_NAMES) else "unknown", e.field.decode("ascii", "replace"))
     kind = KINDS[m.kind]
     if kind == "hello":
-        return Decoded(kind, {"version": m.version}, h.token.decode("utf-8", "replace"), bool(h.watch))
-    return Decoded(kind, {f: getattr(m, f) for f in _FIELDS.get(kind, ())})
+        return Decoded(kind, fields_of(kind, m), h.token.decode("utf-8", "replace"), bool(h.watch))
+    return Decoded(kind, fields_of(kind, m))
+
+
+def fields_of(kind, m):
+    """The arguments of World.send for a `MsgIn` of this kind name."""
+    if kind == "hello":
+        return {"version": m.version}
+    return {f: getattr(m, f) for f in _FIELDS.get(kind, ())}
 
 
 def encode(msg):

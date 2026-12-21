@@ -83,7 +83,7 @@ static void test_no_session(void)
     brody_msg_in stand = msg(BRODY_MSG_STAND), stop = msg(BRODY_MSG_STOP);
     memset(&s, 0, sizeof s);
     brody_link_init(&k, &m, on_command, &s);
-    EQ(brody_link_push(&k, &stand), -1);   /* no hello yet */
+    EQ(brody_link_push(&k, &stand), BRODY_LINK_NO_SESSION);   /* no hello yet */
     EQ(k.dropped, 1);
     EQ(brody_link_push(&k, &stop), 0);     /* stop is always taken */
     EQ(s.n_cmd, 1);
@@ -127,7 +127,7 @@ static void test_queue_full(void)
     for (i = 0; i < BRODY_LINK_QUEUE; i++) {
         EQ(brody_link_push(&k, &st), 0);
     }
-    EQ(brody_link_push(&k, &st), -1);
+    EQ(brody_link_push(&k, &st), BRODY_LINK_QUEUE_FULL);   /* not the same answer as no session */
     EQ(k.dropped, 1);
     (void)brody_link_run(&k, 0);
     EQ(s.n_cmd, BRODY_LINK_QUEUE);
@@ -220,7 +220,7 @@ static void test_link_watchdog(void)
         lost += s.cmd[i].kind == BRODY_EV_LINK_LOST;
     }
     EQ(lost, 1);                           /* the session is closed: once (the events of both runs are in the log) */
-    EQ(brody_link_push(&k, &st), -1);      /* and needs a new hello */
+    EQ(brody_link_push(&k, &st), BRODY_LINK_NO_SESSION);      /* and needs a new hello */
 }
 
 static void test_messages_out(void)

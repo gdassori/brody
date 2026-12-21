@@ -81,7 +81,7 @@ int brody_link_push(brody_link *k, const brody_msg_in *msg)
     uint64_t now = k->m->now_us(k->m->user);
     int i;
     if (msg == NULL) {
-        return -1;
+        return BRODY_LINK_BAD_MESSAGE;
     }
     if (msg->kind == BRODY_MSG_STOP) {
         /* Never behind the others: the queued twists would only undo it. */
@@ -102,7 +102,7 @@ int brody_link_push(brody_link *k, const brody_msg_in *msg)
             k->last_rx_us = now;
         }
         command(k, BRODY_EV_STOP);
-        return 0;
+        return BRODY_LINK_OK;
     }
     if (msg->kind == BRODY_MSG_HELLO) {
         /* a hello in an open session only shows that the server is there */
@@ -115,18 +115,26 @@ int brody_link_push(brody_link *k, const brody_msg_in *msg)
                 send_state(k);
             }
         }
-        return 0;
+        return BRODY_LINK_OK;
     }
-    if (!k->session || k->count >= BRODY_LINK_QUEUE || msg->kind < BRODY_MSG_STAND || msg->kind > BRODY_MSG_POSE) {
+    if (msg->kind < BRODY_MSG_STAND || msg->kind > BRODY_MSG_POSE) {
         k->dropped++;
-        return -1;
+        return BRODY_LINK_BAD_MESSAGE;
+    }
+    if (!k->session) {
+        k->dropped++;
+        return BRODY_LINK_NO_SESSION;
+    }
+    if (k->count >= BRODY_LINK_QUEUE) {
+        k->dropped++;
+        return BRODY_LINK_QUEUE_FULL;
     }
     i = (k->head + k->count) % BRODY_LINK_QUEUE;
     k->queue[i] = *msg;
     k->arrived_us[i] = now;
     k->count++;
     k->last_rx_us = now;
-    return 0;
+    return BRODY_LINK_OK;
 }
 
 void brody_link_senses(brody_link *k, const brody_senses_status *st)
