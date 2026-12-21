@@ -5,3 +5,7 @@ build/
 .pytest_cache/
 .venv-mech/
 mech/out/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/test_app/sdkconfig
+firmware/test_app/sdkconfig.old

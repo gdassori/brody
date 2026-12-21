@@ -43,3 +43,34 @@ jobs:
           if [ -f build/esp32/report.txt ]; then
             { echo '```'; cat build/esp32/report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  # The firmware (task 5.1): the image for the ESP32-S3, and the tests of core, bus and body on an emulated chip
+  # (Espressif's QEMU). ESP-IDF and QEMU come in the official Docker image, pinned by digest in firmware/Makefile.
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Image of ESP-IDF
+        run: |
+          echo "image=$(make -s -C firmware print-image)" >> "$GITHUB_ENV"
+          docker pull "$(make -s -C firmware print-image)"
+      - name: Build the firmware
+        run: make -C firmware build
+      - name: Build the tests and run them in QEMU
+        run: make -C firmware qemu-test
+      - name: Report in the summary
+        if: always()
+        run: |
+          {
+            echo "### Firmware"
+            echo "ESP-IDF image: \`$image\`"
+            if [ -f firmware/build/brody_firmware.bin ]; then
+              echo "Image: \`brody_firmware.bin\`, $(stat -c %s firmware/build/brody_firmware.bin) bytes"
+            fi
+            if [ -f firmware/test_app/build/summary.md ]; then
+              echo
+              echo "### Tests on the emulated ESP32-S3"
+              cat firmware/test_app/build/summary.md
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

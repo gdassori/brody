@@ -1,0 +1,18 @@
+menu "Brody"
+
+    config BRODY_POWER_GPIO
+        int "GPIO of the servo power switch (the leg hub)"
+        range 0 48
+        default 4
+        help
+            The pin that the body drives to switch the power of the servos: high is on, low is off.
+            Low until the body asks for the power.
+
+    config BRODY_CONTROL_PERIOD_MS
+        int "Period of the control task, milliseconds"
+        range 5 100
+        default 20
+        help
+            The control loop of the body runs at 50 Hz (20 ms); the libraries and their tests assume it.
+
+endmenu

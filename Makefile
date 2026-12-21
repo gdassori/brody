@@ -14,12 +14,13 @@ CHECK_MECH ?= 1
 CHECK_DIRS_BEFORE := core bus body emu tools $(if $(filter 1,$(CHECK_MECH)),mech)
 CHECK_DIRS_AFTER := docs
 
-.PHONY: help check venv pytest params mech clean replay replay-local replay-open
+.PHONY: help check venv pytest params mech firmware clean replay replay-local replay-open
 help:
 	@echo "make check   run every check (ends with: brody: all checks passed)"
 	@echo "make params  regenerate core/include/brody/params.h and emu/model.json from params/robot.toml"
 	@echo "make mech    write the STL and STEP files of one leg (mech/out), mech/report.json and docs/img/leg-cad.svg; own environment .venv-mech"
 	@echo "make esp32  compile core, bus and body for the ESP32-S3 (build/esp32) and report sizes, double arithmetic and stack frames; needs the cross compiler (make esp32-toolchain)"
+	@echo "make firmware  build the firmware image for the ESP32-S3 (firmware/build); with idf.py, else Docker; the tests in QEMU: make -C firmware qemu-test. Not part of make check"
 	@echo "make venv    create .venv with the pinned requirements"
 	@echo "make replay RUN=<n>  download the runs of CI run <n> (the number in https://github.com/gdassori/brody/actions/runs/<n>) and open them in a local site; needs gh, logged in"
 	@echo "make replay-local     the same with the last local runs (build/runs; it runs the scenarios if they are missing), no network"
@@ -41,6 +42,9 @@ params: venv
 
 mech:
 	$(MAKE) --no-print-directory -C mech
+
+firmware:
+	$(MAKE) --no-print-directory -C firmware build
 
 check: venv
 	@set -e; \

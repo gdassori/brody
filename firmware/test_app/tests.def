@@ -1,0 +1,23 @@
+/* The tests that run on the chip: T(library, source file in <library>/test, the name its PASS line begins with).
+ * The files are the ones the PC runs (make check); they are compiled here with main renamed, and not copied.
+ * Left out, with the reason:
+ *   bus/test/bus_fuzz.c    300000 random transactions: ITER is an enum constant of the file, no knob to turn it down
+ *   body/test/codec_fuzz.c 400000 random texts: the same, no knob
+ * Read by CMakeLists.txt, main/runner.c and ../tools/qemu-test.py. */
+T(core, core_smoke, core_smoke)
+T(core, kin_test, ik_roundtrip)
+T(core, posture_test, posture)
+T(core, states_test, states)
+T(core, balance_test, balance)
+T(core, stuck_test, stuck)
+T(core, gait_test, gait)
+T(bus, bus_smoke, bus_smoke)
+T(bus, bus_packets, bus_packets)
+T(bus, bus_answers, bus_answers)
+T(body, body_smoke, body_smoke)
+T(body, codec_test, body_codec)
+T(body, legs_test, body_legs)
+T(body, link_test, body_link)
+T(body, nosense_test, body_nosense)
+T(body, senses_test, body_senses)
+T(body, senses_gait_test, body_senses_gait)
