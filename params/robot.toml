@@ -94,6 +94,7 @@ sample_rate = 40.0        # Hz, datasheet: the converter with 27 clock pulses a 
 adc_bits = 24             # datasheet: the converter gives a signed 24 bit count
 counts_per_kpa = 100000.0 # counts for one kPa: estimate (40 kPa are 4 million counts, inside the 8.4 million of the converter)
 bulb_area = 4.0           # cm2, estimate: the part of the bulb that touches the floor (decision 1.16: 4 N for each cm2 at the end of the scale)
+squash = 1.0              # mm, how far a foot gives under its share of the standing load (an eighth of the weight): the rubber bulb squashes 1.0 mm (mech/dims.toml, squash). Estimate: the play of the leg and of its gears adds to it and nobody measured it (gate B on the test leg will); 1.5 mm already makes the flat walk slip. Used by the first floor of the emulator (the stiffness of a foot), never by the core
 wall_share = 0.2          # of the load that the rubber wall carries instead of the air: estimate
 noise = 0.05              # kPa rms of one reading: estimate
 offset = 3.0              # kPa, largest reading of a sensor with no load (each sensor has its own, between a third of this and this): estimate

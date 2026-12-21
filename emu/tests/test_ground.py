@@ -136,6 +136,32 @@ def test_two_feet_on_a_step_tilt_by_the_angle_of_the_geometry():
     assert s.margin > 0 and abs(s.foot_force.sum() - s.weight) < 1e-6
 
 
+def test_four_feet_on_a_step_of_20_mm_all_carry():
+    """Four feet down (a tetrapod: L1 R2 L3 R4 are in the air), the step of 20 mm under the two in front of them: the body leans
+    by the angle of the step, and all four carry, each as a spring."""
+    flat = fl.QuasiStaticFloor(M)
+    feet = standing(flat)
+    q = angles_for(flat, feet)
+    xs = flat.leg_points(q)[:, 3, 0]
+    air = [i for i, leg in enumerate(M["legs"]) if leg["bus"] == "A"]
+    down = [i for i in range(8) if i not in air]
+    order = sorted(down, key=lambda i: xs[i])
+    f = on(gd.Ground([gd.Step(x=(xs[order[1]] + xs[order[2]]) / 2.0, height=20.0)]))
+    up = feet.copy()
+    up[air, 2] += 40.0
+    s = settle(f, angles_for(f, up), 6)
+    k = flat.weight / 8.0 / M["feet"]["squash"]
+    want = -math.atan(20.0 / (xs[order[2:]].mean() - xs[order[:2]].mean()))   # the plane through the two pairs
+    print("\nfour feet on a step of 20 mm: %s N, pitch %.3f deg (the plane through the feet: %.3f)"
+          % (np.round(s.foot_force[down], 2), math.degrees(s.pose[4]), math.degrees(want)))
+    assert s.touch_feet[down].all() and not s.touch_feet[air].any() and not s.tipped
+    assert np.all(s.foot_force[down] > 0.1 * s.weight / 4)           # every one of the four carries a real share
+    assert s.foot_force.sum() == pytest.approx(s.weight, abs=1e-6 * s.weight)
+    assert s.foot_force[down] == pytest.approx(k * np.maximum(0.0, s.foot_ground[down] - s.legs[down, 3, 2]), abs=1e-6)
+    assert s.pose[4] == pytest.approx(want, abs=math.radians(0.5))
+    assert s.margin > 0
+
+
 def test_a_foot_lowered_on_a_sill_touches_at_the_height_of_the_sill():
     flat = fl.QuasiStaticFloor(M)
     feet = standing(flat)
@@ -212,15 +238,16 @@ def test_the_carpet_gives_the_depth_of_the_force_and_no_more_than_its_limit():
     s = settle(soft, q, 8)
     sink = per_foot / k
     print("\ncarpet: %.2f N a foot, sinks %.3f mm; belly at %.3f against %.3f" % (per_foot, sink, s.pose[2], stand_z))
-    assert s.pose[2] == pytest.approx(stand_z - sink, abs=0.1)         # the feet do not carry exactly the same, so the body leans a little
+    give = M["feet"]["squash"]                                         # the foot and the carpet are springs in series: both give
+    assert s.pose[2] == pytest.approx(stand_z - give - sink, abs=0.1)  # the feet do not carry exactly the same, so the body leans a little
     assert np.allclose(s.foot_ground, -s.foot_force / k, atol=0.01)    # each foot sinks by its own force over the stiffness
     assert s.foot_force.mean() == pytest.approx(per_foot)
     cut = on(gd.Ground([gd.Carpet(x=-500.0, width=1000.0, stiffness=k, limit=1.0)]))   # its limit is less than the load asks
     s = settle(cut, q, 8)
-    assert s.pose[2] == pytest.approx(stand_z - 1.0, abs=0.02)
+    assert s.pose[2] == pytest.approx(stand_z - give - 1.0, abs=0.02)  # the carpet is at its limit: the foot gives the rest
     assert np.allclose(s.foot_ground, -1.0, atol=0.001)
     hard = on(gd.Ground([gd.Carpet(x=-500.0, width=1000.0, stiffness=1e6, limit=1.0)]))  # a stiff one gives next to nothing
-    assert settle(hard, q, 8).pose[2] == pytest.approx(stand_z, abs=0.01)
+    assert settle(hard, q, 8).pose[2] == pytest.approx(stand_z - give, abs=0.01)
 
 
 def test_the_tilt_beyond_five_degrees_is_one_event():

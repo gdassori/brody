@@ -120,7 +120,7 @@ def validate(p):
         if p["bodyctl"][k] != int(p["bodyctl"][k]):
             raise ParamError("bodyctl.%s: must be a whole number, found %s" % (k, p["bodyctl"][k]))
     for k in ("range", "sample_rate", "adc_bits", "counts_per_kpa", "bulb_area", "leak_tau", "touch_on", "touch_off",
-              "zero_delay", "zero_tau", "zero_refuse", "cop_min_sum", "distrust_time", "retrust_time"):
+              "zero_delay", "zero_tau", "zero_refuse", "cop_min_sum", "distrust_time", "retrust_time", "squash"):
         _num(p, ("feet", k), positive=True)
     for k in ("noise", "offset", "drift"):
         _num(p, ("feet", k), nonneg=True)

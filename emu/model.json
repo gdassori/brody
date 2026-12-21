@@ -222,6 +222,7 @@
     "range": 40.0,
     "retrust_time": 0.1,
     "sample_rate": 40.0,
+    "squash": 1.0,
     "touch_off": 0.8,
     "touch_on": 1.5,
     "wall_share": 0.2,
@@ -455,7 +456,7 @@
     "schema": 1,
     "status": "starting values, not measured"
   },
-  "params_sha256": "f5d81f6758ca75040b175a9302a03b924596e3ea62419b10d30ace2e28738cf6",
+  "params_sha256": "34a4e0250ea263e98d1636673f1e19ee0ecfb8b5f9df6bfd4dcb560b15d9490f",
   "posture": {
     "belly_clearance_min": 10.0,
     "engage_time_min": 0.2,

@@ -2,7 +2,9 @@
 
 From the 24 joint angles it says how the body rests on the floor, where it goes, which points carry
 how much and what each joint feels. It never integrates a force over time: every call finds a pose
-of rest, so there is no inertia, no impact and no friction here.
+of rest, so there is no inertia, no impact and no friction here. The points that touch are springs
+that only push (a foot gives by `feet.squash` under an eighth of the weight), so the weight is shared
+by the stiffness of the points and not by a rule, and a foot a little short of the others carries less.
 
 Frames. The room: x forward at the start, y left, z up, origin on the floor, millimetres. The body
 ("plate frame"): origin at the centre of the lower plate on its underside, axes as the room when the
@@ -25,19 +27,19 @@ joints feel nothing, and the body is not moved by the floor until `release`.
 
 A ground of pieces (`set_ground`, emu/ground.py): the floor is not one plane but a sill, a step, a ramp that starts at a line, a
 carpet that gives under load. Each of the points that may touch (the eight feet and the four belly corners) rests on the height
-of the ground under it instead of zero, and the pose of the body, the sharing of the weight, the torques, the margin and the
-scrub follow from that. The ground is judged under the points where the body is, so the height under a point is found by a short
-iteration (the point moves a little when the body settles); a carpet sinks a point by its force over its stiffness, up to its
+of the ground under it instead of zero, and the pose of the body, the forces, the torques, the margin and the
+scrub follow from that, with the same springs. The ground is judged under the points where the body is, so the height under a point is found by a short
+iteration (the point moves a little when the body settles); a carpet is a second spring in series with the point, up to its
 limit. What the floor cannot know is an event with a count: a foot that meets the ground before the gait puts it down, a foot
 whose path crosses a vertical face (an impact: it is not simulated, the foot is not stopped), a foot put down where the ground is
 lower and finds nothing, a body tilted beyond 5 degrees, a centre of mass that leaves the support. The ground and the global ramp
-do not go together. The flat floor (no piece) runs the code it always had, byte for byte.
+do not go together. The flat floor (no piece) is the same code with the ground at zero.
 
 The five steps of one call to `QuasiStaticFloor.step`:
   1. where the feet are (forward kinematics from the model),
-  2. how the body rests (height, roll, pitch),
+  2. how the body rests (height, roll, pitch): the springs balance the weight and its moment,
   3. where the body goes (x, y, yaw, and the scrub of each foot),
-  4. who carries what (vertical forces),
+  4. who carries what (the forces of those springs),
   5. what each joint feels (the torque the servos read as load).
 
 The numbers marked `estimate` below are not in the parameter file and not in a source.
@@ -54,15 +56,25 @@ import model as model_mod
 G = 9.80665                  # m/s^2
 KGCM_IN_NMM = G * 10.0       # 1 kgf.cm = 9.80665 N x 10 mm
 
-TOUCH_TOL = 1.0              # mm: a point this close to the floor (or closer) touches (docs/emulation.md, a choice)
+TOUCH_TOL = 1.0              # mm: the rigid candidates (`_rest`, used only to find where a tipping body goes) call "touching" a point this close to the floor
 SLIP_THRESHOLD = 3.0         # mm, estimate: the scrub of a foot above which it slips (one event, then it holds from there)
-BELLY_STIFFNESS = 20.0       # estimate: a belly corner (a stiff plate) against a foot (a leg of plastic and gears = 1) when
-                             # both touch; weights the "most even" sharing of step 4 so that a body lying on its belly
-                             # with its feet on the floor puts the load on the belly
+BELLY_STIFFNESS = 20.0       # estimate: a belly corner (a stiff plate) against a foot (a bulb and a leg of plastic and gears = 1):
+                             # the body lying on its belly with its feet on the floor puts the load on the belly
+TOUCH_FORCE = 0.02           # of the weight, a choice: a point carries (touches, holds the floor) when its spring pushes with more than this,
+                             # now and at the step before (about the least that the pressure of a foot can show: feet.touch_on); a point
+                             # that only grazes the floor neither carries nor holds it
+CARRY_FORCE = 1e-6           # of the weight, a choice: the support polygon (and the margin) is made of the points that push at all (more
+                             # than the noise of the iteration); the centre of mass is in it when the body is at rest
+ROUNDS = 40                  # at most this many Newton rounds to find the pose of rest of the springs
+ROUND_TOL = 1e-9             # of the weight: the rounds stop when the forces and the moments are balanced within this
+MOMENT_ARM = 100.0           # mm: a moment is compared with a force through this lever, and a turn with a length (it only scales)
+MAX_STEP = 10.0              # mm (in the scale above): the largest change of the pose in one round
 BODY_COM_Z = 23.0            # mm above the underside, estimate: the body mass at the middle of the gap between the plates
                              # (the battery, the heaviest part, sits there); in plan at the centre of the body
 MAX_TILT = math.radians(60)  # estimate: a resting pose is looked for only within this angle of level
 POSE_SCALE = 100.0           # mm per radian, estimate: roll and pitch against height when "nearest pose" is judged
+TIP_JUMP = 10.0              # mm, estimate (same metric): a change of the pose of rest from one step to the next this large is a tip (a
+                             # leg takes a step of the body at most 1 or 2; about 6 degrees of roll or pitch is 10)
 TIP_MIN_JUMP = 2.0           # mm, estimate (same metric): a change of resting pose smaller than this is not called a tip
 EARLY_MIN = 3.0              # mm: a foot that touches this much above the depth the gait puts it down at touched early
 STANCE_TOL = 1.0             # mm: a foot is at the depth of its stance when it is this close to it
@@ -135,14 +147,14 @@ class FloorState:
     corners: np.ndarray          # (4, 3) belly corners in the room: front left, front right, rear right, rear left
     head: np.ndarray             # (3,) centre of the head in the room
     legs: np.ndarray             # (8, 4, 3) coxa axis point, femur axis, tibia axis, foot, in the room
-    touch_feet: np.ndarray       # (8,) bool
+    touch_feet: np.ndarray       # (8,) bool: the foot carries (more than TOUCH_FORCE of the weight)
     touch_corners: np.ndarray    # (4,) bool
-    foot_force: np.ndarray       # (8,) N, vertical, up on the foot; 0 for a foot that does not touch
+    foot_force: np.ndarray       # (8,) N, vertical, up on the foot; 0 for a foot above the floor
     corner_force: np.ndarray     # (4,) N
     scrub: np.ndarray            # (8,) mm of each foot: how far the fitted body leaves it from where it is held; 0 if free
     joint_torque: np.ndarray     # (24,) kg.cm, index 3*leg+joint, the floor's torque on the joint, for set_external_torque
     com: np.ndarray              # (3,) centre of mass in the room
-    support: np.ndarray          # (n, 2) polygon of the points that touch, on the floor, counter-clockwise
+    support: np.ndarray          # (n, 2) polygon of the points that carry (over CARRY_FORCE of the weight), on the floor, counter-clockwise
     margin: float                # mm, distance of the centre of mass (seen from above) from the edge of the polygon;
                                  # negative outside, and also for a polygon of fewer than 3 vertices
     tipped: bool                 # event: the body tipped onto another resting pose in this step
@@ -208,8 +220,11 @@ class QuasiStaticFloor(Floor):
         self.weight = self.mass * G
         self.stance_z = -b["underside_standing"]       # plate frame: the depth of a foot of the gait that stands on flat ground
         self.ground = None
-        self.k = np.concatenate([np.ones(self.n_legs), np.full(4, BELLY_STIFFNESS)])
         self.n_pts = self.n_legs + 4
+        # A foot is a spring that only pushes: an eighth of the weight squashes it by `feet.squash` (the give of the bulb and of the
+        # leg, an estimate of the parameter file). A belly corner is BELLY_STIFFNESS times stiffer. N/mm.
+        k_foot = self.weight / self.n_legs / m["feet"]["squash"]
+        self.k = np.concatenate([np.full(self.n_legs, k_foot), np.full(4, BELLY_STIFFNESS * k_foot)])
         self._triples = np.array(list(combinations(range(self.n_pts), 3)))
         self.reset()
 
@@ -288,7 +303,8 @@ class QuasiStaticFloor(Floor):
 
     def _rest(self, P, com, g=None):
         """Find (height, roll, pitch) at which the rigid set of points P (feet and corners, plate frame) rests
-        on the floor with the centre of mass `com` above the polygon of the points that touch.
+        on the floor with the centre of mass `com` above the polygon of the points that touch. The springs of `_newton` do the
+        work of the steps of the body; this rigid search only says where a body that has no pose of rest near the last one goes.
 
         Every plane through three of the points that has no point below it is a resting plane of the convex
         hull; the plane is a pose of rest if the centre of mass projects into the polygon of the points within
@@ -360,39 +376,148 @@ class QuasiStaticFloor(Floor):
         tipped = best != first and jump >= TIP_MIN_JUMP
         return h[best], roll[best], pitch[best], tipped
 
-    # --- step 4: who carries what -------------------------------------------------------------------
-    def _share(self, xy, c, k, weight=None):
-        """Vertical forces f >= 0 on points at `xy` (n, 2), summing to the weight and balanced about c, the
-        smallest sum of f^2 / k (the most even one). Dual form: f_i = k_i max(0, a_i . lam), a_i = (1, dx, dy),
-        lam found by Newton's method on the convex sum 1/2 k max(0, a.lam)^2 - b.lam. Returns None if the
-        centre of mass is not inside the points (no solution)."""
-        n = len(xy)
-        a = np.column_stack([np.ones(n), xy - c])
-        weight = self.weight if weight is None else weight
-        b = np.array([weight, 0.0, 0.0])
-        scale = np.trace((a * k[:, None]).T @ a) / 3.0
+    # --- step 2 and 4: how the body rests and who carries what, on springs ---------------------------
+    def _balance(self, x, Q, kk, g, soft, wn, ramp, jac=True):
+        """Forces and moments of the springs on the body at the pose x = (h, roll, pitch), and their derivatives.
 
-        def phi(lam):
-            s = np.maximum(0.0, a @ lam)
-            return 0.5 * np.sum(k * s * s) - b @ lam
+        Q (n + 1, 3): the points and, last, the centre of mass, in the plate frame. kk (n,): stiffness of each point, N/mm.
+        g (n,) or None: height of the ground under each point. soft: None, or (ke, lim), the stiffness of the point and its
+        carpet in series and the limit of the carpet. wn: the part of the weight that the points carry. ramp: None, or the
+        true up as a unit vector in the axes of the floor turned by the yaw (the weight falls along it, not along the normal).
 
-        lam = np.linalg.solve((a * k[:, None]).T @ a + 1e-9 * scale * np.eye(3), b)
-        for _ in range(60):
-            s = a @ lam
-            act = s > 0
-            g = (a[act] * (k[act] * s[act])[:, None]).sum(axis=0) - b
-            if np.max(np.abs(g)) < 1e-9 * self.weight:
+        A point is below the ground by d = g - (h + z), z its height in the rotated body; it pushes with f = k d if d > 0 and
+        with 0 if not (a carpet in series: f = max(ke d, k (d - lim)), which is convex too). The pose of rest has
+        F = (sum f - wn, sum f (x - cx), sum f (y - cy)) = 0, c the centre of mass (on a ramp, where it falls along gravity on
+        the plane): the weight and its moment are balanced. On the level floor F is the gradient of the energy of the springs
+        plus the potential of the weight, which is convex: there is one pose of rest when there is one.
+        Returns F (3,), J = dF/d(h, roll, pitch) (3, 3) or None, f (n,) and (energy, gradient of the energy, its Gauss-Newton matrix) or None on a ramp, where F is not a gradient."""
+        h, roll, pitch = x
+        cr, sr, cp, sp = math.cos(roll), math.sin(roll), math.cos(pitch), math.sin(pitch)
+        rows = np.array([[-sp, cp * sr, cp * cr],      # z of the rotated point: its height
+                         [cp, sp * sr, sp * cr],       # x
+                         [0.0, cr, -sr],               # y
+                         [0.0, cp * cr, -cp * sr],     # dz / droll
+                         [-cp, -sp * sr, -sp * cr],    # dz / dpitch
+                         [0.0, sp * cr, -sp * sr],     # dx / droll   (dx / dpitch is z, dy / dpitch is 0)
+                         [0.0, -sr, -cr]])             # dy / droll
+        V = Q @ rows.T
+        n = len(kk)
+        Z, X, Y = V[:n, 0], V[:n, 1], V[:n, 2]
+        d = -h - Z
+        if g is not None:
+            d = d + g
+        if soft is None:
+            dp = np.maximum(d, 0.0)
+            f = kk * dp
+            slope = np.where(d > 0.0, kk, 0.0)
+            spring = 0.5 * float(kk @ (dp * dp))
+        else:
+            ke, lim = soft
+            fa, fb = ke * d, kk * (d - lim)
+            second = fb > fa
+            f = np.maximum(np.where(second, fb, fa), 0.0)
+            slope = np.where(f > 0.0, np.where(second, kk, ke), 0.0)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                d1 = np.where(ke < kk, kk * lim / (kk - ke), np.inf)             # where the carpet bottoms out
+            dc = np.clip(d, 0.0, d1)
+            over = np.where(d > d1, (d - lim) ** 2 - (d1 - lim) ** 2, 0.0)
+            spring = float(0.5 * (ke @ (dc * dc)) + 0.5 * (kk @ over))
+        cz, cx, cy = V[n, 0], V[n, 1], V[n, 2]
+        tx = ty = 0.0
+        if ramp is not None:
+            tx, ty = ramp[0] / ramp[2], ramp[1] / ramp[2]
+            cx, cy = cx - (h + cz) * tx, cy - (h + cz) * ty
+        ex, ey = X - cx, Y - cy
+        tot = f.sum()
+        F = np.array([tot - wn, f @ ex, f @ ey])
+        if not jac:
+            return F, None, f, None if ramp is not None else (spring + wn * (h + cz), None, None)
+        # the derivatives of the forces (slope = df / dd) and of the arms (the points turn, dx / dpitch of a point is its z,
+        # dy / dpitch is 0; the centre of mass turns too, and on a ramp moves with the height)
+        V3, V4 = V[:n, 3], V[:n, 4]
+        sf, sv3, sv4 = slope.sum(), slope * V3, slope * V4
+        dcx1, dcx2 = V[n, 5] - V[n, 3] * tx, cz - V[n, 4] * tx
+        dcy1, dcy2 = V[n, 6] - V[n, 3] * ty, -V[n, 4] * ty
+        J = np.array([[-sf, -sv3.sum(), -sv4.sum()],
+                      [-(slope @ ex) + tx * tot, -(sv3 @ ex) + f @ V[:n, 5] - dcx1 * tot, -(sv4 @ ex) + f @ Z - dcx2 * tot],
+                      [-(slope @ ey) + ty * tot, -(sv3 @ ey) + f @ V[:n, 6] - dcy1 * tot, -(sv4 @ ey) - dcy2 * tot]])
+        energy = None
+        if ramp is None:
+            energy = (spring + wn * (h + cz), np.array([-F[0], wn * V[n, 3] - f @ V3, wn * V[n, 4] - f @ V4]),
+                      np.array([[sf, sv3.sum(), sv4.sum()], [sv3.sum(), sv3 @ V3, sv3 @ V4], [sv4.sum(), sv3 @ V4, sv4 @ V4]]))
+        return F, J, f, energy
+
+    @staticmethod
+    def _height_over(x, Q, g):
+        """h at which each point would just touch its ground, at the roll and pitch of x (Q: points and centre of mass)."""
+        a = -(Q[:-1] @ _rot_pitch_roll(x[1], x[2])[2])
+        return a if g is None else a + g
+
+    def _lowest(self, x, Q, g):
+        return float(self._height_over(x, Q, g).max())
+
+    def _drop(self, x, Q, kk, g, soft, wn, ramp):
+        """The body let down (or up) at the roll and pitch of x until its springs carry the weight, at the height found by
+        Newton's method on that one unknown; the moments are not balanced. Returns (x, f)."""
+        x = np.array(x, dtype=float)
+        x[0] = self._lowest(x, Q, g) - wn / kk[int(np.argmax(self._height_over(x, Q, g)))]
+        for _ in range(ROUNDS):
+            F, J, f, _ = self._balance(x, Q, kk, g, soft, wn, ramp)
+            if abs(F[0]) <= ROUND_TOL * wn or J[0, 0] >= 0.0:
                 break
-            H = (a[act] * k[act, None]).T @ a[act] + 1e-9 * scale * np.eye(3)
-            step = -np.linalg.solve(H, g)
-            t, p0 = 1.0, phi(lam)
-            while t > 1e-6 and phi(lam + t * step) > p0 + 1e-4 * t * (g @ step):
-                t *= 0.5
-            lam = lam + t * step
-        f = k * np.maximum(0.0, a @ lam)
-        if np.max(np.abs(a.T @ f - b)) > 1e-6 * self.weight:
-            return None
-        return f
+            x[0] -= F[0] / J[0, 0]
+        return x, f
+
+    def _newton(self, x, Q, kk, g, soft, wn, ramp):
+        """The pose of rest of the springs, by Newton's method from x = (h, roll, pitch): at most ROUNDS rounds, each
+        halving its step until the energy goes down (on a ramp, where F is not a gradient: until the residual of the weight and
+        of its moments does). The energy matters: a body that balances on two points is at a maximum of it and has to fall
+        onto a third; the residual alone would stop there. Returns
+        (x, f, found); `found` is False when the rounds ran out or no step helps: no pose of rest is near x (a body whose
+        centre of mass is outside what can carry it has none)."""
+        scale = np.array([1.0, MOMENT_ARM, MOMENT_ARM])       # the unknowns in mm: the angles through the lever
+        unit = np.array([wn, wn * MOMENT_ARM, wn * MOMENT_ARM])
+        x = np.array(x, dtype=float)
+        F, J, f, e = self._balance(x, Q, kk, g, soft, wn, ramp)
+        if f.sum() <= 0.0:       # nothing pushes: lower the body until the lowest point carries all the weight
+            x[0] = self._lowest(x, Q, g) - wn / kk[int(np.argmax(self._height_over(x, Q, g)))]
+            F, J, f, e = self._balance(x, Q, kk, g, soft, wn, ramp)
+        for _ in range(ROUNDS):
+            res = float(np.abs(F / unit).max())
+            if res <= ROUND_TOL:
+                return x, f, True
+            J_u = J / unit[:, None] / scale[None, :]
+            try:
+                dirs = [np.linalg.solve(J_u + 1e-12 * np.eye(3), -F / unit)]       # Newton
+            except np.linalg.LinAlgError:
+                dirs = []
+            if e is not None:        # off a ramp: the energy must go down; else damped steps on its Gauss-Newton matrix
+                gu = e[1] / scale
+                G_u = e[2] / scale[:, None] / scale[None, :]
+                lam = 1e-6 * float(np.trace(G_u)) / 3.0 + 1e-12
+                dirs = [d for d in dirs if float(gu @ d) < -1e-12 * float(np.abs(gu).max()) * float(np.abs(d).max())]
+                dirs += [np.linalg.solve(G_u + lam * 10.0 ** m * np.eye(3), -gu) for m in range(0, 14, 2)]
+            nxt = None
+            for du in dirs:
+                big = float(np.abs(du).max())
+                if big > MAX_STEP:
+                    du = du * (MAX_STEP / big)
+                for t in (1.0, 0.5, 0.25):
+                    xn = x + t * du / scale
+                    Fn, Jn, fn, en = self._balance(xn, Q, kk, g, soft, wn, ramp)
+                    if e is None:
+                        better = float(np.abs(Fn / unit).max()) < res * (1.0 - 1e-4 * t)
+                    else:            # (the noise of the energy is about 1e-13 of it)
+                        better = en[0] <= e[0] - 1e-4 * t * abs(float(gu @ du)) + 1e-12 * abs(e[0])
+                    if better:
+                        nxt = (xn, Fn, Jn, fn, en)
+                        break
+                if nxt is not None:
+                    break
+            if nxt is None:
+                return x, f, False
+            x, F, J, f, e = nxt
+        return x, f, False
 
     # --- step 5: what each joint feels --------------------------------------------------------------
     def _torques(self, pts, up, foot_force, grav_up=None, foot_tan=None):
@@ -436,36 +561,53 @@ class QuasiStaticFloor(Floor):
         Rpr = _rot_pitch_roll(self.roll, self.pitch)
         return (P @ Rpr[:2].T) @ _rot_z(self.yaw)[:2, :2].T + np.array([self.x, self.y])
 
-    def _ground_under(self, xy, force):
-        """Height of the ground under each of the points at `xy` (n, 2) that carry `force` (n,) N: the rigid ground
-        less what a carpet gives under that force."""
+    def _ground_at(self, xy):
+        """What is under each of the points at `xy` (n, 2): the height of the rigid ground (n,), `soft`, None where no carpet
+        lies under any point, else (ke, lim): the stiffness of the point in series with its carpet, N/mm, and the limit of
+        the carpet, mm (the point's own stiffness and infinity where the ground is rigid), and the stiffness of the carpet (n,)
+        (infinity where none)."""
         gd = self.ground
         g = np.asarray(gd.height(xy[:, 0]), dtype=float)
+        ke, lim, cst, soft = self.k, np.full(self.n_pts, np.inf), np.full(self.n_pts, np.inf), None
         for c in gd.carpets:
             on = (xy[:, 0] >= c.x) & (xy[:, 0] < c.x + c.width)
             if on.any():
-                g[on] -= np.minimum(c.limit, np.maximum(force[on], 0.0) / c.stiffness)
-        return g
+                if soft is None:
+                    ke, soft = ke.copy(), True
+                ke[on] = self.k[on] * c.stiffness / (self.k[on] + c.stiffness)
+                lim[on], cst[on] = c.limit, c.stiffness
+        return g, (None if soft is None else (ke, lim)), cst
 
-    def _settle(self, P, com, g):
-        """Steps 2 to 4 of `step` for the ground heights `g` under the points (None: zero). Changes nothing of the floor."""
+    def _settle(self, P, com, g, soft):
+        """Steps 2 to 4 of `step` for the ground heights `g` under the points (None: zero) and the carpets `soft`. Changes nothing of the floor."""
         nl = self.n_legs
-        # 2. how the body rests
+        # 2 and 4. how the body rests, and who carries what: the pose at which the springs balance the weight
+        tipped = False
+        f = np.zeros(self.n_pts)
         if self.hand is None:
-            h, roll, pitch, tipped = self._rest(P, com, g)
+            wn = self.weight if self.up_f is None else self.weight * self.up_f[2]   # the part of the weight the points carry
+            ramp = None if self.up_f is None else tuple(_rot_z(-self.yaw) @ self.up_f)
+            Q = np.concatenate([P, com[None, :]])
+            x, f, found = self._newton((self.h, self.roll, self.pitch), Q, self.k, g, soft, wn, ramp)
+            if not found:            # no pose of rest near the one before: the body tips onto the nearest of the rigid ones
+                h, roll, pitch, tipped = self._rest(P, com, g)
+                x, f, found = self._newton((h, roll, pitch), Q, self.k, g, soft, wn, ramp)
+                if not found:        # nowhere to balance (the centre of mass is outside everything): the rigid pose, let down until the springs carry the weight
+                    x, f = self._drop((h, roll, pitch), Q, self.k, g, soft, wn, ramp)
+            h, roll, pitch = (float(v) for v in x)
+            if not tipped and self.prev_touch.any():     # the springs found a far pose of rest at once: the body fell onto it
+                tipped = math.sqrt((h - self.h) ** 2 + (POSE_SCALE * (roll - self.roll)) ** 2
+                                   + (POSE_SCALE * (pitch - self.pitch)) ** 2) >= TIP_JUMP
         else:                                                    # in the air: the lowest point 30 mm up
-            roll, pitch, tipped = self.hand[0], self.hand[1], False
+            roll, pitch = self.hand[0], self.hand[1]
             h = 30.0 - float((P @ _rot_pitch_roll(roll, pitch)[2]).min())
         Rpr = _rot_pitch_roll(roll, pitch)
         up = Rpr[2]                                              # world up in the body axes
-        hz = h + P @ up
-        if g is not None:
-            hz = hz - g                                          # height above the ground under each point
-        touch = hz <= TOUCH_TOL
+        touch = f > TOUCH_FORCE * self.weight
         q_xy = P @ Rpr[:2].T                                     # the points, tilted, in plan, before the yaw and the shift
 
         # 3. where the body goes
-        held = touch & self.prev_touch
+        held = touch & (self.prev_force > TOUCH_FORCE * self.weight)
         yaw, x0, y0 = self.yaw, self.x, self.y
         if held.any():
             w = np.maximum(self.prev_force[held], 1e-6 * self.weight)
@@ -488,20 +630,11 @@ class QuasiStaticFloor(Floor):
         for i in slipped:
             new_anchor[i] = world_xy[i]                          # a foot that slipped holds where it is now
 
-        # 4. who carries what
+        # where the centre of mass is, for the margin
         R = Rz @ Rpr
         com_xy = R[:2] @ com + np.array([x0, y0])
-        normal_weight = self.weight
-        if self.up_f is not None:    # the weight falls along gravity: the part that is normal to the plane is carried, the centre of mass is where gravity puts it
-            normal_weight = self.weight * self.up_f[2]
+        if self.up_f is not None:    # the weight falls along gravity: the centre of mass is where gravity puts it on the plane
             com_xy = com_xy - (h + float(R[2] @ com)) / self.up_f[2] * self.up_f[:2]
-        f = np.zeros(self.n_pts)
-        idx = np.nonzero(touch)[0]
-        if len(idx):
-            share = self._share(world_xy[idx], com_xy, self.k[idx], normal_weight)
-            if share is None:                                    # centre of mass outside the points: no balance exists
-                share = np.full(len(idx), normal_weight / len(idx))
-            f[idx] = share
 
         return SimpleNamespace(h=h, roll=roll, pitch=pitch, tipped=tipped, Rpr=Rpr, up=up, touch=touch, yaw=yaw, x0=x0, y0=y0,
                                world_xy=world_xy, scrub=scrub, slipped=slipped, new_anchor=new_anchor, R=R, f=f, com_xy=com_xy)
@@ -526,17 +659,19 @@ class QuasiStaticFloor(Floor):
         # 2 to 4. how the body rests, where it goes, who carries what; on a ground of pieces, with the height of the
         # ground under each point, found by rounds (the points move a little when the body settles)
         if self.ground is None or self.hand is not None:
-            r = self._settle(P, com, None)
+            r = self._settle(P, com, None, None)
             gnd = None
         else:
-            gnd = self._ground_under(self._world_xy_prev(P), self.prev_force)
+            g, soft, cst = self._ground_at(self._world_xy_prev(P))
             for it in range(SINK_ITER):
-                r = self._settle(P, com, gnd)
-                new = self._ground_under(r.world_xy, r.f)
-                done = float(np.abs(new - gnd).max()) <= SINK_TOL
-                gnd = new
+                r = self._settle(P, com, g, soft)
+                g2, soft2, cst = self._ground_at(r.world_xy)
+                done = (float(np.abs(g2 - g).max()) <= SINK_TOL and (soft is None) == (soft2 is None)
+                        and (soft is None or bool(np.array_equal(soft[0], soft2[0]))))
+                g, soft = g2, soft2
                 if done:
                     break
+            gnd = g - (0.0 if soft is None else np.minimum(soft[1], r.f / cst))   # what the ground is under the points: less what a carpet gives
         h, roll, pitch, tipped, Rpr, up, touch = r.h, r.roll, r.pitch, r.tipped, r.Rpr, r.up, r.touch
         yaw, x0, y0, world_xy, scrub, slipped, new_anchor = r.yaw, r.x0, r.y0, r.world_xy, r.scrub, r.slipped, r.new_anchor
         R, f, com_xy = r.R, r.f, r.com_xy
@@ -557,7 +692,7 @@ class QuasiStaticFloor(Floor):
 
         def room(pts_b):
             return pts_b @ R.T + origin
-        hull = _hull(world_xy[touch])
+        hull = _hull(world_xy[f > CARRY_FORCE * self.weight])
         margin = _margin(hull, com_xy)
         belly_touching = bool(touch[nl:].any())
         belly_touched = belly_touching and not bool(self.prev_touch[nl:].any())
