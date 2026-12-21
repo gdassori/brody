@@ -127,7 +127,7 @@ Bought only at the third purchase.
 
 - **Balance, BNO085** (Adafruit 4754, I2C): 25.7 to 26.7 EUR with VAT (DigiKey EU, shop); 29.00 EUR at Opencircuit. Its range and accuracy figures were not collected. Cheaper alternatives: BMI270 (SparkFun Micro 6DoF, 18.16 EUR with VAT, DigiKey.at); MPU-6050 GY-521 (3.40 to 6 EUR in EU shops); ICM-42688-P (only evaluation boards found, about 46 to 109 EUR; no breakout price).
 - **Edges and walls, VL53L1X:** up to 4 m, 27 degrees typical field of view, I2C 400 kHz, 50 Hz at most ([ST datasheet](https://www.st.com/resource/en/datasheet/vl53l1x.pdf)). Breakouts cost 9.95 EUR (Olimex) to 19 EUR without VAT (Pimoroni 16.50, ST SATEL 16.71) (shops).
-- **Alternatives with 8 x 8 zones:** the VL53L5CX (65 degrees diagonal, up to 400 cm; Pololu 17.17 EUR without VAT; the datasheet was not opened) and the VL53L8CX (65 degrees diagonal, 2 to 400 cm, [ST datasheet](https://www.st.com/resource/en/datasheet/vl53l8cx.pdf); Pololu 21.21 to 25.87 EUR without VAT, the pages disagree).
+- **Forward, 8 x 8 zones** ([decision 1.18](campaign/tasks.md#phase-1-the-users-decisions): the forward sensor is one of these; the VL53L1X stays for the edge, looking down): the VL53L5CX (65 degrees diagonal, up to 400 cm; Pololu 17.17 EUR without VAT; the datasheet was not opened) and the VL53L8CX (65 degrees diagonal, 2 to 400 cm, [ST datasheet](https://www.st.com/resource/en/datasheet/vl53l8cx.pdf); Pololu 21.21 to 25.87 EUR without VAT, the pages disagree).
 
 ## Software for the servos
 
@@ -170,7 +170,7 @@ With servos of 55 g and the lighter camera the same robot is about 3.0 kg. The f
 
 ## Budget
 
-The ceiling set by the user is 1,125 EUR. The three purchases below come to about 1,110 EUR.
+The ceiling set by the user is 1,125 EUR. The three purchases below come to about 1,116 EUR. Not in them yet: the pressure sensors, the bulbs and the hoses of the feet ([decision 1.16](campaign/tasks.md#phase-1-the-users-decisions)), which have no prices with a source on this page.
 
 - Shipping is not counted anywhere.
 - 175 EUR of the total are estimates, not checked, and the battery is a pick inside a range of prices.
@@ -217,7 +217,7 @@ The chat estimated 1,125 EUR with the servos at about 20 EUR each and a custom b
 | Charger | 25 (estimate, not checked) |
 | Battery monitor | 5 (estimate, not checked) |
 | BNO085 | 26 |
-| Two VL53L1X | 30 |
+| One VL53L1X (down) and one sensor with 8 x 8 zones (forward) | 35 (the two prices above, with VAT, rounded; the choice between the two models with 8 x 8 zones is made at purchase 3) |
 | Wiring | 10 (estimate, not checked) |
 
 See also: [The design](campaign/design.md) · [The plan](campaign/tasks.md) · [The idea](campaign/proposal.md)

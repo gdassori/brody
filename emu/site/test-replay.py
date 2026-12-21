@@ -9,6 +9,10 @@ For the walk run, in each of the four views and at three instants (the start, th
 - a foot that touches is a disc and a foot in the air is a ring; every leg has its name; the far legs are thinner;
 - the speeds 2x to 16x advance the clock exactly in proportion (the test feeds the frame times); the keyboard, the slider, the
   buttons and the events of the list land on the right time; the replay never starts by itself;
+- the names of the legs (F1): in every view, at many instants, each name is inside the frame of its view and no two names touch;
+  the caption of the view from above (F2) says what is fixed and what is up, and the projection does what it says, in both modes;
+  the command in force reads as a sentence with units (F6), by the same words in Python and in the script; the table of the
+  legs (F15) is no wider than its box, and does not scroll sideways, at 1400 and at 1024 px;
 - the console has no error and no request failed or went to the network; with JavaScript off the page still shows
   the first instant (and the instant of the first failed check, for a failed run) and the tables.
 With --shots DIR it also writes screenshots for the review. Standard library only.
@@ -330,6 +334,114 @@ def foot_pixels(br, view, names):
       %s.forEach(function(n){var b=svg.querySelector('[data-e="foot-'+n+'"]').getBoundingClientRect();
         o[n]=[b.left+b.width/2,b.top+b.height/2];});
       return {k:r.width/%d,x:r.left,y:r.top,feet:o};})()""" % (js_str(view), json.dumps(names), proj.W))
+
+
+def spread(D, n):
+    """n instants from the start to the end of a run, on the grid of the frames (20 a second)."""
+    return [round(D * k / (n - 1) * 20) / 20 for k in range(n)]
+
+
+def label_tests(br, rid, D, n=9):
+    """F1: in each view, at n instants, the box of every name of a leg is inside the box of the view and no two boxes meet."""
+    for view in proj.VIEWS:
+        modes = ("follow", "room") if view == "top" else ("follow",)
+        bad, seen = [], 0
+        for mode in modes:
+            for t in spread(D, n):
+                br.eval("brodyReplay.setMode(%s); brodyReplay.seek(%r)" % (js_str(mode), t))
+                got = br.eval("""(function(){var svg=document.querySelector('svg[data-view=%s]'),f=svg.getBoundingClientRect(),o=[];
+                  Array.prototype.forEach.call(svg.querySelectorAll('[data-e^="lab-"]'),function(e){
+                    if(e.getAttribute('display')==='none'||!e.textContent)return;var b=e.getBoundingClientRect();
+                    o.push([e.textContent,b.left-f.left,b.top-f.top,b.right-f.left,b.bottom-f.top]);});
+                  return {f:[f.width,f.height],l:o};})()""" % js_str(view))
+                k = got["f"][0] / proj.W
+                for tx, l, tp, r_, bt in got["l"]:
+                    seen += 1
+                    if l < -0.5 or tp < -0.5 or r_ > got["f"][0] + 0.5 or bt > got["f"][1] + 0.5:
+                        bad.append("%s at %.2f s cut (%.0f,%.0f,%.0f,%.0f of %.0f x %.0f)" % (tx, t, l / k, tp / k, r_ / k, bt / k, proj.W, proj.H))
+                for a in range(len(got["l"])):
+                    for b in range(a + 1, len(got["l"])):
+                        A, B = got["l"][a], got["l"][b]
+                        if min(A[3], B[3]) - max(A[1], B[1]) > 0.5 and min(A[4], B[4]) - max(A[2], B[2]) > 0.5:
+                            bad.append("%s and %s at %.2f s meet" % (A[0], B[0], t))
+        check(seen > 0 and not bad, "[%s] view %s: every name of a leg is inside the frame and none meets another (%d instants)" % (rid, view, n),
+              "; ".join(bad[:3]) if bad or seen else "no name found")
+
+
+def caption_tests(br, rid, D):
+    """F2: the caption of the view from above says what is fixed and what is up, and the drawing does what it says."""
+    cap = br.eval("(function(){var s=document.querySelector('svg[data-view=top]');return s.closest('figure').querySelector('figcaption').textContent;})()")
+    want = proj.TITLES["top"] + " " + proj.SUBS["top"]
+    check(cap.replace("\n", " ").strip() == want and "forward" not in cap and "room" in cap and "x axis is up" in cap,
+          "[%s] the caption of the view from above says that the room is fixed and its x axis is up" % rid, cap)
+    worst = 0.0
+    for mode in ("follow", "room"):
+        for t in spread(D, 4):
+            o, px, py = (br.eval("brodyReplay.project('top', %r, %s, %s)" % (t, js_str(mode), json.dumps(p))) for p in ((0, 0, 0), (1000, 0, 0), (0, 1000, 0)))
+            # the room's x axis goes up the page (the row falls, the column stays), its y axis goes left (the column falls)
+            worst = max(worst, abs(px[0] - o[0]), abs(py[1] - o[1]))
+            if not (px[1] < o[1] - 1 and py[0] < o[0] - 1):
+                worst = 1e9
+    check(worst < 1e-6, "[%s] the view from above keeps the axes of the room at every instant, in both modes (what the caption says)" % rid,
+          "off by %g" % worst)
+
+
+COMMANDS = [("stand", "stand up"), ("sit", "sit down"), ("stop", "stop"), ("hello", "open the session"),
+            ("twist vx_m_s 0.072", "walk forward at 72 mm/s"),
+            ("twist vx_m_s -0.05, vy_m_s 0, wz_rad_s 0", "walk backward at 50 mm/s"),
+            ("twist vx_m_s 0, vy_m_s 0.03, wz_rad_s 0", "step left at 30 mm/s"),
+            ("twist vx_m_s 0, vy_m_s -0.03", "step right at 30 mm/s"),
+            ("twist vx_m_s 0, vy_m_s 0, wz_rad_s 0.3491", "turn left at 20\u00b0/s"),
+            ("twist vx_m_s 0.05, wz_rad_s -0.1745", "walk forward at 50 mm/s and turn right at 10\u00b0/s"),
+            ("twist vx_m_s 0.05, vy_m_s 0.02, wz_rad_s 0.1745", "walk forward at 50 mm/s, step left at 20 mm/s and turn left at 10\u00b0/s"),
+            ("twist vx_m_s 0, vy_m_s 0, wz_rad_s 0", "stand still, no motion asked"),
+            ("pose z_m 0.12, roll_rad 0.0873, pitch_rad -0.0524, yaw_rad 0", "hold the body at height 120 mm, roll 5\u00b0, pitch -3\u00b0 and yaw 0\u00b0"),
+            ("pose z_m 0.1", "hold the body at height 100 mm"),
+            ("stand (not taken)", "stand up (not taken)"),
+            ("twist vx_m_s 0.05 (not taken)", "walk forward at 50 mm/s (not taken)"),
+            ("jump", "jump"), ("twist speed 3", "twist speed 3"), ("stand now", "stand now"), ("twist vx_m_s fast", "twist vx_m_s fast")]
+
+
+def command_tests(br, base, site, rid, fixture):
+    """F6: the formatter gives the sentences above (in Python and in the script), and the page of the run says them."""
+    bad = [(raw, replay.command_words(raw)) for raw, want in COMMANDS if replay.command_words(raw) != want]
+    check(not bad, "the command is written as a sentence with units, every kind of command, the unknown ones as they are (Python)", str(bad[:2]))
+    br.goto(base + "run/%s.html" % rid)
+    got = [(raw, br.eval("brodyReplay.words(%s)" % js_str(raw))) for raw, _ in COMMANDS]
+    bad = [(raw, g) for (raw, want), (_, g) in zip(COMMANDS, got) if g != want]
+    check(not bad, "the script writes the same sentences", str(bad[:2]))
+    r = load(site, rid)
+    cmds = [(e["t"], e["what"][len("command:"):].strip()) for e in r.run["timeline"] if e["what"].startswith("command:")]
+    seen, bad = [], []
+    for k, (t, raw) in enumerate(cmds):
+        if k + 1 < len(cmds) and cmds[k + 1][0] <= t + 1e-9:
+            continue            # another command at the same instant is the one in force
+        br.eval("brodyReplay.seek(%r)" % t)
+        text = br.eval("document.querySelector('[data-r=command]').textContent")
+        seen.append(text)
+        if text != replay.command_words(raw) or re.search(r"_m_s|_rad|twist|pose", text):
+            bad.append((raw, text))
+    check(cmds and not bad, "[%s] the page says each command in force as a sentence (%s)" % (rid, "; ".join(seen[:4])), str(bad[:2]))
+    if fixture:
+        # the fixture says "walk 100 mm/s", which is no kind of message: it stays as it is, as an unknown kind does
+        check(seen == ["stand up", "walk 100 mm/s", "sit down"],
+              "[%s] the page of the fixture run reads 'stand up', 'walk 100 mm/s' (an unknown kind, as it is), 'sit down'" % rid, str(seen))
+    return seen
+
+
+def table_tests(br, base, rid, widths=(1400, 1024)):
+    """F15: the table of the legs is no wider than its box and nothing scrolls sideways."""
+    for w in widths:
+        br.call("Emulation.setDeviceMetricsOverride", width=w, height=900, deviceScaleFactor=1, mobile=False)
+        br.goto(base + "run/%s.html" % rid)
+        br.eval("brodyReplay.seek(brodyReplay.duration / 2)")
+        got = br.eval("""(function(){var t=document.querySelector('table.servos'),b=t.closest('.tw'),tr=t.getBoundingClientRect(),br=b.getBoundingClientRect(),
+          cut=Array.prototype.filter.call(t.querySelectorAll('th,td'),function(c){return c.getBoundingClientRect().right>br.right+0.5;}).length;
+          return {t:tr.width,b:b.clientWidth,sw:b.scrollWidth,cut:cut,page:document.documentElement.scrollWidth-document.documentElement.clientWidth};})()""")
+        check(got["t"] <= got["b"] + 0.5 and got["sw"] <= got["b"] + 0.5 and got["cut"] == 0 and got["page"] <= 1,
+              "[%s] at %d px the table of the legs is no wider than its box, no column is cut and nothing scrolls sideways" % (rid, w),
+              "table %.0f px in a box of %d px (content %d), %d cells cut, page +%d" % (got["t"], got["b"], got["sw"], got["cut"], got["page"]))
+    br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
 
 
 def replay_tests(br, base, site, rid, person=True):
@@ -780,6 +892,18 @@ def main():
     br = Browser(chrome)
     try:
         replay_tests(br, base, site, walk, person)
+        D = load(site, walk).duration
+        br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
+        br.goto(base + "run/%s.html" % walk)
+        label_tests(br, walk, D, 12)
+        caption_tests(br, walk, D)
+        command_tests(br, base, site, walk, person)
+        table_tests(br, base, walk)
+        twist_id = next((r["id"] for r in index if r["scenario"] == "walk_2m"), None)
+        if twist_id:
+            seen = command_tests(br, base, site, twist_id, False)
+            check("stand up" in seen and "walk forward at 72 mm/s" in seen,
+                  "[%s] the page of a run of the emulator reads 'stand up' and 'walk forward at 72 mm/s'" % twist_id, str(seen))
         nojs_tests(br, base, site, walk, any(r["id"] == walk and r["result"] == "failed" for r in index))
         if failed:
             br.problems.clear()
@@ -797,12 +921,19 @@ def main():
                 check(abs(br.eval("brodyReplay.time()") - t) < 1e-6, "[%s] seeks to %.2f s" % (rid, t))
             br.drain(0.3)
             check(not br.problems, "[%s] the page loads and replays without error" % rid, "; ".join(br.problems[:2]))
+            label_tests(br, rid, run.duration, 5)
+            check(not re.search(r"_m_s|_rad|twist|pose", br.eval("document.querySelector('[data-r=command]').textContent")),
+                  "[%s] the command in force is a sentence, not the text of the message" % rid)
             nojs_tests(br, base, site, rid, run.first_failure_time() is not None)
         sensed_id = next((r["id"] for r in index if load(site, r["id"]).has_senses and any(
             e["what"].endswith("is not trusted") for e in load(site, r["id"]).run["timeline"])), None)
         if sensed_id:
             br.problems.clear()
             senses_tests(br, base, site, sensed_id, next((r["id"] for r in index if not load(site, r["id"]).has_senses), None))
+            br.call("Emulation.setDeviceMetricsOverride", width=1400, height=1000, deviceScaleFactor=1, mobile=False)
+            br.goto(base + "run/%s.html" % sensed_id)
+            label_tests(br, sensed_id, load(site, sensed_id).duration, 8)
+            table_tests(br, base, sensed_id)
             check(not br.problems, "[%s] the page with senses loads and replays without error" % sensed_id, "; ".join(br.problems[:2]))
         else:
             print("note  no run with a sensor that is not trusted in the site: the senses are not tested in the browser")

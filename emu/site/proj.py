@@ -24,7 +24,8 @@ ROOM_MARGIN = 350.0         # mm around the path in the view that stays with the
 PERSON_R = 800.0            # the circle around a person, mm
 VIEWS = ("top", "side", "front", "obl")
 TITLES = {"top": "From above", "side": "From the side", "front": "From the front", "obl": "Oblique"}
-SUBS = {"top": "the floor plane, forward is up",
+SUBS = {"top": "the floor seen from above, fixed to the room: the room's x axis is up and its y axis is to the left, "
+               "so the robot turns on the page when it turns; the arrow is where it faces",
         "side": "vertical plane along the heading, forward to the right",
         "front": "vertical plane across the heading, the robot's left on the right",
         "obl": "tilted, azimuth 35 deg, elevation 30 deg"}
@@ -119,6 +120,61 @@ def clusters(items, gap):
     return [(sum(x for x, _ in g) / len(g), " ".join(nm for _, nm in g)) for g in groups]
 
 
+# The names of the legs: a box of 15.5 pixels of height around each (more than the text), kept in the frame and
+# away from the other names and from the words of the scale. `place_labels` is repeated, line by line, in replay.js.
+LAB_UP, LAB_DOWN, LAB_EDGE = 11.5, 4.0, 2.0
+LAB_STEPS = (0, 17, -17, 34, -34, 51, -51, 68, -68, 85, -85, 102, -102)
+
+
+def lab_width(text):
+    """A safe width in pixels of a name in 11 px bold: a letter or a digit 7.9, a space 4.4."""
+    return sum(4.4 if c == " " else 7.9 for c in text)
+
+
+def lab_box(x, y, anchor, text):
+    w = lab_width(text)
+    left = x - w if anchor == "end" else (x - w / 2.0 if anchor == "middle" else x)
+    return (left - 1.0, y - LAB_UP, left + w + 1.0, y + LAB_DOWN)
+
+
+def lab_hit(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def scale_words(view, s):
+    """(x, text) of the words of the scale of a view."""
+    if view == "top":
+        bar = GRID if s >= 0.3 else 5 * GRID
+        return 16 + bar * s + 8, "%d mm" % bar if bar < 1000 else "1 m"
+    if view == "obl":
+        return 28.0, "100 mm height; grid cells 100 mm"
+    return 16 + 100 * s + 8, "100 mm"
+
+
+def place_labels(labs, view, s):
+    """The names of the legs, [(x, y, anchor, text)], moved so that every one is inside the frame, none touches another
+    and none covers the scale: a name that meets another is moved up or down by whole steps of 17 pixels."""
+    sx, stext = scale_words(view, s)
+    placed = [(10.0, H - 24.0, sx + 6.6 * len(stext), H - 6.0)]
+    out = []
+    for x, y, a, tx in labs:
+        b = lab_box(x, y, a, tx)
+        if b[0] < LAB_EDGE:
+            x += LAB_EDGE - b[0]
+        elif b[2] > W - LAB_EDGE:
+            x -= b[2] - (W - LAB_EDGE)
+        lo, hi = LAB_EDGE + LAB_UP, H - LAB_EDGE - LAB_DOWN
+        pick = min(max(y, lo), hi)
+        for dy in LAB_STEPS:
+            yy = min(max(y + dy, lo), hi)
+            if not any(lab_hit(lab_box(x, yy, a, tx), q) for q in placed):
+                pick = yy
+                break
+        placed.append(lab_box(x, pick, a, tx))
+        out.append((x, pick, a, tx))
+    return out
+
+
 def sensed_attrs(sn, i, true_touch):
     """The attributes of a foot that carry what the body senses: the touch as sensed, the trust, a disagreement with the
     floor, the end of the scale, and the pressure as a share of the scale (--p, 0 to 1) that style.css turns into a red."""
@@ -180,6 +236,7 @@ def scene(view, F, mode, room, trail, names):
     else:
         for x, nm in clusters([(feet_px[i][1][0], nm) for i, nm in enumerate(names)], 34.0 if view == "side" else 30.0):
             labs.append((x, FLOOR_Y + 18, "middle", nm))
+    labs = place_labels(labs, view, s)
     for k in range(len(names)):
         if k < len(labs):
             x, y, a, tx = labs[k]
@@ -224,9 +281,9 @@ def scene(view, F, mode, room, trail, names):
             out["p-disc-%d" % k] = {"cx": fmt(qx), "cy": fmt(qy), "r": fmt(rd), "display": on}
             out["p-face-%d" % k] = {"x1": fmt(qx), "y1": fmt(qy), "x2": fmt(fx), "y2": fmt(fy), "display": on}
             out["p-lab-%d" % k] = {"x": fmt(qx), "y": fmt(qy - rd - 6), "display": on}
-        bar, text = (GRID if s >= 0.3 else 5 * GRID), None
-        text = "%d mm" % bar if bar < 1000 else "1 m"
-        out["scale"] = {"d": bar_path(16, H - 16, bar * s), "#text": text, "x": fmt(16 + bar * s + 8)}
+        bar = GRID if s >= 0.3 else 5 * GRID
+        sx, text = scale_words(view, s)
+        out["scale"] = {"d": bar_path(16, H - 16, bar * s), "#text": text, "x": fmt(sx)}
     else:
         if view == "obl":
             d = []
@@ -240,7 +297,7 @@ def scene(view, F, mode, room, trail, names):
             out["grid"] = {"d": "".join(d)}
             hgt = 100 * math.cos(EL) * s
             out["scale"] = {"d": "M12 %sH20M16 %sV%sM12 %sH20" % (fmt(H - 16), fmt(H - 16), fmt(H - 16 - hgt), fmt(H - 16 - hgt)),
-                            "#text": "100 mm height; grid cells 100 mm", "x": "28"}
+                            "#text": scale_words(view, s)[1], "x": "28"}
         else:
             along = v.x0 * v.ch + v.y0 * v.sh if view == "side" else -v.x0 * v.sh + v.y0 * v.ch
             d = []
@@ -250,7 +307,7 @@ def scene(view, F, mode, room, trail, names):
                 d.append("M%s %sV%s" % (fmt(x), FLOOR_Y, FLOOR_Y + 6))
                 k += 1
             out["ticks"] = {"d": "".join(d)}
-            out["scale"] = {"d": bar_path(16, H - 16, 100 * s), "#text": "100 mm", "x": fmt(16 + 100 * s + 8)}
+            out["scale"] = {"d": bar_path(16, H - 16, 100 * s), "#text": "100 mm", "x": fmt(scale_words(view, s)[0])}
     return out
 
 

@@ -94,10 +94,12 @@ def load_scenario(name):
 class Sim:
     """The world, the floor under it and the battery behind it, with what a script needs."""
 
-    def __init__(self, seed=1, floor="quasi-static"):
+    def __init__(self, seed=1, floor="quasi-static", ground=None):
         if floor not in FLOORS:
             raise ValueError("unknown floor %r" % floor)
         self.floor = floor_mod.QuasiStaticFloor()
+        self.floor.set_ground(ground)    # None or no piece: the flat floor, with nothing of the ground in the run
+        self.ground_events = []      # (t_us, kind, leg, value, text): what the ground did (emu/floor.py, "the events of the ground")
         self.world = world_mod.World(noise_seed=seed, floor=self._floor_step, floor_state=lambda: self.last)
         w = self.world
         self.model = w.model
@@ -132,9 +134,11 @@ class Sim:
         deg = [math.degrees(a) for a in angles]
         lim = min(min(a - self.limits[i % 3][0], self.limits[i % 3][1] - a) for i, a in enumerate(deg))
         scrub = max((st.scrub[i] for i in range(8) if st.foot_force[i] > 0), default=0.0)
-        self.ticks.append((t, lim, scrub, st.margin, amps))
+        self.ticks.append((t, lim, scrub, st.margin, amps, st.tilt))
         for text in st.events:
             self.floor_events.append((t, text, _event_part(text)))
+        for kind, leg, value, text in st.ground_events:
+            self.ground_events.append((t, kind, leg, value, text))
         self.sense.record_tick(t, st)
         if t % FRAME_US == 0:
             self.frames.append((t, st, self.battery_v, amps))
@@ -168,6 +172,11 @@ class Sim:
 
     def wait_until(self, cond, limit_s=30.0):
         return self.world.run_while(cond, limit_s)
+
+    @property
+    def ground(self):
+        """The ground of pieces under the floor, or None if it is flat."""
+        return self.floor.ground
 
     def set_ramp(self, degrees, axis_deg=0.0):
         """The environment: the floor is a ramp of `degrees`, turned about the horizontal axis at `axis_deg` (counter-clockwise
@@ -203,9 +212,9 @@ class Sim:
 
 
 def _event_part(text):
-    if "slips" in text:
+    if "slips" in text or text.startswith(("a foot touches early", "a foot hits", "a foot finds nothing")):
         return "feet"
-    if "tips" in text:
+    if "tips" in text or text.startswith(("the body tilts", "the centre of mass leaves")):
         return "stability"
     return "body"
 

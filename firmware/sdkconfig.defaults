@@ -1,0 +1,8 @@
+# Target and the options of the firmware. The target is also set by `idf.py set-target` (the Makefile does it).
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+# A tick of 1 ms: the control period of 20 ms is 20 ticks, not two.
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# Fewer surprises in the control task: a hung task is reported, not hidden.
+CONFIG_ESP_TASK_WDT_EN=y

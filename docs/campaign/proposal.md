@@ -42,9 +42,9 @@ Each goal has a number and a check in the [design](design.md#measurable-goals).
 
 - **The cluster of 32 ESP32.** It was a solution looking for a problem. If it is wanted, it is another project.
 - **A custom multilayer PCB.**
-- **A map of the home and autonomous navigation** ("go to the kitchen"). The first version goes where it is told and follows who it sees.
+- **A map of the home and autonomous navigation** ("go to the kitchen"). The first version goes where it is told and follows who it sees. A map, with a 2D scanning lidar as payload, is a later phase of its own ([decision 1.18](tasks.md#phase-1-the-users-decisions), phase 10 of the plan).
 - **Stairs and outdoors.** The ground brody adapts to is that of a home: carpets, door sills, a slope, a step of two centimetres (goal 8). The stairs of the house stay out.
-- **A scanner** (RF, thermal, LiDAR). The body has a place and a connector for a payload, and nothing more.
+- **A scanner** (RF, thermal, a 3D lidar). The body has a place and a connector for a payload, and nothing more; the 2D lidar of phase 10 will use it.
 - **Docking and charging by itself.** In the first version a person plugs the cable.
 - **Changes to the camera's hardware or firmware.** The head is bro's business.
 - **Heavy computing on the robot.** As in bro, everything heavy runs on the home server.

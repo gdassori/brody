@@ -239,6 +239,34 @@ Plain UTF-8 text: what the body printed, one line each, in order. It may be empt
 [  0.000] body state: rest
 ```
 
+## The ground
+
+Task 2.20 gave the first floor a ground that is not one plane ([D14](design.md#d14-the-ground-reflexes-first-a-learned-gait-only-if-it-beats-them)). A run on flat ground has **no** member `ground` and none of what follows, and is as it always was; a run made before this task stays valid. A run on a ground of pieces has the member `ground`, one more series and some events of the floor in the timeline. The reader that does not know them ignores them.
+
+| Field | Type | Unit | Meaning |
+|---|---|---|---|
+| `ground.pieces` | list | | At least one piece, in the order the scenario gave them. The height of the ground at a point is the sum of what the pieces add. The room frame is the one of the trace (x forward at the start, y to the left, z up, the flat ground at z = 0); every piece is a band across the path, as wide as the room along y. |
+| `ground.pieces[].kind` | string | | `sill`, `step`, `ramp` or `carpet`. |
+| `sill` | | m | `x` (where it starts), `width` and `height`, all positive besides `x`: a bar with a vertical face at each side. |
+| `step` | | m | `x` and `height` (not zero; negative is a step down): the ground beyond `x` is `height` higher, with a vertical face at `x`. |
+| `ramp` | | m, degrees | `x` and `angle` (above 0 and below 45), and optionally `length`: from `x` the ground climbs at `angle` and, after `length`, stays at that height (without `length` it climbs for ever). It has no face. |
+| `carpet` | | m, N/m, m | `x`, `width`, `stiffness` and `limit` (all positive besides `x`): in the band the ground gives under each point that carries a force: it sinks the force over the stiffness, never more than the limit. It adds no height. |
+
+The series `body_tilt` (deg, part `stability`) is the angle between the up of the body and true vertical. The trace is unchanged: it holds the poses and the points in the room, so the ground is not in it; the site that draws the ground reads `ground.pieces`.
+
+The events are in the timeline, with `actor` `env` (they are the truth of the emulator, not what the body senses), and their words are fixed (a name of a leg, `L1` to `R4`, comes after the colon):
+
+| `what` begins with | `part` | Meaning |
+|---|---|---|
+| `a foot touches early: L2, on ground 15.0 mm high, ...` | `feet` | A foot that was in the air meets the ground while it is still more than 3 mm above the depth where the gait puts it down: the height of the ground under it is in the text. |
+| `a foot hits a side face: L2 crosses it 9.4 mm below its top, ...` | `feet` | The path of a foot in the air crosses the vertical face of a sill or a step below its top. The first floor does not simulate impacts: the foot is not stopped, and the event says so. |
+| `a foot finds nothing: L2 is at the depth of its stance and 8.2 mm above the ground` | `feet` | A foot that the gait has brought down to its stance depth has no ground within 2 mm under it. |
+| `the body tilts beyond 5 degrees: 7.3` | `stability` | The tilt crosses 5 degrees (once each time it crosses). |
+| `the centre of mass leaves the support: 4.2 mm outside` | `stability` | The margin turns negative. |
+| `the body tips`, `a foot slips: L2` | `stability`, `feet` | As on flat ground. |
+
+The validator checks `ground` (a list of at least one piece; the kind; each field present, of the type and in the range of the table; no other field), that an event of this table names a leg of the robot and that a run with no `ground` has none of these events.
+
 ## What the validator enforces
 
 `python emu/check-run-json.py RUN_DIR` exits 0 on a valid run and 1 otherwise, with one line on standard error for each problem, which starts with the path of the field (`checks[2].status`, `series.power.points[5]`, `trace.frames[4].touch[3]`). A missing file is named too.
