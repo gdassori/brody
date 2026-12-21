@@ -196,18 +196,20 @@ def test_zero_torques_from_the_floor_are_noticed(monkeypatch):
 
 
 # the three variants of the fixture, built at the commit of `plan` (before the encoder moved to emu/runfmt.py), with
-# --started 2026-12-20T08:00:00Z: sha256 of run.json, trace.json, console.log (the failed variant with --seed 2 in the Makefile; here the default seed)
+# --started 2026-12-20T08:00:00Z: sha256 of run.json, trace.json, console.log (the failed variant with --seed 2 in the Makefile; here the default seed).
+# The hash of run.json of each changed once, with task 2.24 (the parameter `feet.squash` changed the sha256 of the parameter file that run.json
+# carries); the traces and the consoles of these synthetic runs, which do not use the floor, did not.
 FIXTURE_SHA = {
-    "walk": ("da9fe941e3e8fa418063112af0eb7ccaea7ba266a1af67dfd6495f1a5c5cea57",
+    "walk": ("2cc62f13de1e69866de122b96129daa18599f45b88e846cc14e8c3499d170b10",
              "caae7f75b683aae6d8f5b7cabac885fcd1d82ff105c70f315a762bba2876db9c",
              "1f671d83602cdb50f6c40492d16f2c4b75bc8e6c554247703adb181e1804494b"),
-    "walk-failed": ("58005c7f0dddb3e8e7ef07212368784e3044bd2468265fc947e670c0b279ba66",
+    "walk-failed": ("2e75ba1d49688a3a6efb372510930f155877cd94c65f31af4906474c4adb6ce7",
                     "3e95fb5c8fd57e85cb015223b0feea4556810631de558a0068da97e573a43fd4",
                     "00846444c951243a6f4ca1b259aa9168b752bf95351cfc37f2ba34220ccfc899"),
-    "walk-senses": ("95adcdacbd3fddac1baacf0bb023b2168bdb804b80ad4560b7f903f1037668e8",   # added with the senses (task 2.18, part b)
+    "walk-senses": ("4ca505ba3932d58817cf7067d5fc31bf8764c509ff3b777477fd49fc9d3c5b80",   # added with the senses (task 2.18, part b)
                     "c260f6b3151a2416c4955ba7cf6efa420ca2b3ac6a816e07527ed11ae524286e",
                     "0780189641ff15901ee8f31905ee714300b1b2d087f58207c4fb7900eda2f359"),
-    "empty": ("c3f141073ae61ff4cb355d17364efde1c1a6951ea3dee8191a89aa4b129d126f",
+    "empty": ("3bda1b31f791884cf37b087916a23b89f87acf091cee7b30996f0f6421e82499",
               "5592ec6bd0dc7ea438b60b9b86f21639428af2b3b831fac56d2b59ad204eedee",
               "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
 }
